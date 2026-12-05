@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdminConsole } from "./components/AdminConsole.jsx";
 import { AiPredictionPanel } from "./components/AiPredictionPanel.jsx";
 import { AnalyticsPanel } from "./components/AnalyticsPanel.jsx";
+import { AppHeader } from "./components/AppHeader.jsx";
 import { AuthDialog } from "./components/AuthDialog.jsx";
 import { CalendarView } from "./components/CalendarView.jsx";
 import { CampusMapView } from "./components/CampusMapView.jsx";
@@ -10,20 +11,11 @@ import { ComplaintTable } from "./components/ComplaintTable.jsx";
 import { ConfirmDialog } from "./components/ConfirmDialog.jsx";
 import { DetailDialog } from "./components/DetailDialog.jsx";
 import { FilterToolbar } from "./components/FilterToolbar.jsx";
-import {
-  IconAlert,
-  IconGlobe,
-  IconPlus,
-  IconQr,
-  IconShieldCheck,
-  IconUser,
-} from "./components/Icons.jsx";
+import { IconAlert } from "./components/Icons.jsx";
 import { KanbanBoard } from "./components/KanbanBoard.jsx";
 import { KnowledgeBaseView } from "./components/KnowledgeBaseView.jsx";
-import { NotificationCenter } from "./components/NotificationCenter.jsx";
 import { ResolveDialog } from "./components/ResolveDialog.jsx";
 import { StatsGrid } from "./components/StatsGrid.jsx";
-import { ThemeControl } from "./components/ThemeControl.jsx";
 import { TicketTrackerDialog } from "./components/TicketTrackerDialog.jsx";
 import { ToastContainer } from "./components/ToastContainer.jsx";
 import {
@@ -40,7 +32,16 @@ import {
   getNextComplaintId,
   sortComplaintList,
 } from "./constants/complaints.js";
+import { useToasts } from "./hooks/useToasts.js";
 import { createTranslator } from "./i18n/translations.js";
+import {
+  adminApi,
+  authApi,
+  complaintsApi,
+  fetchDashboardBundle,
+  kbApi,
+  notificationsApi,
+} from "./services/apiClient.js";
 
 function readStoredAuth() {
   try {
@@ -62,6 +63,7 @@ function readStoredLang() {
 export default function App() {
   const [lang, setLang] = useState(readStoredLang);
   const t = useMemo(() => createTranslator(lang), [lang]);
+  const { toasts, addToast, dismissToast } = useToasts();
 
   const [auth, setAuth] = useState(readStoredAuth);
   const [authOpen, setAuthOpen] = useState(false);
@@ -81,9 +83,9 @@ export default function App() {
   const [demoMode, setDemoMode] = useState(false);
   const [sseLive, setSseLive] = useState(false);
 
-  // Navigation & Scope
+  // Navigation & Filters
   const [activeView, setActiveView] = useState("records");
-  const [dashboardScope, setDashboardScope] = useState("all"); // all | mine | dept
+  const [dashboardScope, setDashboardScope] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [priorityFilter, setPriorityFilter] = useState("All");
@@ -99,39 +101,14 @@ export default function App() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingComplaint, setEditingComplaint] = useState(null);
   const [formSubmitting, setFormSubmitting] = useState(false);
-
   const [detailId, setDetailId] = useState(() => {
     if (typeof window === "undefined") return null;
-    const params = new URLSearchParams(window.location.search);
-    return params.get("ticket");
+    return new URLSearchParams(window.location.search).get("ticket");
   });
   const [resolveTarget, setResolveTarget] = useState(null);
   const [resolveSubmitting, setResolveSubmitting] = useState(false);
   const [confirmState, setConfirmState] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
-
-  // Toasts
-  const [toasts, setToasts] = useState([]);
-  const toastCounter = useRef(0);
-
-  const addToast = useCallback((message, type = "success") => {
-    toastCounter.current += 1;
-    const id = toastCounter.current;
-    setToasts((prev) => [...prev, { id, message, type }]);
-    window.setTimeout(() => {
-      setToasts((prev) => prev.filter((item) => item.id !== id));
-    }, 4500);
-  }, []);
-
-  const dismissToast = useCallback((id) => {
-    setToasts((prev) => prev.filter((item) => item.id !== id));
-  }, []);
-
-  const authHeaders = useCallback(() => {
-    const h = { "Content-Type": "application/json" };
-    if (auth.accessToken) h.Authorization = `Bearer ${auth.accessToken}`;
-    return h;
-  }, [auth.accessToken]);
 
   const persistAuth = (nextAuth) => {
     setAuth(nextAuth);
@@ -140,6 +117,12 @@ export default function App() {
     } catch {
       // ignore
     }
+  };
+
+  const applyUserScope = (user) => {
+    if (user.role === "Student" || user.role === "Faculty") setDashboardScope("mine");
+    else if (user.role === "Department Coordinator") setDashboardScope("dept");
+    else setDashboardScope("all");
   };
 
   const toggleLanguage = () => {
@@ -154,51 +137,22 @@ export default function App() {
 
   const loadAllLiveData = useCallback(
     async (signal) => {
-      const headers = auth.accessToken
-        ? { Authorization: `Bearer ${auth.accessToken}` }
-        : {};
-
-      const [cRes, kbRes, notifRes, cfgRes, predRes] = await Promise.all([
-        fetch(`${API_BASE_URL}/api/complaints`, { headers, signal }),
-        fetch(`${API_BASE_URL}/api/kb`, { signal }).catch(() => null),
-        auth.accessToken
-          ? fetch(`${API_BASE_URL}/api/notifications`, { headers, signal }).catch(() => null)
-          : Promise.resolve(null),
-        fetch(`${API_BASE_URL}/api/config`, { signal }).catch(() => null),
-        fetch(`${API_BASE_URL}/api/ai/predictions`, { signal }).catch(() => null),
-      ]);
-
-      if (!cRes.ok) {
-        const errData = await cRes.json().catch(() => ({}));
-        throw new Error(errData.message || "Failed to fetch complaints");
-      }
-
-      const complaintsData = await cRes.json();
-      setComplaints(Array.isArray(complaintsData) ? complaintsData : []);
-
-      if (kbRes?.ok) setKbArticles(await kbRes.json());
-      if (notifRes?.ok) setNotifications(await notifRes.json());
-      if (cfgRes?.ok) setConfig(await cfgRes.json());
-      if (predRes?.ok) setServerPredictions(await predRes.json());
-
-      if (
-        auth.accessToken &&
-        ["Administrator", "HOD", "Department Coordinator"].includes(auth.user?.role)
-      ) {
-        const [uRes, aRes] = await Promise.all([
-          fetch(`${API_BASE_URL}/api/admin/users`, { headers, signal }).catch(() => null),
-          ["Administrator", "HOD"].includes(auth.user?.role)
-            ? fetch(`${API_BASE_URL}/api/admin/audit-logs`, { headers, signal }).catch(() => null)
-            : Promise.resolve(null),
-        ]);
-        if (uRes?.ok) setUsers(await uRes.json());
-        if (aRes?.ok) setAuditLogs(await aRes.json());
-      }
+      const bundle = await fetchDashboardBundle({
+        accessToken: auth.accessToken,
+        role: auth.user?.role,
+        signal,
+      });
+      setComplaints(bundle.complaints);
+      if (bundle.kbArticles) setKbArticles(bundle.kbArticles);
+      if (bundle.notifications) setNotifications(bundle.notifications);
+      if (bundle.config) setConfig(bundle.config);
+      if (bundle.predictions) setServerPredictions(bundle.predictions);
+      if (bundle.users) setUsers(bundle.users);
+      if (bundle.auditLogs) setAuditLogs(bundle.auditLogs);
     },
     [auth.accessToken, auth.user?.role]
   );
 
-  // Initial load
   useEffect(() => {
     const controller = new AbortController();
     async function init() {
@@ -219,32 +173,22 @@ export default function App() {
     return () => controller.abort();
   }, [loadAllLiveData]);
 
-  // Real-time SSE updates
   useEffect(() => {
-    if (demoMode || error || typeof EventSource === "undefined") {
-      return undefined;
-    }
+    if (demoMode || error || typeof EventSource === "undefined") return undefined;
 
     const source = new EventSource(`${API_BASE_URL}/api/events`);
     source.addEventListener("connected", () => setSseLive(true));
-
-    const refreshQuietly = () => {
-      void loadAllLiveData().catch(() => {});
-    };
+    const refreshQuietly = () => void loadAllLiveData().catch(() => {});
 
     source.addEventListener("complaint_created", refreshQuietly);
     source.addEventListener("complaint_updated", refreshQuietly);
     source.addEventListener("complaint_deleted", refreshQuietly);
     source.addEventListener("bulk_refresh", refreshQuietly);
-
     source.addEventListener("notification", (ev) => {
       try {
         const payload = JSON.parse(ev.data);
         addToast(`${payload.subject}`, "info");
-        if (
-          typeof Notification !== "undefined" &&
-          Notification.permission === "granted"
-        ) {
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
           new Notification(payload.subject, { body: payload.message });
         }
         refreshQuietly();
@@ -252,10 +196,7 @@ export default function App() {
         // ignore
       }
     });
-
-    source.onerror = () => {
-      setSseLive(false);
-    };
+    source.onerror = () => setSseLive(false);
 
     return () => {
       setSseLive(false);
@@ -264,10 +205,7 @@ export default function App() {
   }, [demoMode, error, loadAllLiveData, addToast]);
 
   const handleRefresh = async () => {
-    if (demoMode) {
-      addToast("Demo Mode is active (local preview data).", "info");
-      return;
-    }
+    if (demoMode) return addToast("Demo Mode is active (local preview data).", "info");
     setRefreshing(true);
     try {
       await loadAllLiveData();
@@ -292,9 +230,7 @@ export default function App() {
     setUsers(DEMO_USERS);
     setAuditLogs(DEMO_AUDIT_LOGS);
     setSelectedIds(new Set());
-    if (!auth.user) {
-      persistAuth({ user: DEMO_USERS[5], accessToken: "", refreshToken: "" });
-    }
+    if (!auth.user) persistAuth({ user: DEMO_USERS[5], accessToken: "", refreshToken: "" });
     addToast("Demo Mode enabled with full enterprise dataset.", "info");
   };
 
@@ -312,99 +248,56 @@ export default function App() {
     }
   };
 
-  // Auth handlers
-  const handleLogin = async ({ email, password }) => {
-    const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.message || "Invalid credentials");
-    persistAuth({
-      user: data.user,
-      accessToken: data.accessToken,
-      refreshToken: data.refreshToken,
-    });
-    if (data.user.role === "Student" || data.user.role === "Faculty") {
-      setDashboardScope("mine");
-    } else if (data.user.role === "Department Coordinator") {
-      setDashboardScope("dept");
-    } else {
-      setDashboardScope("all");
-    }
+  const handleLogin = async (creds) => {
+    const data = await authApi.login(creds);
+    persistAuth({ user: data.user, accessToken: data.accessToken, refreshToken: data.refreshToken });
+    applyUserScope(data.user);
     addToast(`Signed in as ${data.user.name} (${data.user.role}).`);
   };
 
   const handleRegister = async (payload) => {
-    const res = await fetch(`${API_BASE_URL}/api/auth/register`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.message || "Registration failed");
-    persistAuth({
-      user: data.user,
-      accessToken: data.accessToken,
-      refreshToken: data.refreshToken,
-    });
+    const data = await authApi.register(payload);
+    persistAuth({ user: data.user, accessToken: data.accessToken, refreshToken: data.refreshToken });
     setDashboardScope("mine");
     addToast(`Welcome ${data.user.name}! Account created.`);
   };
 
   const handleDemoSwitch = (user) => {
     persistAuth({ user, accessToken: "", refreshToken: "" });
-    if (user.role === "Student" || user.role === "Faculty") {
-      setDashboardScope("mine");
-    } else if (user.role === "Department Coordinator") {
-      setDashboardScope("dept");
-    } else {
-      setDashboardScope("all");
-    }
+    applyUserScope(user);
     addToast(`Switched active role to ${user.role} (${user.name}).`, "info");
   };
 
   const handleLogout = async () => {
     if (auth.refreshToken && !demoMode) {
-      await fetch(`${API_BASE_URL}/api/auth/logout`, {
-        method: "POST",
-        headers: authHeaders(),
-        body: JSON.stringify({ refreshToken: auth.refreshToken }),
-      }).catch(() => {});
+      await authApi.logout(auth.accessToken, auth.refreshToken);
     }
     persistAuth({ user: null, accessToken: "", refreshToken: "" });
     setDashboardScope("all");
     addToast("Signed out.", "info");
   };
 
-  // Role permissions (aligned strictly with backend RBAC)
   const currentUser = auth.user;
   const canManage = Boolean(
-    currentUser &&
-      ["Department Coordinator", "HOD", "Administrator"].includes(currentUser.role)
+    currentUser && ["Department Coordinator", "HOD", "Administrator"].includes(currentUser.role)
   );
   const canViewAdmin = Boolean(
     currentUser && ["HOD", "Administrator"].includes(currentUser.role)
   );
 
-  // Scoped complaints for personalized dashboard
   const scopedComplaints = useMemo(() => {
     if (!currentUser || dashboardScope === "all") return complaints;
     if (dashboardScope === "mine") {
       return complaints.filter(
         (c) =>
           (c.reporter_user_id && c.reporter_user_id === currentUser.id) ||
-          (c.student_email &&
-            c.student_email.toLowerCase() === currentUser.email.toLowerCase()) ||
+          (c.student_email && c.student_email.toLowerCase() === currentUser.email.toLowerCase()) ||
           c.student_name === currentUser.name
       );
     }
     if (dashboardScope === "dept") {
       return complaints.filter(
-        (c) =>
-          c.department === currentUser.department ||
-          c.assigned_to === currentUser.name
+        (c) => c.department === currentUser.department || c.assigned_to === currentUser.name
       );
     }
     return complaints;
@@ -416,37 +309,18 @@ export default function App() {
       if (statusFilter !== "All" && c.status !== statusFilter) return false;
       if (priorityFilter !== "All" && c.priority !== priorityFilter) return false;
       if (categoryFilter !== "All" && c.category !== categoryFilter) return false;
-
       if (q) {
         const haystack = [
-          c.complaint_id,
-          c.tracking_token,
-          c.student_name,
-          c.student_id,
-          c.category,
-          c.department,
-          c.campus_zone,
-          c.location,
-          c.description,
-          c.assigned_to,
-          c.feedback,
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
+          c.complaint_id, c.tracking_token, c.student_name, c.student_id,
+          c.category, c.department, c.campus_zone, c.location,
+          c.description, c.assigned_to, c.feedback,
+        ].filter(Boolean).join(" ").toLowerCase();
         if (!haystack.includes(q)) return false;
       }
       return true;
     });
     return sortComplaintList(filtered, sortConfig.key, sortConfig.direction);
-  }, [
-    scopedComplaints,
-    searchQuery,
-    statusFilter,
-    priorityFilter,
-    categoryFilter,
-    sortConfig,
-  ]);
+  }, [scopedComplaints, searchQuery, statusFilter, priorityFilter, categoryFilter, sortConfig]);
 
   const activeDetailComplaint = useMemo(
     () => complaints.find((c) => c.complaint_id === detailId) || null,
@@ -455,47 +329,11 @@ export default function App() {
 
   const handleSort = (key, label) => {
     const nextDirection =
-      sortConfig.key === key && sortConfig.direction === "ascending"
-        ? "descending"
-        : "ascending";
+      sortConfig.key === key && sortConfig.direction === "ascending" ? "descending" : "ascending";
     setSortConfig({ key, direction: nextDirection });
-    setSortAnnouncement(
-      `Sorted by ${label}, ${nextDirection}, ${filteredComplaints.length} rows`
-    );
+    setSortAnnouncement(`Sorted by ${label}, ${nextDirection}, ${filteredComplaints.length} rows`);
   };
 
-  const handleClearFilters = () => {
-    setSearchQuery("");
-    setStatusFilter("All");
-    setPriorityFilter("All");
-    setCategoryFilter("All");
-  };
-
-  const handleToggleSelect = (complaintId) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(complaintId)) next.delete(complaintId);
-      else next.add(complaintId);
-      return next;
-    });
-  };
-
-  const handleToggleSelectAll = () => {
-    const allVisibleSelected =
-      filteredComplaints.length > 0 &&
-      filteredComplaints.every((c) => selectedIds.has(c.complaint_id));
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (allVisibleSelected) {
-        for (const item of filteredComplaints) next.delete(item.complaint_id);
-      } else {
-        for (const item of filteredComplaints) next.add(item.complaint_id);
-      }
-      return next;
-    });
-  };
-
-  // Create or Update Complaint
   const handleFormSubmit = async (payload) => {
     setFormSubmitting(true);
     try {
@@ -503,28 +341,13 @@ export default function App() {
         if (demoMode) {
           setComplaints((prev) =>
             prev.map((item) =>
-              item.complaint_id === editingComplaint.complaint_id
-                ? { ...item, ...payload }
-                : item
+              item.complaint_id === editingComplaint.complaint_id ? { ...item, ...payload } : item
             )
           );
           addToast(`Updated ${editingComplaint.complaint_id} (Demo).`);
         } else {
-          const res = await fetch(
-            `${API_BASE_URL}/api/complaints/${encodeURIComponent(
-              editingComplaint.complaint_id
-            )}`,
-            {
-              method: "PUT",
-              headers: authHeaders(),
-              body: JSON.stringify(payload),
-            }
-          );
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.message || "Update failed");
-          setComplaints((prev) =>
-            prev.map((c) => (c.complaint_id === data.complaint_id ? data : c))
-          );
+          const data = await complaintsApi.update(auth.accessToken, editingComplaint.complaint_id, payload);
+          setComplaints((prev) => prev.map((c) => (c.complaint_id === data.complaint_id ? data : c)));
           addToast(`Updated ${data.complaint_id}.`);
         }
       } else if (demoMode) {
@@ -546,44 +369,22 @@ export default function App() {
             required: payload.priority_score >= 80,
             status: payload.priority_score >= 80 ? "Pending HOD Approval" : "None",
           },
-          history: [
-            {
-              action: payload.is_anonymous ? "Submitted (Anonymous)" : "Submitted",
-              status: "Pending",
-              note: `Assigned to ${payload.assigned_to}. SLA: ${slaHours}h.`,
-              actor: payload.student_name,
-              timestamp: new Date().toISOString(),
-            },
-          ],
+          history: [{
+            action: payload.is_anonymous ? "Submitted (Anonymous)" : "Submitted",
+            status: "Pending",
+            note: `Assigned to ${payload.assigned_to}. SLA: ${slaHours}h.`,
+            actor: payload.student_name,
+            timestamp: new Date().toISOString(),
+          }],
           comments: [],
         };
         setComplaints((prev) => [...prev, entry]);
-        setNotifications((prev) => [
-          {
-            _id: `n-${Date.now()}`,
-            channel: "WhatsApp",
-            event: "SUBMITTED",
-            ticketId: newId,
-            subject: `New Ticket ${newId} (${payload.priority})`,
-            message: `Assigned to ${entry.assigned_to}.`,
-            status: "Delivered (Demo)",
-            read: false,
-          },
-          ...prev,
-        ]);
         addToast(`Submitted ${newId} · Multi-channel alerts queued.`);
       } else {
-        const res = await fetch(`${API_BASE_URL}/api/complaints`, {
-          method: "POST",
-          headers: authHeaders(),
-          body: JSON.stringify(payload),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.message || "Submit failed");
+        const data = await complaintsApi.create(auth.accessToken, payload);
         setComplaints((prev) => [...prev, data]);
         addToast(`Submitted ${data.complaint_id} (${data.tracking_token}).`);
       }
-
       setFormOpen(false);
       setEditingComplaint(null);
     } catch (err) {
@@ -601,251 +402,17 @@ export default function App() {
     } else if (payload.status && payload.status !== "Resolved") {
       payload.resolution_date = null;
     }
-
     if (demoMode) {
-      setComplaints((prev) =>
-        prev.map((item) =>
-          item.complaint_id === complaintId ? { ...item, ...payload } : item
-        )
-      );
+      setComplaints((prev) => prev.map((item) => (item.complaint_id === complaintId ? { ...item, ...payload } : item)));
       addToast(`Updated ${complaintId} (Demo).`);
       return;
     }
-
     try {
-      const res = await fetch(
-        `${API_BASE_URL}/api/complaints/${encodeURIComponent(complaintId)}`,
-        {
-          method: "PUT",
-          headers: authHeaders(),
-          body: JSON.stringify(payload),
-        }
-      );
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Update failed");
-      setComplaints((prev) =>
-        prev.map((item) => (item.complaint_id === complaintId ? data : item))
-      );
+      const data = await complaintsApi.update(auth.accessToken, complaintId, payload);
+      setComplaints((prev) => prev.map((item) => (item.complaint_id === complaintId ? data : item)));
       addToast(payload.status ? `${complaintId} → ${payload.status}.` : `Updated ${complaintId}.`);
     } catch (err) {
       addToast(err.message, "error");
-    }
-  };
-
-  const handleConfirmResolve = async (complaintId, feedback) => {
-    setResolveSubmitting(true);
-    try {
-      await updateComplaintFields(complaintId, {
-        status: "Resolved",
-        feedback,
-        resolution_date: new Date().toISOString().split("T")[0],
-      });
-      setResolveTarget(null);
-    } finally {
-      setResolveSubmitting(false);
-    }
-  };
-
-  const handleAddComment = async (complaintId, commentPayload) => {
-    if (demoMode) {
-      const created = {
-        _id: `demo-${Date.now()}`,
-        ...commentPayload,
-        created_at: new Date().toISOString(),
-      };
-      setComplaints((prev) =>
-        prev.map((item) =>
-          item.complaint_id === complaintId
-            ? { ...item, comments: [...(item.comments || []), created] }
-            : item
-        )
-      );
-      addToast("Comment posted (Demo).");
-      return;
-    }
-
-    const res = await fetch(
-      `${API_BASE_URL}/api/complaints/${encodeURIComponent(complaintId)}/comments`,
-      {
-        method: "POST",
-        headers: authHeaders(),
-        body: JSON.stringify(commentPayload),
-      }
-    );
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.message || "Comment failed");
-    setComplaints((prev) =>
-      prev.map((item) => (item.complaint_id === complaintId ? data : item))
-    );
-    addToast("Comment posted.");
-  };
-
-  const handleUpvote = async (complaintId) => {
-    if (demoMode) {
-      setComplaints((prev) =>
-        prev.map((c) =>
-          c.complaint_id === complaintId
-            ? { ...c, upvote_count: (c.upvote_count || 1) + 1 }
-            : c
-        )
-      );
-      addToast(`Upvoted ${complaintId}.`);
-      return;
-    }
-    const res = await fetch(
-      `${API_BASE_URL}/api/complaints/${encodeURIComponent(complaintId)}/upvote`,
-      { method: "POST", headers: authHeaders() }
-    );
-    if (res.ok) {
-      const data = await res.json();
-      setComplaints((prev) =>
-        prev.map((c) => (c.complaint_id === complaintId ? data : c))
-      );
-      addToast(`Upvoted ${complaintId}.`);
-    }
-  };
-
-  const handleReopen = async (complaintId, reason) => {
-    if (demoMode) {
-      setComplaints((prev) =>
-        prev.map((c) =>
-          c.complaint_id === complaintId
-            ? {
-                ...c,
-                status: "In Progress",
-                resolution_date: null,
-                reopen_count: (c.reopen_count || 0) + 1,
-                history: [
-                  ...(c.history || []),
-                  {
-                    action: "Complaint Reopened",
-                    status: "In Progress",
-                    note: reason,
-                    actor: currentUser?.name || "Student",
-                    timestamp: new Date().toISOString(),
-                  },
-                ],
-              }
-            : c
-        )
-      );
-      addToast(`Reopened ${complaintId}.`);
-      return;
-    }
-    const res = await fetch(
-      `${API_BASE_URL}/api/complaints/${encodeURIComponent(complaintId)}/reopen`,
-      {
-        method: "POST",
-        headers: authHeaders(),
-        body: JSON.stringify({ reason }),
-      }
-    );
-    const data = await res.json();
-    if (res.ok) {
-      setComplaints((prev) =>
-        prev.map((c) => (c.complaint_id === complaintId ? data : c))
-      );
-      addToast(`Reopened ${complaintId}.`);
-    } else {
-      addToast(data.message || "Could not reopen", "error");
-    }
-  };
-
-  const handleApprovalAction = async (complaintId, payload) => {
-    if (demoMode) {
-      const nextStatus =
-        payload.action === "request"
-          ? "Pending HOD Approval"
-          : payload.action === "approve"
-          ? "Approved"
-          : "Rejected";
-      setComplaints((prev) =>
-        prev.map((c) =>
-          c.complaint_id === complaintId
-            ? {
-                ...c,
-                approval: { ...(c.approval || {}), required: true, status: nextStatus, note: payload.note },
-              }
-            : c
-        )
-      );
-      addToast(`Approval status: ${nextStatus} (Demo).`);
-      return;
-    }
-    const res = await fetch(
-      `${API_BASE_URL}/api/complaints/${encodeURIComponent(complaintId)}/approval`,
-      {
-        method: "POST",
-        headers: authHeaders(),
-        body: JSON.stringify(payload),
-      }
-    );
-    const data = await res.json();
-    if (res.ok) {
-      setComplaints((prev) =>
-        prev.map((c) => (c.complaint_id === complaintId ? data : c))
-      );
-      addToast(`Workflow updated: ${data.approval?.status}.`);
-    } else {
-      addToast(data.message || "Approval action failed", "error");
-    }
-  };
-
-  const handleSubmitSurvey = async (complaintId, survey) => {
-    if (demoMode) {
-      setComplaints((prev) =>
-        prev.map((c) =>
-          c.complaint_id === complaintId ? { ...c, rating: survey.overall, survey } : c
-        )
-      );
-      addToast("Thank you for your satisfaction feedback!");
-      return;
-    }
-    const res = await fetch(
-      `${API_BASE_URL}/api/complaints/${encodeURIComponent(complaintId)}/survey`,
-      {
-        method: "POST",
-        headers: authHeaders(),
-        body: JSON.stringify(survey),
-      }
-    );
-    const data = await res.json();
-    if (res.ok) {
-      setComplaints((prev) =>
-        prev.map((c) => (c.complaint_id === complaintId ? data : c))
-      );
-      addToast("Satisfaction survey submitted!");
-    }
-  };
-
-  const handleBulkStatus = async (status) => {
-    const ids = Array.from(selectedIds);
-    if (ids.length === 0) return;
-    if (demoMode) {
-      const today = new Date().toISOString().split("T")[0];
-      setComplaints((prev) =>
-        prev.map((item) =>
-          selectedIds.has(item.complaint_id)
-            ? { ...item, status, resolution_date: status === "Resolved" ? today : null }
-            : item
-        )
-      );
-      setSelectedIds(new Set());
-      addToast(`Updated ${ids.length} complaint(s) to ${status} (Demo).`);
-      return;
-    }
-    const res = await fetch(`${API_BASE_URL}/api/complaints/bulk-status`, {
-      method: "POST",
-      headers: authHeaders(),
-      body: JSON.stringify({ complaint_ids: ids, status }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      await loadAllLiveData();
-      setSelectedIds(new Set());
-      addToast(data.message);
-    } else {
-      addToast(data.message || "Bulk update failed", "error");
     }
   };
 
@@ -855,26 +422,13 @@ export default function App() {
     try {
       if (confirmState.type === "single") {
         const targetId = confirmState.complaint.complaint_id;
-        if (!demoMode) {
-          const res = await fetch(
-            `${API_BASE_URL}/api/complaints/${encodeURIComponent(targetId)}`,
-            { method: "DELETE", headers: authHeaders() }
-          );
-          if (!res.ok) throw new Error("Delete failed");
-        }
+        if (!demoMode) await complaintsApi.remove(auth.accessToken, targetId);
         setComplaints((prev) => prev.filter((c) => c.complaint_id !== targetId));
         if (detailId === targetId) setDetailId(null);
         addToast(`Deleted ${targetId}.`);
       } else {
         const ids = Array.from(selectedIds);
-        if (!demoMode) {
-          const res = await fetch(`${API_BASE_URL}/api/complaints/bulk-delete`, {
-            method: "POST",
-            headers: authHeaders(),
-            body: JSON.stringify({ complaint_ids: ids }),
-          });
-          if (!res.ok) throw new Error("Bulk delete failed");
-        }
+        if (!demoMode) await complaintsApi.bulkDelete(auth.accessToken, ids);
         setComplaints((prev) => prev.filter((c) => !selectedIds.has(c.complaint_id)));
         setSelectedIds(new Set());
         addToast(`Deleted ${ids.length} complaint(s).`);
@@ -887,270 +441,50 @@ export default function App() {
     }
   };
 
-  const lookupTicketRemote = async (ticketKey) => {
-    if (demoMode) return null;
-    try {
-      const res = await fetch(
-        `${API_BASE_URL}/api/complaints/track/${encodeURIComponent(ticketKey)}`
-      );
-      if (!res.ok) return null;
-      return await res.json();
-    } catch {
-      return null;
-    }
-  };
-
-  // KB handlers
-  const handleVoteKbHelpful = async (id) => {
-    if (demoMode) {
-      setKbArticles((prev) =>
-        prev.map((a) => (a._id === id ? { ...a, helpfulCount: (a.helpfulCount || 0) + 1 } : a))
-      );
-      return;
-    }
-    const res = await fetch(`${API_BASE_URL}/api/kb/${id}/helpful`, { method: "POST" });
-    if (res.ok) {
-      const updated = await res.json();
-      setKbArticles((prev) => prev.map((a) => (a._id === id ? updated : a)));
-    }
-  };
-
-  const handleCreateKbArticle = async (form) => {
-    if (demoMode) {
-      setKbArticles((prev) => [
-        {
-          _id: `kb-${Date.now()}`,
-          ...form,
-          steps: form.steps.split("\n").filter(Boolean),
-          tags: form.tags.split(",").map((s) => s.trim()).filter(Boolean),
-          helpfulCount: 1,
-        },
-        ...prev,
-      ]);
-      addToast("Published Knowledge Base article (Demo).");
-      return;
-    }
-    const res = await fetch(`${API_BASE_URL}/api/kb`, {
-      method: "POST",
-      headers: authHeaders(),
-      body: JSON.stringify(form),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      setKbArticles((prev) => [data, ...prev]);
-      addToast("Published Knowledge Base article.");
-    } else {
-      addToast(data.message || "Could not publish article", "error");
-    }
-  };
-
-  // Admin handlers
-  const handleSaveConfig = async (nextCfg) => {
-    if (demoMode) {
-      setConfig((prev) => ({ ...prev, ...nextCfg }));
-      addToast("Saved system configuration (Demo).");
-      return;
-    }
-    const res = await fetch(`${API_BASE_URL}/api/admin/config`, {
-      method: "PUT",
-      headers: authHeaders(),
-      body: JSON.stringify(nextCfg),
-    });
-    if (res.ok) {
-      setConfig(await res.json());
-      addToast("Saved system configuration.");
-    } else {
-      const d = await res.json().catch(() => ({}));
-      addToast(d.message || "Sign in as Admin/HOD to save config", "error");
-    }
-  };
-
-  const handleExportBackup = async () => {
-    const payload =
-      demoMode
-        ? { exportedAt: new Date().toISOString(), version: "3.0.0", complaints, knowledgeBase: kbArticles, config, users }
-        : await fetch(`${API_BASE_URL}/api/admin/backup`, { headers: authHeaders() }).then((r) => r.json());
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `cms-full-backup-${new Date().toISOString().split("T")[0]}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    addToast("Full system backup exported.");
-  };
-
-  const handleRestoreBackup = async (parsed) => {
-    if (demoMode) {
-      if (Array.isArray(parsed.complaints)) setComplaints(parsed.complaints);
-      if (Array.isArray(parsed.knowledgeBase)) setKbArticles(parsed.knowledgeBase);
-      if (parsed.config) setConfig(parsed.config);
-      addToast("Restored backup into Demo Mode.");
-      return;
-    }
-    const res = await fetch(`${API_BASE_URL}/api/admin/restore`, {
-      method: "POST",
-      headers: authHeaders(),
-      body: JSON.stringify(parsed),
-    });
-    const d = await res.json();
-    if (res.ok) {
-      await loadAllLiveData();
-      addToast(d.message);
-    } else {
-      addToast(d.message || "Restore failed", "error");
-    }
-  };
-
   return (
     <div className="app-shell">
-      <header className="app-header">
-        <div className="brand-block">
-          <div className="brand-icon">
-            <IconShieldCheck size={24} />
-          </div>
-          <div>
-            <h1 className="app-title">{t("appTitle")}</h1>
-            <div className="app-subtitle-row">
-              <p className="app-subtitle">{t("appSubtitle")}</p>
-              <span
-                className={`connection-pill ${
-                  demoMode
-                    ? "connection-demo"
-                    : error
-                    ? "connection-offline"
-                    : "connection-online"
-                }`}
-              >
-                <span className="connection-dot" aria-hidden="true" />
-                <span>
-                  {demoMode
-                    ? "Demo Mode"
-                    : error
-                    ? "Offline"
-                    : sseLive
-                    ? "Live SSE + MongoDB"
-                    : "MongoDB Connected"}
-                </span>
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="header-actions">
-          <button
-            type="button"
-            className="btn btn-ghost btn-icon-label"
-            onClick={toggleLanguage}
-            title="Switch English / Kannada"
-          >
-            <IconGlobe size={16} />
-            <span>{t("languageLabel")}</span>
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-secondary btn-icon-label"
-            onClick={() => setTrackerOpen(true)}
-          >
-            <IconQr size={16} />
-            <span>{t("trackTicket")}</span>
-          </button>
-
-          <NotificationCenter
-            notifications={notifications}
-            onMarkAllRead={async () => {
-              setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-              if (!demoMode && auth.accessToken) {
-                await fetch(`${API_BASE_URL}/api/notifications/read-all`, {
-                  method: "POST",
-                  headers: authHeaders(),
-                }).catch(() => {});
-              }
-            }}
-            onSendTestNotification={async (channel) => {
-              if (demoMode) {
-                setNotifications((prev) => [
-                  {
-                    _id: `n-${Date.now()}`,
-                    channel,
-                    event: "TEST",
-                    ticketId: "SYSTEM",
-                    subject: `Test ${channel} Alert Dispatched`,
-                    message: "Simulated Email/SMS/WhatsApp delivery succeeded.",
-                    status: "Delivered (Demo)",
-                    read: false,
-                  },
-                  ...prev,
-                ]);
-                addToast(`Test ${channel} notification logged.`, "info");
-                return;
-              }
-              await fetch(`${API_BASE_URL}/api/notifications/test`, {
-                method: "POST",
-                headers: authHeaders(),
-                body: JSON.stringify({ channel }),
-              });
-              await loadAllLiveData();
-              addToast("Dispatched multi-channel test alert.", "info");
-            }}
-          />
-
-          <ThemeControl />
-
-          {currentUser ? (
-            <div className="user-pill-group">
-              <button
-                type="button"
-                className="btn btn-secondary btn-icon-label"
-                onClick={() => setAuthOpen(true)}
-                title="Switch role or view account"
-              >
-                <IconUser size={15} />
-                <span>{currentUser.role}</span>
-              </button>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={handleLogout}>
-                {t("signOut")}
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-secondary btn-icon-label"
-              onClick={() => setAuthOpen(true)}
-            >
-              <IconUser size={15} />
-              <span>{t("signIn")}</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => {
-              setEditingComplaint(null);
-              setFormOpen(true);
-            }}
-          >
-            <IconPlus size={18} />
-            <span>{t("submitComplaint")}</span>
-          </button>
-        </div>
-      </header>
+      <AppHeader
+        t={t}
+        demoMode={demoMode}
+        error={error}
+        sseLive={sseLive}
+        notifications={notifications}
+        currentUser={currentUser}
+        onToggleLanguage={toggleLanguage}
+        onOpenTracker={() => setTrackerOpen(true)}
+        onMarkAllRead={async () => {
+          setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+          if (!demoMode && auth.accessToken) await notificationsApi.markAllRead(auth.accessToken);
+        }}
+        onSendTestNotification={async (channel) => {
+          if (demoMode) {
+            setNotifications((prev) => [{
+              _id: `n-${Date.now()}`, channel, event: "TEST", ticketId: "SYSTEM",
+              subject: `Test ${channel} Alert Dispatched`,
+              message: "Simulated Email/SMS/WhatsApp delivery succeeded.",
+              status: "Delivered (Demo)", read: false,
+            }, ...prev]);
+            return addToast(`Test ${channel} notification logged.`, "info");
+          }
+          try {
+            await notificationsApi.sendTest(auth.accessToken, channel);
+            await loadAllLiveData();
+            addToast("Dispatched multi-channel test alert.", "info");
+          } catch (err) {
+            addToast(err.message, "error");
+          }
+        }}
+        onOpenAuth={() => setAuthOpen(true)}
+        onLogout={handleLogout}
+        onOpenNewComplaint={() => { setEditingComplaint(null); setFormOpen(true); }}
+      />
 
       {error && !demoMode && (
         <div className="status-banner status-banner-error" role="alert">
-          <div className="status-banner-content">
-            <IconAlert size={18} />
-            <span>{error}</span>
-          </div>
+          <div className="status-banner-content"><IconAlert size={18} /><span>{error}</span></div>
           <div className="status-banner-actions">
-            <button type="button" className="btn btn-sm btn-secondary" onClick={handleRefresh}>
-              Retry Connection
-            </button>
-            <button type="button" className="btn btn-sm btn-primary" onClick={enableDemoMode}>
-              Launch Demo Mode
-            </button>
+            <button type="button" className="btn btn-sm btn-secondary" onClick={handleRefresh}>Retry Connection</button>
+            <button type="button" className="btn btn-sm btn-primary" onClick={enableDemoMode}>Launch Demo Mode</button>
           </div>
         </div>
       )}
@@ -1159,13 +493,9 @@ export default function App() {
         <div className="status-banner status-banner-demo" role="status">
           <div className="status-banner-content">
             <IconAlert size={18} />
-            <span>
-              Interactive Demo Mode active ({currentUser?.role || "Administrator"}). Switch roles via the header or reconnect to MongoDB anytime.
-            </span>
+            <span>Interactive Demo Mode active ({currentUser?.role || "Administrator"}). Switch roles via the header or reconnect to MongoDB anytime.</span>
           </div>
-          <button type="button" className="btn btn-sm btn-secondary" onClick={exitDemoModeAndRetry}>
-            Reconnect to MongoDB
-          </button>
+          <button type="button" className="btn btn-sm btn-secondary" onClick={exitDemoModeAndRetry}>Reconnect to MongoDB</button>
         </div>
       )}
 
@@ -1175,34 +505,10 @@ export default function App() {
             Signed in as <strong>{currentUser.name}</strong> ({currentUser.role} · {currentUser.department})
           </span>
           <div className="view-tabs" role="tablist" aria-label="Dashboard scope">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={dashboardScope === "all"}
-              className="view-tab-btn"
-              onClick={() => setDashboardScope("all")}
-            >
-              {t("scopeAll")}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={dashboardScope === "mine"}
-              className="view-tab-btn"
-              onClick={() => setDashboardScope("mine")}
-            >
-              {t("scopeMine")}
-            </button>
+            <button type="button" role="tab" aria-selected={dashboardScope === "all"} className="view-tab-btn" onClick={() => setDashboardScope("all")}>{t("scopeAll")}</button>
+            <button type="button" role="tab" aria-selected={dashboardScope === "mine"} className="view-tab-btn" onClick={() => setDashboardScope("mine")}>{t("scopeMine")}</button>
             {["Department Coordinator", "HOD"].includes(currentUser.role) && (
-              <button
-                type="button"
-                role="tab"
-                aria-selected={dashboardScope === "dept"}
-                className="view-tab-btn"
-                onClick={() => setDashboardScope("dept")}
-              >
-                {t("scopeDept")}
-              </button>
+              <button type="button" role="tab" aria-selected={dashboardScope === "dept"} className="view-tab-btn" onClick={() => setDashboardScope("dept")}>{t("scopeDept")}</button>
             )}
           </div>
         </div>
@@ -1220,10 +526,7 @@ export default function App() {
 
       <main className="workspace-panel">
         <div className="workspace-top">
-          <h2 className="workspace-heading">
-            {t(`tabs.${activeView}`, activeView)}
-          </h2>
-
+          <h2 className="workspace-heading">{t(`tabs.${activeView}`, activeView)}</h2>
           <div role="tablist" aria-label="Workspace views" className="view-tabs view-tabs-wrap">
             {[
               ["records", t("tabs.records")],
@@ -1235,14 +538,7 @@ export default function App() {
               ["ai", t("tabs.ai")],
               ...(canViewAdmin ? [["admin", t("tabs.admin")]] : []),
             ].map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={activeView === key}
-                className="view-tab-btn"
-                onClick={() => setActiveView(key)}
-              >
+              <button key={key} type="button" role="tab" aria-selected={activeView === key} className="view-tab-btn" onClick={() => setActiveView(key)}>
                 {label}
               </button>
             ))}
@@ -1259,27 +555,32 @@ export default function App() {
             onPriorityChange={setPriorityFilter}
             categoryFilter={categoryFilter}
             onCategoryChange={setCategoryFilter}
-            onClearFilters={handleClearFilters}
+            onClearFilters={() => { setSearchQuery(""); setStatusFilter("All"); setPriorityFilter("All"); setCategoryFilter("All"); }}
             onRefresh={handleRefresh}
-            onExportCsv={() => {
-              exportComplaintsToCsv(filteredComplaints);
-              addToast(`Exported ${filteredComplaints.length} record(s) to CSV.`, "info");
-            }}
-            onExportJson={() => {
-              exportComplaintsToJson(filteredComplaints);
-              addToast(`Exported ${filteredComplaints.length} record(s) to JSON.`, "info");
-            }}
+            onExportCsv={() => { exportComplaintsToCsv(filteredComplaints); addToast(`Exported ${filteredComplaints.length} record(s) to CSV.`, "info"); }}
+            onExportJson={() => { exportComplaintsToJson(filteredComplaints); addToast(`Exported ${filteredComplaints.length} record(s) to JSON.`, "info"); }}
             totalCount={scopedComplaints.length}
             filteredCount={filteredComplaints.length}
             selectedCount={canManage ? selectedIds.size : 0}
-            onBulkStatus={handleBulkStatus}
-            onBulkDelete={() =>
-              setConfirmState({
-                type: "bulk",
-                title: `Delete ${selectedIds.size} complaint(s)?`,
-                message: `This will permanently remove ${selectedIds.size} selected complaint record(s).`,
-              })
-            }
+            onBulkStatus={async (status) => {
+              const ids = Array.from(selectedIds);
+              if (ids.length === 0) return;
+              if (demoMode) {
+                const today = new Date().toISOString().split("T")[0];
+                setComplaints((prev) => prev.map((item) => (selectedIds.has(item.complaint_id) ? { ...item, status, resolution_date: status === "Resolved" ? today : null } : item)));
+                setSelectedIds(new Set());
+                return addToast(`Updated ${ids.length} complaint(s) to ${status} (Demo).`);
+              }
+              try {
+                const d = await complaintsApi.bulkStatus(auth.accessToken, ids, status);
+                await loadAllLiveData();
+                setSelectedIds(new Set());
+                addToast(d.message);
+              } catch (err) {
+                addToast(err.message, "error");
+              }
+            }}
+            onBulkDelete={() => setConfirmState({ type: "bulk", title: `Delete ${selectedIds.size} complaint(s)?`, message: `This will permanently remove ${selectedIds.size} selected complaint record(s).` })}
             onClearSelection={() => setSelectedIds(new Set())}
             refreshing={refreshing}
           />
@@ -1293,29 +594,34 @@ export default function App() {
             sortAnnouncement={sortAnnouncement}
             onSort={handleSort}
             selectedIds={selectedIds}
-            onToggleSelect={handleToggleSelect}
-            onToggleSelectAll={handleToggleSelectAll}
-            onViewDetails={(c) => setDetailId(c.complaint_id)}
-            onEdit={(c) => {
-              setEditingComplaint(c);
-              setFormOpen(true);
+            onToggleSelect={(id) => setSelectedIds((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
+            onToggleSelectAll={() => {
+              const all = filteredComplaints.length > 0 && filteredComplaints.every((c) => selectedIds.has(c.complaint_id));
+              setSelectedIds((prev) => {
+                const n = new Set(prev);
+                for (const item of filteredComplaints) if (all) n.delete(item.complaint_id); else n.add(item.complaint_id);
+                return n;
+              });
             }}
-            onStartProgress={(c) =>
-              updateComplaintFields(c.complaint_id, { status: "In Progress" })
-            }
-            onEscalate={(c) =>
-              updateComplaintFields(c.complaint_id, { status: "Escalated" })
-            }
+            onViewDetails={(c) => setDetailId(c.complaint_id)}
+            onEdit={(c) => { setEditingComplaint(c); setFormOpen(true); }}
+            onStartProgress={(c) => updateComplaintFields(c.complaint_id, { status: "In Progress" })}
+            onEscalate={(c) => updateComplaintFields(c.complaint_id, { status: "Escalated" })}
             onOpenResolve={(c) => setResolveTarget(c)}
-            onRequestDelete={(c) =>
-              setConfirmState({
-                type: "single",
-                complaint: c,
-                title: `Delete ${c.complaint_id}?`,
-                message: `Permanently delete ${c.student_name}'s ${c.category} complaint?`,
-              })
-            }
-            onUpvote={handleUpvote}
+            onRequestDelete={(c) => setConfirmState({ type: "single", complaint: c, title: `Delete ${c.complaint_id}?`, message: `Permanently delete ${c.student_name}'s ${c.category} complaint?` })}
+            onUpvote={async (id) => {
+              if (demoMode) {
+                setComplaints((prev) => prev.map((c) => (c.complaint_id === id ? { ...c, upvote_count: (c.upvote_count || 1) + 1 } : c)));
+                return addToast(`Upvoted ${id}.`);
+              }
+              try {
+                const d = await complaintsApi.upvote(auth.accessToken, id);
+                setComplaints((prev) => prev.map((c) => (c.complaint_id === id ? d : c)));
+                addToast(`Upvoted ${id}.`);
+              } catch (err) {
+                addToast(err.message, "error");
+              }
+            }}
             canManage={canManage}
           />
         )}
@@ -1324,55 +630,47 @@ export default function App() {
           <KanbanBoard
             complaints={filteredComplaints}
             onViewDetails={(c) => setDetailId(c.complaint_id)}
-            onStartProgress={(c) =>
-              updateComplaintFields(c.complaint_id, { status: "In Progress" })
-            }
-            onEscalate={(c) =>
-              updateComplaintFields(c.complaint_id, { status: "Escalated" })
-            }
+            onStartProgress={(c) => updateComplaintFields(c.complaint_id, { status: "In Progress" })}
+            onEscalate={(c) => updateComplaintFields(c.complaint_id, { status: "Escalated" })}
             onOpenResolve={(c) => setResolveTarget(c)}
           />
         )}
 
-        {activeView === "calendar" && (
-          <CalendarView
-            complaints={scopedComplaints}
-            onViewDetails={(c) => setDetailId(c.complaint_id)}
-          />
-        )}
-
-        {activeView === "map" && (
-          <CampusMapView
-            complaints={scopedComplaints}
-            onViewDetails={(c) => setDetailId(c.complaint_id)}
-          />
-        )}
-
-        {activeView === "analytics" && (
-          <AnalyticsPanel complaints={scopedComplaints} onToast={addToast} />
-        )}
-
+        {activeView === "calendar" && <CalendarView complaints={scopedComplaints} onViewDetails={(c) => setDetailId(c.complaint_id)} />}
+        {activeView === "map" && <CampusMapView complaints={scopedComplaints} onViewDetails={(c) => setDetailId(c.complaint_id)} />}
+        {activeView === "analytics" && <AnalyticsPanel complaints={scopedComplaints} onToast={addToast} />}
         {activeView === "kb" && (
           <KnowledgeBaseView
             articles={kbArticles}
             lang={lang}
             canEdit={canManage}
-            onVoteHelpful={handleVoteKbHelpful}
-            onCreateArticle={handleCreateKbArticle}
+            onVoteHelpful={async (id) => {
+              if (demoMode) return setKbArticles((prev) => prev.map((a) => (a._id === id ? { ...a, helpfulCount: (a.helpfulCount || 0) + 1 } : a)));
+              const updated = await kbApi.voteHelpful(id).catch(() => null);
+              if (updated) setKbArticles((prev) => prev.map((a) => (a._id === id ? updated : a)));
+            }}
+            onCreateArticle={async (form) => {
+              if (demoMode) {
+                setKbArticles((prev) => [{ _id: `kb-${Date.now()}`, ...form, steps: form.steps.split("\n").filter(Boolean), tags: form.tags.split(",").map((s) => s.trim()).filter(Boolean), helpfulCount: 1 }, ...prev]);
+                return addToast("Published Knowledge Base article (Demo).");
+              }
+              try {
+                const created = await kbApi.create(auth.accessToken, form);
+                setKbArticles((prev) => [created, ...prev]);
+                addToast("Published Knowledge Base article.");
+              } catch (err) {
+                addToast(err.message, "error");
+              }
+            }}
           />
         )}
-
         {activeView === "ai" && (
           <AiPredictionPanel
             complaints={complaints}
             serverPredictions={serverPredictions}
-            onFilterCategory={(cat) => {
-              setCategoryFilter(cat);
-              setActiveView("records");
-            }}
+            onFilterCategory={(cat) => { setCategoryFilter(cat); setActiveView("records"); }}
           />
         )}
-
         {activeView === "admin" && canViewAdmin && (
           <AdminConsole
             key={config?._id || config?.erpIntegration?.lastSyncAt || "admin-cfg"}
@@ -1381,102 +679,58 @@ export default function App() {
             auditLogs={auditLogs}
             complaints={complaints}
             currentUser={currentUser}
-            onSaveConfig={handleSaveConfig}
+            onSaveConfig={async (nextCfg) => {
+              if (demoMode) { setConfig((prev) => ({ ...prev, ...nextCfg })); return addToast("Saved system configuration (Demo)."); }
+              try { setConfig(await adminApi.saveConfig(auth.accessToken, nextCfg)); addToast("Saved system configuration."); } catch (err) { addToast(err.message, "error"); }
+            }}
             onToggleUserAvailability={async (id, isAvailable) => {
-              if (demoMode) {
-                setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, isAvailable } : u)));
-                addToast("Updated staff availability (Demo).");
-                return;
-              }
-              const res = await fetch(`${API_BASE_URL}/api/admin/users/${id}`, {
-                method: "PATCH",
-                headers: authHeaders(),
-                body: JSON.stringify({ isAvailable }),
-              });
-              if (res.ok) {
-                const updated = await res.json();
-                setUsers((prev) => prev.map((u) => (u.id === id ? updated : u)));
-                addToast("Updated staff availability.");
-              }
+              if (demoMode) { setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, isAvailable } : u))); return addToast("Updated staff availability (Demo)."); }
+              try { const updated = await adminApi.updateUser(auth.accessToken, id, { isAvailable }); setUsers((prev) => prev.map((u) => (u.id === id ? updated : u))); addToast("Updated staff availability."); } catch (err) { addToast(err.message, "error"); }
             }}
             onChangeUserRole={async (id, role) => {
-              if (demoMode) {
-                setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, role } : u)));
-                addToast(`Updated role to ${role} (Demo).`);
-                return;
-              }
-              const res = await fetch(`${API_BASE_URL}/api/admin/users/${id}`, {
-                method: "PATCH",
-                headers: authHeaders(),
-                body: JSON.stringify({ role }),
-              });
-              if (res.ok) {
-                const updated = await res.json();
-                setUsers((prev) => prev.map((u) => (u.id === id ? updated : u)));
-                addToast(`Updated role to ${role}.`);
-              }
+              if (demoMode) { setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, role } : u))); return addToast(`Updated role to ${role} (Demo).`); }
+              try { const updated = await adminApi.updateUser(auth.accessToken, id, { role }); setUsers((prev) => prev.map((u) => (u.id === id ? updated : u))); addToast(`Updated role to ${role}.`); } catch (err) { addToast(err.message, "error"); }
             }}
             onRunScheduledReport={async () => {
-              if (demoMode) {
-                addToast("Dispatched weekly PDF summary to admin@campus.edu (Demo).", "info");
-                return;
-              }
-              const res = await fetch(`${API_BASE_URL}/api/admin/reports/run`, {
-                method: "POST",
-                headers: authHeaders(),
-              });
-              const d = await res.json();
-              addToast(d.message || "Scheduled report triggered.", "info");
+              if (demoMode) return addToast("Dispatched weekly summary to admin@campus.edu (Demo).", "info");
+              try { const d = await adminApi.runScheduledReport(auth.accessToken); addToast(d.message, "info"); } catch (err) { addToast(err.message, "error"); }
             }}
             onArchiveOld={async (days) => {
-              if (demoMode) {
-                addToast(`Archived resolved tickets older than ${days} days (Demo).`);
-                return;
-              }
-              const res = await fetch(`${API_BASE_URL}/api/admin/archive`, {
-                method: "POST",
-                headers: authHeaders(),
-                body: JSON.stringify({ retentionDays: days }),
-              });
-              const d = await res.json();
-              await loadAllLiveData();
-              addToast(d.message);
+              if (demoMode) return addToast(`Archived resolved tickets older than ${days} days (Demo).`);
+              try { const d = await adminApi.archive(auth.accessToken, days); await loadAllLiveData(); addToast(d.message); } catch (err) { addToast(err.message, "error"); }
             }}
-            onExportBackup={handleExportBackup}
-            onRestoreBackup={handleRestoreBackup}
-            onSyncErp={async () => {
+            onExportBackup={async () => {
+              try {
+                const payload = demoMode ? { exportedAt: new Date().toISOString(), version: "3.3.0", complaints, knowledgeBase: kbArticles, config, users } : await adminApi.exportBackup(auth.accessToken);
+                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `cms-full-backup-${new Date().toISOString().split("T")[0]}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                addToast("Full system backup exported.");
+              } catch (err) { addToast(err.message, "error"); }
+            }}
+            onRestoreBackup={async (parsed) => {
               if (demoMode) {
-                addToast("Synced 1,420 student/faculty records with CampusSIS ERP (Demo).");
-                return;
+                if (Array.isArray(parsed.complaints)) setComplaints(parsed.complaints);
+                if (Array.isArray(parsed.knowledgeBase)) setKbArticles(parsed.knowledgeBase);
+                if (parsed.config) setConfig(parsed.config);
+                return addToast("Restored backup into Demo Mode.");
               }
-              const res = await fetch(`${API_BASE_URL}/api/admin/erp-sync`, {
-                method: "POST",
-                headers: authHeaders(),
-              });
-              const d = await res.json();
-              addToast(d.message);
+              try { const d = await adminApi.restoreBackup(auth.accessToken, parsed); await loadAllLiveData(); addToast(d.message); } catch (err) { addToast(err.message, "error"); }
+            }}
+            onSyncErp={async () => {
+              if (demoMode) return addToast("Synced 1,420 records with CampusSIS ERP (Demo).");
+              try { const d = await adminApi.erpSync(auth.accessToken); addToast(d.message); } catch (err) { addToast(err.message, "error"); }
             }}
           />
         )}
       </main>
 
-      <AuthDialog
-        open={authOpen}
-        onClose={() => setAuthOpen(false)}
-        onLogin={handleLogin}
-        onRegister={handleRegister}
-        onDemoSwitch={handleDemoSwitch}
-        demoMode={demoMode}
-      />
-
-      <TicketTrackerDialog
-        open={trackerOpen}
-        complaints={complaints}
-        onLookupApi={lookupTicketRemote}
-        onClose={() => setTrackerOpen(false)}
-        onOpenFullDetail={(c) => setDetailId(c.complaint_id)}
-      />
-
+      <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} onLogin={handleLogin} onRegister={handleRegister} onDemoSwitch={handleDemoSwitch} demoMode={demoMode} />
+      <TicketTrackerDialog open={trackerOpen} complaints={complaints} onLookupApi={(k) => (demoMode ? null : complaintsApi.track(k))} onClose={() => setTrackerOpen(false)} onOpenFullDetail={(c) => setDetailId(c.complaint_id)} />
       <ComplaintFormDialog
         key={editingComplaint?.complaint_id || (formOpen ? "new-form" : "closed")}
         open={formOpen}
@@ -1486,31 +740,31 @@ export default function App() {
         kbArticles={kbArticles}
         demoMode={demoMode}
         submitting={formSubmitting}
-        onClose={() => {
-          setFormOpen(false);
-          setEditingComplaint(null);
-        }}
+        onClose={() => { setFormOpen(false); setEditingComplaint(null); }}
         onSubmit={handleFormSubmit}
-        onUpvoteDuplicate={(dupId) => {
-          void handleUpvote(dupId);
+        onUpvoteDuplicate={async (dupId) => {
+          if (demoMode) setComplaints((prev) => prev.map((c) => (c.complaint_id === dupId ? { ...c, upvote_count: (c.upvote_count || 1) + 1 } : c)));
+          else { const d = await complaintsApi.upvote(auth.accessToken, dupId).catch(() => null); if (d) setComplaints((prev) => prev.map((c) => (c.complaint_id === dupId ? d : c))); }
           setFormOpen(false);
+          addToast(`Upvoted ${dupId}.`);
         }}
-        onSelfSolved={(art) => {
-          void handleVoteKbHelpful(art._id);
+        onSelfSolved={async (art) => {
+          if (!demoMode) await kbApi.voteHelpful(art._id).catch(() => {});
           setFormOpen(false);
           addToast("Glad the self-service guide solved your issue!", "success");
         }}
       />
-
       <ResolveDialog
         key={resolveTarget?.complaint_id || "resolve-closed"}
         open={Boolean(resolveTarget)}
         complaint={resolveTarget}
         submitting={resolveSubmitting}
         onClose={() => setResolveTarget(null)}
-        onConfirm={handleConfirmResolve}
+        onConfirm={async (id, feedback) => {
+          setResolveSubmitting(true);
+          try { await updateComplaintFields(id, { status: "Resolved", feedback, resolution_date: new Date().toISOString().split("T")[0] }); setResolveTarget(null); } finally { setResolveSubmitting(false); }
+        }}
       />
-
       <DetailDialog
         key={activeDetailComplaint?.complaint_id || "detail-closed"}
         open={Boolean(activeDetailComplaint)}
@@ -1520,22 +774,37 @@ export default function App() {
         onClose={() => setDetailId(null)}
         onUpdateFields={updateComplaintFields}
         onOpenResolve={(c) => setResolveTarget(c)}
-        onAddComment={handleAddComment}
-        onSubmitSurvey={handleSubmitSurvey}
-        onReopen={handleReopen}
-        onUpvote={handleUpvote}
-        onApprovalAction={handleApprovalAction}
+        onAddComment={async (id, commentPayload) => {
+          if (demoMode) {
+            setComplaints((prev) => prev.map((item) => (item.complaint_id === id ? { ...item, comments: [...(item.comments || []), { _id: `demo-${Date.now()}`, ...commentPayload, created_at: new Date().toISOString() }] } : item)));
+            return addToast("Comment posted (Demo).");
+          }
+          const data = await complaintsApi.addComment(auth.accessToken, id, commentPayload);
+          setComplaints((prev) => prev.map((item) => (item.complaint_id === id ? data : item)));
+          addToast("Comment posted.");
+        }}
+        onSubmitSurvey={async (id, survey) => {
+          if (demoMode) { setComplaints((prev) => prev.map((c) => (c.complaint_id === id ? { ...c, rating: survey.overall, survey } : c))); return addToast("Thank you for your satisfaction feedback!"); }
+          try { const data = await complaintsApi.survey(auth.accessToken, id, survey); setComplaints((prev) => prev.map((c) => (c.complaint_id === id ? data : c))); addToast("Satisfaction survey submitted!"); } catch (err) { addToast(err.message, "error"); }
+        }}
+        onReopen={async (id, reason) => {
+          if (demoMode) { setComplaints((prev) => prev.map((c) => (c.complaint_id === id ? { ...c, status: "In Progress", resolution_date: null, reopen_count: (c.reopen_count || 0) + 1 } : c))); return addToast(`Reopened ${id}.`); }
+          try { const data = await complaintsApi.reopen(auth.accessToken, id, reason); setComplaints((prev) => prev.map((c) => (c.complaint_id === id ? data : c))); addToast(`Reopened ${id}.`); } catch (err) { addToast(err.message, "error"); }
+        }}
+        onUpvote={async (id) => {
+          if (demoMode) { setComplaints((prev) => prev.map((c) => (c.complaint_id === id ? { ...c, upvote_count: (c.upvote_count || 1) + 1 } : c))); return addToast(`Upvoted ${id}.`); }
+          try { const data = await complaintsApi.upvote(auth.accessToken, id); setComplaints((prev) => prev.map((c) => (c.complaint_id === id ? data : c))); addToast(`Upvoted ${id}.`); } catch (err) { addToast(err.message, "error"); }
+        }}
+        onApprovalAction={async (id, payload) => {
+          if (demoMode) {
+            const nextStatus = payload.action === "request" ? "Pending HOD Approval" : payload.action === "approve" ? "Approved" : "Rejected";
+            setComplaints((prev) => prev.map((c) => (c.complaint_id === id ? { ...c, approval: { ...(c.approval || {}), required: true, status: nextStatus, note: payload.note } } : c)));
+            return addToast(`Approval status: ${nextStatus} (Demo).`);
+          }
+          try { const data = await complaintsApi.approval(auth.accessToken, id, payload); setComplaints((prev) => prev.map((c) => (c.complaint_id === id ? data : c))); addToast(`Workflow updated: ${data.approval?.status}.`); } catch (err) { addToast(err.message, "error"); }
+        }}
       />
-
-      <ConfirmDialog
-        open={Boolean(confirmState)}
-        title={confirmState?.title || "Confirm Deletion"}
-        message={confirmState?.message || ""}
-        busy={deleteBusy}
-        onCancel={() => setConfirmState(null)}
-        onConfirm={handleConfirmDelete}
-      />
-
+      <ConfirmDialog open={Boolean(confirmState)} title={confirmState?.title || "Confirm Deletion"} message={confirmState?.message || ""} busy={deleteBusy} onCancel={() => setConfirmState(null)} onConfirm={handleConfirmDelete} />
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </div>
   );

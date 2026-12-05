@@ -1,0 +1,473 @@
+﻿/* Data Table + Responsive Container Query */
+.table-wrapper {
+  overflow-x: auto;
+  max-inline-size: 100%;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  container-type: inline-size;
+}
+
+.complaints-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  min-width: 1080px;
+  font-size: 0.86rem;
+}
+
+.complaints-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background-color: var(--bg-subtle);
+}
+
+.complaints-table th,
+.complaints-table td {
+  padding: 0.8rem 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.complaints-table th {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.complaints-table th:has(> .sort-header-btn) {
+  padding: 0;
+}
+
+.sort-header-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  width: 100%;
+  min-height: 42px;
+  padding: 0.75rem;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.sort-header-btn:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.sort-icon {
+  opacity: 0.35;
+  flex-shrink: 0;
+}
+
+th[aria-sort] .sort-icon {
+  opacity: 1;
+  color: var(--brand);
+}
+
+th[aria-sort="ascending"] .sort-down,
+th[aria-sort="descending"] .sort-up {
+  opacity: 0.25;
+}
+
+.complaints-table tbody tr:hover {
+  background-color: var(--bg-hover);
+}
+
+.complaints-table tbody tr.is-selected {
+  background-color: var(--info-bg);
+}
+
+.col-checkbox {
+  width: 40px;
+  text-align: center;
+}
+
+.cell-id {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.id-link-btn {
+  border: none;
+  background: transparent;
+  padding: 0.15rem 0.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--brand);
+  cursor: pointer;
+  border-radius: 5px;
+}
+
+.id-link-btn:hover {
+  text-decoration: underline;
+}
+
+.student-cell,
+.category-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+.student-name {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.cell-sub {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.category-pill {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 0.18rem 0.55rem;
+  border-radius: 6px;
+  font-size: 0.77rem;
+  font-weight: 600;
+  background-color: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.cell-description {
+  min-width: 240px;
+  max-width: 340px;
+}
+
+.description-clamp {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.45;
+}
+
+.description-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+}
+
+.meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.12rem 0.45rem;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  background-color: var(--bg-subtle);
+  color: var(--text-secondary);
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta-chip-star {
+  color: var(--warning);
+  background-color: var(--warning-bg);
+}
+
+.cell-date {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Badges */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.badge-priority-high {
+  background-color: var(--danger-bg);
+  color: var(--danger);
+}
+
+.badge-priority-medium {
+  background-color: var(--warning-bg);
+  color: var(--warning);
+}
+
+.badge-priority-low {
+  background-color: var(--success-bg);
+  color: var(--success);
+}
+
+.badge-status-pending {
+  background-color: var(--warning-bg);
+  color: var(--warning);
+}
+
+.badge-status-in-progress {
+  background-color: var(--info-bg);
+  color: var(--info);
+}
+
+.badge-status-escalated {
+  background-color: var(--escalated-bg);
+  color: var(--escalated);
+}
+
+.badge-status-resolved {
+  background-color: var(--success-bg);
+  color: var(--success);
+}
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.icon-action-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  background-color: var(--bg-surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.icon-action-btn:hover {
+  background-color: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.icon-action-danger:hover {
+  background-color: var(--danger-bg);
+  color: var(--danger);
+  border-color: currentColor;
+}
+
+.empty-table-cell {
+  padding: 2.5rem 1rem;
+  text-align: center;
+}
+
+.empty-state-title {
+  margin: 0;
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.empty-state-subtitle {
+  margin: 0.35rem 0 0;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+}
+
+.table-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.skeleton-row {
+  height: 52px;
+  border-radius: 10px;
+  background-color: var(--bg-subtle);
+  animation: pulse-fade 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse-fade {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+/* Responsive stacked cards for narrow containers */
+@container (width < 760px) {
+  .complaints-table {
+    min-width: 0;
+  }
+
+  .complaints-table,
+  .complaints-table tbody,
+  .complaints-table tr,
+  .complaints-table th,
+  .complaints-table td {
+    display: block;
+  }
+
+  .complaints-table thead {
+    display: none;
+  }
+
+  .complaints-table tbody tr {
+    margin: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.5rem 0.75rem;
+    background-color: var(--bg-surface);
+  }
+
+  .complaints-table tbody td,
+  .complaints-table tbody th {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.45rem 0.25rem;
+    border-bottom: 1px dashed var(--border-subtle);
+    max-width: none;
+    min-width: 0;
+  }
+
+  .complaints-table tbody td:last-child {
+    border-bottom: none;
+  }
+
+  .complaints-table tbody td::before,
+  .complaints-table tbody th::before {
+    content: attr(data-label);
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+    flex-shrink: 0;
+  }
+
+  .col-checkbox {
+    width: auto;
+  }
+}
+
+/* Kanban Board */
+.kanban-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.kanban-column {
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 300px;
+}
+
+.kanban-col-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.2rem 0.25rem;
+}
+
+.kanban-col-title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.kanban-col-title h2 {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.kanban-count {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  display: inline-grid;
+  place-items: center;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.kanban-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.kanban-empty {
+  margin: 1rem 0;
+  text-align: center;
+  font-size: 0.83rem;
+  color: var(--text-secondary);
+}
+
+.kanban-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 11px;
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+}
+
+.kanban-card-top,
+.kanban-card-meta,
+.kanban-card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.kanban-card-student {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.kanban-card-desc {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.kanban-card-actions {
+  display: flex;
+  gap: 0.35rem;
+}
+

@@ -44,6 +44,8 @@ A comprehensive, intelligent, and scalable **Campus Grievance Redressal & Studen
 ```text
 complaint-management-system/
 ├── .gitignore
+├── package.json                          # Root workspace scripts (dev, test, lint, build)
+├── start-local.ps1                       # One-command localhost launcher (API :5000 + UI :5173)
 ├── README.md
 ├── installer/                            # Standalone Windows .exe installer package
 │   ├── Campus-CMS-Setup.exe              # Self-contained GUI Setup Wizard (~34.9 MB)
@@ -55,6 +57,8 @@ complaint-management-system/
 │       ├── UninstallerApp.cs
 │       └── build-installer.ps1
 └── complaint-management-frontend/
+    ├── .env.example
+    ├── .vscode/launch.json               # VS Code debug configs (API, tests, Vite Chrome)
     ├── index.html
     ├── package.json
     ├── README.md
@@ -64,28 +68,53 @@ complaint-management-system/
     │   ├── manifest.webmanifest          # PWA manifest
     │   └── sw.js                         # Service worker & push click handler
     ├── backend/
+    │   ├── .env.example
     │   ├── package.json
-    │   ├── server.js                     # Express 5 REST API, SSE & SLA sweep
+    │   ├── server.js                     # Express 5 app bootstrapper (~155 lines)
     │   ├── seed.js                       # Explicit database seeding CLI
     │   ├── seedData.js                   # Default RBAC users, config, KB & tickets
-    │   ├── tests/security-and-api.test.js # Unit & live API security test suite
+    │   ├── config/db.js                  # MongoDB connection, requireDatabase & config
     │   ├── models/index.js               # Mongoose schemas (User, Complaint, KB, Logs, Config)
+    │   ├── services/
+    │   │   ├── complaintHelpers.js       # Redaction, sorting, ID gen, load balancer, audit
+    │   │   └── slaService.js             # Periodic SLA overdue sweep & reminders
+    │   ├── routes/
+    │   │   ├── authRoutes.js             # /api/auth/* (JWT, refresh rotation, lockout)
+    │   │   ├── complaintRoutes.js        # /api/complaints/* & /complaints/* CRUD + workflows
+    │   │   ├── aiAndUploadRoutes.js      # /api/ai/* & /api/upload (multer + magic bytes)
+    │   │   ├── kbAndNotificationRoutes.js # /api/kb*, /api/notifications*, /api/events (SSE)
+    │   │   └── adminRoutes.js            # /api/config & /api/admin/* (backup, archive, ERP)
+    │   ├── tests/security-and-api.test.js # Unit & live API security test suite
     │   └── utils/
-    │       ├── security.js               # scrypt hashing, JWT, rate limiter, sanitizer
+    │       ├── security.js               # scrypt hashing, JWT, rate limiter, sanitizer, SSRF
     │       ├── nlpEngine.js              # NLP classifier, duplicate matcher & AI predictor
     │       └── notifications.js          # SSE hub & Email/SMS/WhatsApp dispatcher
     └── src/
-        ├── App.jsx                       # Main application & role-scoped workspace
+        ├── App.jsx                       # Modular top-level workspace orchestrator
         ├── main.jsx                      # Entry point & PWA service worker registration
         ├── index.css                     # Light/dark design tokens (color-scheme)
         ├── i18n/translations.js          # English & Kannada (ಕನ್ನಡ) dictionary
-        ├── constants/complaints.js       # Categories, matrix, PDF/Excel/CSV exporters & demo data
+        ├── services/apiClient.js         # Centralized REST API client modules
+        ├── hooks/useToasts.js            # Toast notification state hook
+        ├── utils/
+        │   ├── exporters.js              # CSV (formula-safe), JSON, PDF & Excel exporters
+        │   └── localIntelligence.js      # Offline NLP, duplicate check, SLA & prediction helpers
+        ├── constants/
+        │   ├── catalog.js                # Categories, roles, zones, departments & assignees
+        │   ├── demoData.js               # Demo accounts, config, KB & sample complaints
+        │   └── complaints.js             # Barrel export for constants & helpers
         ├── tests/frontend-utils.test.js  # Frontend unit tests (CSV, NLP, i18n, SLA)
-        ├── styles/app.css                # Responsive layouts, dialogs, map, calendar & charts
+        ├── styles/
+        │   ├── app.css                   # Modular CSS entry point
+        │   ├── layout.css                # Shell, header, KPI cards, toolbars & buttons
+        │   ├── table-board.css           # Responsive table, badges & Kanban board
+        │   ├── dialogs.css               # Native <dialog> modals, detail drawer, survey & toasts
+        │   └── views.css                 # Calendar, campus map, KB, AI predictor & admin
         └── components/
             ├── AdminConsole.jsx
             ├── AiPredictionPanel.jsx
             ├── AnalyticsPanel.jsx
+            ├── AppHeader.jsx
             ├── AuthDialog.jsx
             ├── CalendarView.jsx
             ├── CampusMapView.jsx
@@ -167,19 +196,20 @@ npm install
 | `WHATSAPP_WEBHOOK_URL` | `""` | Optional HTTP webhook for live WhatsApp delivery |
 | `VITE_API_URL` | `http://localhost:5000` | Frontend API base URL |
 
-### 3. Start Backend & Seed Database
-The server automatically seeds default accounts, SLA rules, KB articles, and sample tickets when MongoDB is empty. You can also seed explicitly:
-```bash
-# From complaint-management-frontend/backend
-npm run seed
-npm start
+### 3. Quick Start on Localhost (One Command)
+From the repository root:
+```powershell
+# Launches Express Backend (http://localhost:5000) + Vite Frontend (http://localhost:5173)
+powershell -ExecutionPolicy Bypass -File .\start-local.ps1
 ```
-
-### 4. Start Frontend
+Or run backend and frontend separately using root `package.json` scripts:
 ```bash
-# From complaint-management-frontend
-npm run dev
+npm run dev:backend     # Express API with auto-watch on http://localhost:5000
+npm run dev:frontend    # Vite React dev server on http://localhost:5173
+npm run seed            # Optional explicit database seeding
+npm test                # Run both frontend & backend test suites
 ```
+VS Code debugging is pre-configured in [complaint-management-frontend/.vscode/launch.json](complaint-management-frontend/.vscode/launch.json) for attaching breakpoints to the Express API, security tests, frontend tests, and Chrome.
 
 ### Demo Accounts (Password: `Password@123`)
 | Role | Email |
@@ -233,9 +263,11 @@ npm audit
 
 ## 🌿 Branches & Release Tags
 
-- **`main`**: Production-ready stable branch (includes source + `installer/` `.exe` package + security tests)
+- **`main`**: Production-ready stable branch (modular source + `installer/` `.exe` package + security tests)
 - **`develop`**: Active integration branch
-- **Tags**: `v2.0.0`, `v3.0.0`, `v3.0.1`, `v3.1.0`, `v3.1.1`, `v3.2.0`
+- **`feature/modular-architecture`**: Modularization of backend routes/services, frontend API/hooks/CSS, and localhost debugging tooling
+- **`release/v3.3.0`**: Release stabilization branch for `v3.3.0`
+- **Tags**: `v2.0.0`, `v3.0.0`, `v3.0.1`, `v3.1.0`, `v3.1.1`, `v3.2.0`, `v3.3.0`
 
 ---
 
