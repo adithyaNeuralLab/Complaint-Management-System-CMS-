@@ -320,10 +320,32 @@ setInterval(() => {
 // HEALTH & REAL-TIME SSE
 // ===============================
 
-app.get("/", (_req, res) => {
+const CLIENT_DIR = [
+  process.env.CLIENT_DIST_DIR,
+  path.join(__dirname, "..", "client"),
+  path.join(__dirname, "..", "dist"),
+].find((dir) => dir && fs.existsSync(path.join(dir, "index.html")));
+
+if (CLIENT_DIR) {
+  app.use(express.static(CLIENT_DIR));
+}
+
+app.get("/api/info", (_req, res) => {
   res.json({
     service: "Smart Complaint Management System & Grievance Platform",
-    version: "3.0.0",
+    version: "3.0.1",
+    status: "running",
+    database: mongoose.connection.readyState === 1 ? "connected" : "disconnected",
+  });
+});
+
+app.get("/", (req, res) => {
+  if (CLIENT_DIR && !req.headers.accept?.includes("application/json")) {
+    return res.sendFile(path.join(CLIENT_DIR, "index.html"));
+  }
+  return res.json({
+    service: "Smart Complaint Management System & Grievance Platform",
+    version: "3.0.1",
     status: "running",
     database: mongoose.connection.readyState === 1 ? "connected" : "disconnected",
   });
@@ -1650,6 +1672,22 @@ app.post("/api/admin/erp-sync", requireDatabase, requireAuth, requireRoles("Admi
     erpIntegration: updated.erpIntegration,
   });
 });
+
+// SPA fallback for standalone client bundle
+if (CLIENT_DIR) {
+  app.use((req, res, next) => {
+    if (
+      req.method === "GET" &&
+      !req.path.startsWith("/api/") &&
+      !req.path.startsWith("/complaints") &&
+      !req.path.startsWith("/uploads") &&
+      !req.path.startsWith("/health")
+    ) {
+      return res.sendFile(path.join(CLIENT_DIR, "index.html"));
+    }
+    return next();
+  });
+}
 
 // Error handler for multer & JSON errors
 app.use((err, _req, res, _next) => {

@@ -45,6 +45,15 @@ A comprehensive, intelligent, and scalable **Campus Grievance Redressal & Studen
 complaint-management-system/
 ├── .gitignore
 ├── README.md
+├── installer/                            # Standalone Windows .exe installer package
+│   ├── Campus-CMS-Setup.exe              # Self-contained GUI Setup Wizard (~34.9 MB)
+│   ├── Campus-CMS.exe                    # Standalone Desktop Launcher & Control Center
+│   ├── README.md                         # Standalone installer & silent deploy guide
+│   └── src/                              # C# WinForms sources & reproducible build script
+│       ├── InstallerApp.cs
+│       ├── LauncherApp.cs
+│       ├── UninstallerApp.cs
+│       └── build-installer.ps1
 └── complaint-management-frontend/
     ├── index.html
     ├── package.json
@@ -108,7 +117,26 @@ complaint-management-system/
 
 ---
 
-## 🚀 Getting Started
+## 💿 Option A: Standalone Windows `.exe` Installer (Recommended for End Users)
+
+No Node.js or `npm` setup is required on the target Windows machine:
+
+1. Download **`installer/Campus-CMS-Setup.exe`** (see [installer/README.md](installer/README.md)).
+2. Double-click **`Campus-CMS-Setup.exe`**, choose your install path (default `%LOCALAPPDATA%\CampusCMS`), and click **Install Now**.
+3. The installer creates Desktop & Start Menu shortcuts, registers an uninstaller (`Uninstall-Campus-CMS.exe`), and launches **`Campus-CMS.exe`**, which starts the bundled server and opens `http://localhost:5000` in your browser.
+
+For silent deployment or rebuilding the `.exe` from C# source:
+```powershell
+# Silent install
+.\installer\Campus-CMS-Setup.exe --silent --dir="C:\CampusCMS"
+
+# Rebuild Campus-CMS-Setup.exe from source
+powershell -ExecutionPolicy Bypass -File .\installer\src\build-installer.ps1
+```
+
+---
+
+## 🚀 Option B: Developer Setup (From Source)
 
 ### Prerequisites
 - **Node.js** v18+ (tested on Node v22)
@@ -188,9 +216,9 @@ npm test
 
 ## 🌿 Branches & Release Tags
 
-- **`main`**: Production-ready stable branch
+- **`main`**: Production-ready stable branch (includes source + `installer/` `.exe` package)
 - **`develop`**: Active integration branch
-- **Tags**: `v2.0.0`, `v3.0.0`, `v3.0.1`
+- **Tags**: `v2.0.0`, `v3.0.0`, `v3.0.1`, `v3.1.0`
 
 ---
 
