@@ -1,13 +1,13 @@
 # Smart Complaint Management Frontend & Embedded Backend
 
-React 19 + Vite 8 frontend and Express 5 + MongoDB backend (`backend/`) for the **Smart Complaint Management System & Campus Grievance Platform**.
+React 19 + Vite 8 frontend and modular Express 5 + MongoDB backend (`backend/`) for the **Smart Complaint Management System & Campus Grievance Platform**.
 
 For complete architecture, standalone Windows `.exe` installer instructions, RBAC accounts, security controls, and REST API reference, see the [root README](../README.md).
 
-## Features Included in This Package
-- **Views**: Records Table, Kanban Board, Calendar Monitor (Day/Week/Month), Interactive Campus Map, Analytics & PDF/Excel (`write-excel-file`) Reports, Bilingual Knowledge Base (EN/KN), AI Predictions, and Admin Console
-- **Auth & Security**: JWT + rotating refresh tokens, 5-role demo switcher, anonymous reporting, QR ticket tracking, SSRF/upload/CSV-injection/XSS/NoSQL protections
-- **PWA & i18n**: `public/manifest.webmanifest`, `public/sw.js`, and English / Kannada (`ಕನ್ನಡ`) translation dictionary (`src/i18n/translations.js`)
+## Modular Structure & Local Debugging
+- **Frontend Modules**: `src/services/apiClient.js` (REST client), `src/hooks/useToasts.js`, `src/utils/` (`exporters.js`, `localIntelligence.js`), `src/constants/` (`catalog.js`, `demoData.js`), `src/styles/` (`layout.css`, `table-board.css`, `dialogs.css`, `views.css`), and `src/components/`
+- **Backend Modules**: `backend/config/db.js`, `backend/models/`, `backend/services/` (`complaintHelpers.js`, `slaService.js`), `backend/routes/` (`authRoutes.js`, `complaintRoutes.js`, `aiAndUploadRoutes.js`, `kbAndNotificationRoutes.js`, `adminRoutes.js`), and `backend/utils/`
+- **Environment & VS Code Debugging**: Copy `.env.example` / `backend/.env.example` as needed and use `.vscode/launch.json` to debug the Express API (`localhost:5000`), tests, or Vite Chrome (`localhost:5173`).
 
 ## Scripts
 
@@ -21,6 +21,7 @@ npm run preview   # Preview production build locally
 
 # Backend (from ./backend)
 npm run seed      # Seed RBAC accounts, config, KB & sample tickets
+npm run dev       # Start Express API with --watch on port 5000
 npm start         # Start Express API on port 5000
-npm test          # Syntax-check all modules + run unit & live API security tests
+npm test          # Syntax-check all 15 modules + run unit & live API security tests
 ```

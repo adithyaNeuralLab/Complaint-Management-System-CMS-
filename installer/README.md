@@ -1,6 +1,6 @@
 # Standalone Windows Installer (`installer/`)
 
-This folder provides a **self-contained Windows `.exe` installer** for the **Smart Complaint Management System (Campus CMS v3.0.1)** — no manual `npm install` or Node.js installation required.
+This folder provides a **self-contained Windows `.exe` installer** for the **Smart Complaint Management System (Campus CMS v3.3.0)** — no manual `npm install` or Node.js installation required.
 
 ## Files in This Folder
 

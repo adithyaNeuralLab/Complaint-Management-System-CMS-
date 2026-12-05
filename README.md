@@ -226,6 +226,7 @@ VS Code debugging is pre-configured in [complaint-management-frontend/.vscode/la
 
 ## 📡 API Endpoints Overview
 
+- **Health & Info**: `GET /health`, `GET /api/info`, `GET /`
 - **Auth**: `POST /api/auth/login`, `POST /api/auth/register`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`, `GET /api/auth/demo-accounts`
 - **Complaints**: `GET /api/complaints`, `POST /api/complaints`, `PUT/PATCH /api/complaints/:id`, `DELETE /api/complaints/:id`, `GET /api/complaints/stats`, `GET /api/complaints/track/:ticketId`, `POST /api/complaints/check-duplicates`, `POST /api/complaints/:id/reopen`, `POST /api/complaints/:id/upvote`, `POST /api/complaints/:id/approval`, `POST /api/complaints/:id/survey`, `POST /api/complaints/:id/comments`, `POST /api/complaints/bulk-status`, `POST /api/complaints/bulk-delete`
 - **AI & Uploads**: `POST /api/ai/classify`, `GET /api/ai/predictions`, `POST /api/upload`
@@ -246,28 +247,26 @@ VS Code debugging is pre-configured in [complaint-management-frontend/.vscode/la
 ## 🧪 Testing & Verification
 
 ```bash
-# Frontend unit tests, lint & production build
-cd complaint-management-frontend
+# Run all tests, lint & build from repository root
 npm test
 npm run lint
 npm run build
-npm audit
 
-# Backend syntax checks, unit tests, live API security suite & audit
-cd backend
-npm test
-npm audit
+# Run dependency vulnerability audits
+npm --prefix complaint-management-frontend audit
+npm --prefix complaint-management-frontend/backend audit
 ```
 
 ---
 
 ## 🌿 Branches & Release Tags
 
+- **Repository**: https://github.com/adithyaNeuralLab/Complaint-Management-System-CMS-.git
 - **`main`**: Production-ready stable branch (modular source + `installer/` `.exe` package + security tests)
 - **`develop`**: Active integration branch
 - **`feature/modular-architecture`**: Modularization of backend routes/services, frontend API/hooks/CSS, and localhost debugging tooling
 - **`release/v3.3.0`**: Release stabilization branch for `v3.3.0`
-- **Tags**: `v2.0.0`, `v3.0.0`, `v3.0.1`, `v3.1.0`, `v3.1.1`, `v3.2.0`, `v3.3.0`
+- **Tags**: `v2.0.0`, `v3.0.0`, `v3.0.1`, `v3.1.0`, `v3.1.1`, `v3.2.0`, `v3.3.0`, `v3.3.1`
 
 ---
 
