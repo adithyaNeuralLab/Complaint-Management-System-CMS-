@@ -1,0 +1,18 @@
+{
+  "name": "complaint-management-system",
+  "version": "3.3.0",
+  "private": true,
+  "description": "Smart Complaint Management System (CMS) & Campus Grievance Platform — Root Workspace Scripts",
+  "scripts": {
+    "dev:backend": "npm --prefix complaint-management-frontend/backend run dev",
+    "start:backend": "npm --prefix complaint-management-frontend/backend start",
+    "dev:frontend": "npm --prefix complaint-management-frontend run dev",
+    "seed": "npm --prefix complaint-management-frontend/backend run seed",
+    "lint": "npm --prefix complaint-management-frontend run lint",
+    "build": "npm --prefix complaint-management-frontend run build",
+    "test:frontend": "npm --prefix complaint-management-frontend test",
+    "test:backend": "npm --prefix complaint-management-frontend/backend test",
+    "test": "npm run test:frontend && npm run test:backend",
+    "build:installer": "powershell -ExecutionPolicy Bypass -File ./installer/src/build-installer.ps1"
+  }
+}
