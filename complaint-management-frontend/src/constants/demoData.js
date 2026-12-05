@@ -7,6 +7,7 @@ export const DEMO_USERS = [
   { id: "u4", name: "Suresh Babu (IT Support Desk)", email: "itcoord@campus.edu", role: "Department Coordinator", department: "IT & Network Services", studentOrStaffId: "STAFF-2026-022", isAvailable: true },
   { id: "u5", name: "Prof. Raghavendra Kulkarni", email: "hod@campus.edu", role: "HOD", department: "IT & Network Services", studentOrStaffId: "HOD-2026-003", isAvailable: true },
   { id: "u6", name: "Adithya M (System Admin)", email: "admin@campus.edu", role: "Administrator", department: "Central Administration", studentOrStaffId: "ADM-2026-001", isAvailable: true },
+  { id: "u7", name: "Chancellor Office (Super Admin)", email: "superadmin@campus.edu", role: "Super Administrator", department: "Multi-Campus Governance", studentOrStaffId: "SUP-2026-001", isAvailable: true },
 ];
 
 export const DEMO_CONFIG = {
@@ -14,6 +15,19 @@ export const DEMO_CONFIG = {
   priorities: PRIORITIES,
   workflowStages: STATUSES,
   slaHoursByPriority: { High: 24, Medium: 72, Low: 120 },
+  workingDays: ["Mon", "Tue", "Wed", "Thu", "Fri"],
+  holidays: ["2026-01-26", "2026-08-15", "2026-10-02", "2026-11-01"],
+  slaEscalationPolicies: [
+    { level: 1, afterHoursOverdue: 0, notifyRole: "Department Coordinator", autoEscalateStatus: false },
+    { level: 2, afterHoursOverdue: 12, notifyRole: "HOD", autoEscalateStatus: true },
+    { level: 3, afterHoursOverdue: 36, notifyRole: "Administrator", autoEscalateStatus: true },
+  ],
+  campuses: [
+    { campusId: "MAIN-BLR", name: "Main Engineering Campus", code: "BLR-01", city: "Bengaluru", activeStudents: 4800, status: "Operational" },
+    { campusId: "NORTH-BLR", name: "North Research & Hostel Campus", code: "BLR-02", city: "Bengaluru", activeStudents: 2150, status: "Operational" },
+    { campusId: "MYS-EXT", name: "Mysuru Innovation Extension", code: "MYS-01", city: "Mysuru", activeStudents: 1200, status: "Operational" },
+  ],
+  ssoSettings: { googleEnabled: true, microsoftEnabled: true, allowedDomain: "campus.edu" },
   retentionDays: 180,
   scheduledReports: {
     enabled: true,
@@ -381,5 +395,120 @@ export const DEMO_AUDIT_LOGS = [
     targetId: "C002",
     details: "Requested HOD hardware replacement approval.",
     createdAt: "2026-12-03T16:15:00.000Z",
+  },
+];
+
+export const DEMO_APPOINTMENTS = [
+  {
+    _id: "apt1",
+    ticketId: "C002",
+    studentName: "Aarav Sharma",
+    officerName: "Prof. Raghavendra Kulkarni",
+    officerRole: "HOD",
+    department: "IT & Network Services",
+    scheduledDate: "2026-12-08",
+    timeSlot: "11:00 AM",
+    mode: "In-Person",
+    status: "Scheduled",
+    agenda: "Review recurring Wi-Fi packet loss in Central Library 2nd floor",
+    minutes: "Initial RF interference scan requested.",
+    actionItems: ["Inspect Switch SW-LIB-02", "Allocate temporary backup AP"],
+  },
+];
+
+export const DEMO_ASSETS = [
+  {
+    _id: "ast1",
+    assetCode: "AST-WIFI-204",
+    name: "Cisco Catalyst 9200 Switch & AP",
+    category: "IT & Wi-Fi",
+    department: "IT & Network Services",
+    location: "Central Library 2nd Floor",
+    zone: "Central Library",
+    warrantyUntil: "2028-09-30",
+    status: "Needs Service",
+    lastMaintainedAt: "2026-09-12",
+    nextServiceAt: "2026-12-10",
+    repairCostTotal: 4500,
+  },
+  {
+    _id: "ast2",
+    assetCode: "AST-GEY-108",
+    name: "Racold Commercial Water Heater 50L",
+    category: "Hostel",
+    department: "Hostel & Residential",
+    location: "Hostel Block B · Wing 2",
+    zone: "Hostel Block B",
+    warrantyUntil: "2027-06-15",
+    status: "Under Repair",
+    lastMaintainedAt: "2026-08-01",
+    nextServiceAt: "2026-12-07",
+    repairCostTotal: 3200,
+  },
+  {
+    _id: "ast3",
+    assetCode: "AST-PROJ-302",
+    name: "Epson EB-X51 Smart Classroom Projector",
+    category: "Classroom",
+    department: "Academic Facilities",
+    location: "Lecture Hall 302",
+    zone: "Academic Block A",
+    warrantyUntil: "2029-01-20",
+    status: "Operational",
+    lastMaintainedAt: "2026-11-18",
+    nextServiceAt: "2027-02-18",
+    repairCostTotal: 1800,
+  },
+];
+
+export const DEMO_BUDGETS = [
+  {
+    _id: "bud1",
+    department: "Hostel & Residential",
+    fiscalYear: "2026-27",
+    allocatedAmount: 250000,
+    spentAmount: 68500,
+    ticketId: "C001",
+    description: "Plumbing valves & geyser element replacement allocation",
+    approvedBy: "Adithya M (System Admin)",
+    eSignatureHash: "ESIG-9A41C2B0",
+  },
+  {
+    _id: "bud2",
+    department: "IT & Network Services",
+    fiscalYear: "2026-27",
+    allocatedAmount: 420000,
+    spentAmount: 145000,
+    ticketId: "C002",
+    description: "Library Wi-Fi 6 access point expansion & switch PoE upgrade",
+    approvedBy: "Prof. Raghavendra Kulkarni",
+    eSignatureHash: "ESIG-4F82D901",
+  },
+];
+
+export const DEMO_POLLS = [
+  {
+    _id: "pol1",
+    type: "poll",
+    title: "Preferred Extended Reading Hall Hours Before End-Sem Exams?",
+    description: "Help Central Library schedule staff shifts & power backup effectively.",
+    category: "Library",
+    options: [
+      { label: "Until 11:30 PM", votes: 42 },
+      { label: "Until 1:00 AM", votes: 89 },
+      { label: "24x7 During Exam Week", votes: 134 },
+    ],
+    status: "Open",
+    authorName: "Central Library Committee",
+  },
+  {
+    _id: "pol2",
+    type: "suggestion",
+    title: "Install Solar Phone & Laptop Charging Benches near Food Court",
+    description: "Reduces congestion inside reading rooms and supports outdoor study.",
+    category: "Classroom",
+    upvotes: 64,
+    status: "Planned",
+    authorName: "Aarav Sharma",
   },
 ];

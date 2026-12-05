@@ -1,9 +1,21 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { DEMO_USERS } from "../constants/complaints.js";
+import { authApi } from "../services/apiClient.js";
 import { IconClose, IconEye, IconLock } from "./Icons.jsx";
 import { ModalDialog } from "./ModalDialog.jsx";
 
-function AuthBody({ titleId, onClose, onLogin, onRegister, onDemoSwitch, demoMode }) {
+function AuthBody({
+  titleId,
+  currentUser,
+  accessToken,
+  onClose,
+  onLogin,
+  onRegister,
+  onSsoLogin,
+  onDemoSwitch,
+  demoMode,
+  onToast,
+}) {
   const emailId = useId();
   const passwordId = useId();
   const nameId = useId();
@@ -11,10 +23,23 @@ function AuthBody({ titleId, onClose, onLogin, onRegister, onDemoSwitch, demoMod
   const deptId = useId();
   const idField = useId();
 
-  const [mode, setMode] = useState("login");
+  const [mode, setMode] = useState(currentUser ? "security" : "login");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [needs2fa, setNeeds2fa] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [setup2faInfo, setSetup2faInfo] = useState(null);
+  const [verifyCode, setVerifyCode] = useState("");
+  const [sessions, setSessions] = useState(() => [
+    {
+      sessionId: "SES-DEMO01",
+      device: "Current Browser Session",
+      ip: "127.0.0.1",
+      loginAt: new Date().toISOString(),
+      suspicious: false,
+    },
+  ]);
 
   const [form, setForm] = useState({
     name: "",
@@ -25,19 +50,47 @@ function AuthBody({ titleId, onClose, onLogin, onRegister, onDemoSwitch, demoMod
     studentOrStaffId: "",
   });
 
+  useEffect(() => {
+    if (mode === "security" && currentUser && accessToken && !demoMode) {
+      authApi.getSessions(accessToken).then(setSessions).catch(() => {});
+    }
+  }, [mode, currentUser, accessToken, demoMode]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     setBusy(true);
     try {
       if (mode === "login") {
-        await onLogin({ email: form.email, password: form.password });
+        const res = await onLogin({
+          email: form.email,
+          password: form.password,
+          otpCode: needs2fa ? otpCode : undefined,
+        });
+        if (res?.requires2fa) {
+          setNeeds2fa(true);
+          return;
+        }
       } else {
         await onRegister(form);
       }
       onClose();
     } catch (err) {
       setError(err.message || "Authentication failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSso = async (provider) => {
+    setError("");
+    setBusy(true);
+    try {
+      const ssoEmail = form.email.trim() || "student@campus.edu";
+      await onSsoLogin(provider, ssoEmail, form.name || undefined);
+      onClose();
+    } catch (err) {
+      setError(err.message || "SSO login failed");
     } finally {
       setBusy(false);
     }
@@ -97,6 +150,17 @@ function AuthBody({ titleId, onClose, onLogin, onRegister, onDemoSwitch, demoMod
         >
           Register
         </button>
+        {currentUser && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "security"}
+            className="view-tab-btn"
+            onClick={() => { setMode("security"); setError(""); }}
+          >
+            2FA &amp; Sessions
+          </button>
+        )}
       </div>
 
       {error && (
@@ -105,6 +169,103 @@ function AuthBody({ titleId, onClose, onLogin, onRegister, onDemoSwitch, demoMod
         </div>
       )}
 
+      {mode === "security" && currentUser ? (
+        <div className="dialog-form">
+          <div className="bulletin-card">
+            <strong>Two-Factor Authentication (TOTP)</strong>
+            <p className="cell-sub">Protect {currentUser.email} with authenticator 6-digit OTP + backup codes.</p>
+            {!setup2faInfo ? (
+              <div className="admin-actions-row">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  onClick={async () => {
+                    if (demoMode) {
+                      setSetup2faInfo({ secret: "DEMO2FASECRETKEY32", backupCodes: ["A1B2C3D4", "E5F60718"] });
+                      return;
+                    }
+                    const info = await authApi.setup2fa(accessToken).catch((err) => {
+                      setError(err.message);
+                      return null;
+                    });
+                    if (info) setSetup2faInfo(info);
+                  }}
+                >
+                  Setup 2FA Secret
+                </button>
+                {currentUser.twoFactorEnabled && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-danger"
+                    onClick={async () => {
+                      if (!demoMode) await authApi.disable2fa(accessToken);
+                      onToast?.("2FA disabled for account.");
+                    }}
+                  >
+                    Disable 2FA
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div>
+                <p className="cell-sub">Secret Key: <code>{setup2faInfo.secret}</code></p>
+                <p className="cell-sub">Backup Codes: <code>{(setup2faInfo.backupCodes || []).join(", ")}</code></p>
+                <div className="admin-actions-row">
+                  <input
+                    type="text"
+                    placeholder="Enter 6-digit OTP"
+                    className="form-input form-input-sm"
+                    value={verifyCode}
+                    onChange={(e) => setVerifyCode(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    onClick={async () => {
+                      if (demoMode) {
+                        onToast?.("2FA verified & active (Demo).");
+                        setSetup2faInfo(null);
+                        return;
+                      }
+                      await authApi.verify2fa(accessToken, verifyCode).catch((err) => setError(err.message));
+                      onToast?.("2FA enabled for your account.");
+                      setSetup2faInfo(null);
+                    }}
+                  >
+                    Verify &amp; Enable
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="bulletin-card">
+            <strong>Active Sessions &amp; Device Login History</strong>
+            {sessions.map((s) => (
+              <div key={s.sessionId} className="dup-item" style={{ marginTop: "6px" }}>
+                <div>
+                  <strong>{s.device}</strong> · {s.ip} {s.suspicious && <span className="badge badge-priority-high">Suspicious</span>}
+                  <div className="cell-sub">{s.sessionId} · {String(s.loginAt || "").slice(0, 16)}</div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-xs btn-secondary"
+                  onClick={async () => {
+                    if (demoMode) {
+                      setSessions((prev) => prev.filter((x) => x.sessionId !== s.sessionId));
+                      return;
+                    }
+                    const next = await authApi.revokeSession(accessToken, s.sessionId).catch(() => null);
+                    if (next) setSessions(next);
+                  }}
+                >
+                  Revoke
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
       <form className="dialog-form" onSubmit={handleSubmit}>
         {mode === "register" && (
           <div className="form-grid-2">
@@ -203,11 +364,34 @@ function AuthBody({ titleId, onClose, onLogin, onRegister, onDemoSwitch, demoMod
           </div>
         )}
 
-        <button type="submit" className="btn btn-primary" disabled={busy}>
-          <IconLock size={15} />
-          <span>{busy ? "Authenticating..." : mode === "login" ? "Sign In" : "Create Account"}</span>
-        </button>
+        {needs2fa && mode === "login" && (
+          <div className="form-field">
+            <label className="form-label">2FA Authenticator Code or Backup Code</label>
+            <input
+              type="text"
+              required
+              placeholder="6-digit OTP (e.g. 482910)"
+              className="form-input"
+              value={otpCode}
+              onChange={(e) => setOtpCode(e.target.value)}
+            />
+          </div>
+        )}
+
+        <div className="admin-actions-row">
+          <button type="submit" className="btn btn-primary" disabled={busy}>
+            <IconLock size={15} />
+            <span>{busy ? "Authenticating..." : mode === "login" ? "Sign In" : "Create Account"}</span>
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => handleSso("google")}>
+            Google Campus SSO
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => handleSso("microsoft")}>
+            Microsoft 365 SSO
+          </button>
+        </div>
       </form>
+      )}
 
       <div className="demo-roles-box">
         <p className="demo-roles-heading">Quick Role Switcher (Demo Accounts · Password: <code>Password@123</code>)</p>
@@ -230,17 +414,32 @@ function AuthBody({ titleId, onClose, onLogin, onRegister, onDemoSwitch, demoMod
   );
 }
 
-export function AuthDialog({ open, onClose, onLogin, onRegister, onDemoSwitch, demoMode }) {
+export function AuthDialog({
+  open,
+  currentUser,
+  accessToken,
+  onClose,
+  onLogin,
+  onRegister,
+  onSsoLogin,
+  onDemoSwitch,
+  demoMode,
+  onToast,
+}) {
   const titleId = useId();
   return (
     <ModalDialog open={open} onClose={onClose} labelledBy={titleId} className="dialog-lg">
       <AuthBody
         titleId={titleId}
+        currentUser={currentUser}
+        accessToken={accessToken}
         onClose={onClose}
         onLogin={onLogin}
         onRegister={onRegister}
+        onSsoLogin={onSsoLogin}
         onDemoSwitch={onDemoSwitch}
         demoMode={demoMode}
+        onToast={onToast}
       />
     </ModalDialog>
   );

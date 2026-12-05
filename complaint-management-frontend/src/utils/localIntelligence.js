@@ -210,5 +210,194 @@ export function computeLocalPredictions(complaints) {
     overallRiskLevel: (predictions[0]?.riskScore || 0) >= 65 ? "High" : "Moderate",
     predictions,
     zoneHotspots: Array.from(zoneMap.values()).sort((a, b) => b.open - a.open),
+    recurringIssues: detectLocalRecurring(complaints),
+    departmentForecast: forecastLocalWorkload(complaints),
+  };
+}
+
+export function analyzeLocalSentiment(text = "") {
+  const lower = String(text || "").toLowerCase();
+  const urgentTerms = [
+    ["unacceptable", 24],
+    ["terrible", 22],
+    ["worst", 20],
+    ["harassment", 30],
+    ["unsafe", 26],
+    ["emergency", 30],
+    ["frustrated", 20],
+    ["sparking", 22],
+    ["fire", 26],
+    ["urgent", 18],
+    ["broken", 14],
+    ["leaking", 14],
+  ];
+  let frustration = 22 + Math.min(18, (String(text || "").match(/!/g) || []).length * 6);
+  const emotionIndicators = [];
+  for (const [term, w] of urgentTerms) {
+    if (lower.includes(term)) {
+      frustration += w;
+      emotionIndicators.push(term);
+    }
+  }
+  const frustrationLevel = Math.max(5, Math.min(99, Math.round(frustration)));
+  const score = Number(((50 - frustrationLevel) / 50).toFixed(2));
+  let label = "Neutral";
+  if (frustrationLevel >= 78) label = "Distressed";
+  else if (frustrationLevel >= 60) label = "Frustrated";
+  else if (frustrationLevel >= 45) label = "Concerned";
+  else if (frustrationLevel <= 24) label = "Constructive";
+  return { label, score, frustrationLevel, emotionIndicators };
+}
+
+export function inspectLocalMedia({ filename = "", mimeType = "", description = "" } = {}) {
+  const text = `${filename} ${description}`.toLowerCase();
+  const catalog = [
+    { defectType: "Water Leakage", category: "Hostel", terms: ["leak", "water", "pipe", "geyser", "flood"], action: "Shut isolation valve & dispatch plumbing staff." },
+    { defectType: "Electrical Fault", category: "Safety & Ethics", terms: ["spark", "wire", "switch", "socket", "burn", "short"], action: "Isolate breaker & run electrical safety audit." },
+    { defectType: "Damaged Furniture", category: "Classroom", terms: ["chair", "desk", "bench", "door", "broken"], action: "Tag classroom asset & dispatch carpentry team." },
+    { defectType: "Garbage Accumulation", category: "Canteen", terms: ["garbage", "trash", "waste", "bin"], action: "Dispatch housekeeping sanitation unit." },
+    { defectType: "Sanitation Issue", category: "Hostel", terms: ["toilet", "washroom", "bathroom", "drain"], action: "Deep sanitize block & clear drain line." },
+  ];
+  const findings = [];
+  for (const rule of catalog) {
+    const signals = rule.terms.filter((t) => text.includes(t));
+    if (signals.length > 0) {
+      findings.push({
+        defectType: rule.defectType,
+        suggestedCategory: rule.category,
+        confidence: Math.min(95, 65 + signals.length * 10),
+        signals,
+        recommendedAction: rule.action,
+      });
+    }
+  }
+  if (findings.length === 0) {
+    findings.push({
+      defectType: String(mimeType).startsWith("video/") ? "Video Incident Capture" : "Visual Infrastructure Evidence",
+      suggestedCategory: "Other",
+      confidence: 60,
+      signals: [mimeType || "attachment"],
+      recommendedAction: "Evidence SHA-256 stamped and ready for coordinator inspection.",
+    });
+  }
+  return { findings };
+}
+
+export function summarizeLocalThread(complaint = {}) {
+  const sent = complaint.sentiment?.label
+    ? complaint.sentiment
+    : analyzeLocalSentiment(complaint.description || "");
+  const shortDesc = String(complaint.description || "").slice(0, 140);
+  return `${complaint.complaint_id || "Ticket"} (${complaint.category} · ${complaint.priority} · ${complaint.status}) @ ${complaint.location || complaint.campus_zone || "Campus"}: "${shortDesc}". Tone: ${sent.label} (${sent.frustrationLevel}% frustration).`;
+}
+
+export function detectLocalRecurring(complaints = []) {
+  const map = new Map();
+  for (const c of complaints) {
+    const key = `${c.category || "Other"}::${c.campus_zone || "Campus"}`;
+    const cur = map.get(key) || { category: c.category || "Other", zone: c.campus_zone || "Campus", count: 0, openCount: 0, ticketIds: [] };
+    cur.count += 1;
+    if (c.status !== "Resolved") cur.openCount += 1;
+    cur.ticketIds.push(c.complaint_id);
+    map.set(key, cur);
+  }
+  return Array.from(map.values())
+    .filter((x) => x.count >= 2 || x.openCount >= 1)
+    .slice(0, 5)
+    .map((x) => ({
+      ...x,
+      permanentMeasure: `Schedule root-cause preventive inspection in ${x.zone} for recurring ${x.category} issues.`,
+    }));
+}
+
+export function forecastLocalWorkload(complaints = []) {
+  const byDept = new Map();
+  for (const c of complaints) {
+    const dept = c.department || c.category || "General Administration";
+    const cur = byDept.get(dept) || { department: dept, openCount: 0, highPriorityOpen: 0, overdueOpen: 0, resolvedCount: 0 };
+    if (c.status === "Resolved") cur.resolvedCount += 1;
+    else {
+      cur.openCount += 1;
+      if (c.priority === "High") cur.highPriorityOpen += 1;
+      if (c.is_overdue) cur.overdueOpen += 1;
+    }
+    byDept.set(dept, cur);
+  }
+  return Array.from(byDept.values()).map((e) => {
+    const saturationIndex = Math.min(100, e.openCount * 18 + e.overdueOpen * 20 + e.highPriorityOpen * 12);
+    return {
+      ...e,
+      projectedNext7d: Math.max(1, Math.round(e.openCount * 1.25)),
+      saturationIndex,
+      staffingAdvice: saturationIndex >= 65 ? "Assign backup coordinator" : "Balanced SLA capacity",
+    };
+  });
+}
+
+export function translateLocalText(text = "", targetLang = "kn") {
+  const maps = {
+    kn: { water: "ನೀರು", hostel: "ಹಾಸ್ಟೆಲ್", wifi: "ವೈ-ಫೈ", library: "ಗ್ರಂಥಾಲಯ", bus: "ಬಸ್", emergency: "ತುರ್ತು", Resolved: "ಪರಿಹರಿಸಲಾಗಿದೆ", Pending: "ಬಾಕಿ" },
+    hi: { water: "पानी", hostel: "हॉस्टल", wifi: "वाई-फाई", library: "पुस्तकालय", bus: "बस", emergency: "आपातकाल", Resolved: "समाधान", Pending: "लंबित" },
+    ta: { water: "தண்ணீர்", hostel: "விடுதி", wifi: "வைஃபை", library: "நூலகம்", bus: "பேருந்து", emergency: "அவசரம்", Resolved: "தீர்வு", Pending: "நிலுவை" },
+  };
+  const dict = maps[targetLang] || maps.kn;
+  const translatedText = String(text || "")
+    .split(/\s+/)
+    .map((w) => dict[w.toLowerCase()] || dict[w] || w)
+    .join(" ");
+  return { targetLang, translatedText };
+}
+
+export function generateLocalChatbotReply(message = "", complaints = [], kbArticles = []) {
+  const msg = String(message || "").trim();
+  const lower = msg.toLowerCase();
+  if (/\b(sos|emergency|fire|medical|harassment|ragging|danger)\b/i.test(lower)) {
+    return { intent: "SOS_EMERGENCY", action: "OPEN_SOS", reply: "Emergency detected. Click 'Trigger Emergency SOS' immediately to alert Security & Medical teams." };
+  }
+  const idMatch = msg.match(/\b(C\d{2,4})\b/i);
+  if (idMatch) {
+    const found = complaints.find((c) => c.complaint_id.toUpperCase() === idMatch[1].toUpperCase());
+    return found
+      ? { intent: "TICKET_STATUS", ticketId: found.complaint_id, action: "OPEN_TICKET", reply: `${found.complaint_id} (${found.category}) is "${found.status}" · Priority: ${found.priority} · Assignee: ${found.assigned_to}.` }
+      : { intent: "TICKET_NOT_FOUND", reply: `Ticket ${idMatch[1].toUpperCase()} was not found.` };
+  }
+  const kb = kbArticles.find((a) => lower.split(/\s+/).some((w) => w.length > 3 && `${a.title} ${a.category}`.toLowerCase().includes(w)));
+  if (kb && /\b(how|fix|help|guide|faq|reset|wifi|password)\b/i.test(lower)) {
+    return { intent: "KB_SUGGESTION", action: "OPEN_KB", reply: `Try FAQ "${kb.title}": ${kb.summary}` };
+  }
+  if (msg.length >= 10) {
+    const cls = classifyLocally(msg);
+    return {
+      intent: "DRAFT_COMPLAINT",
+      action: "PREFILL_COMPLAINT",
+      reply: `I classified this as ${cls.suggestedCategory} (${cls.priority} priority). Click "Create Pre-filled Complaint" to file it.`,
+      draftComplaint: { category: cls.suggestedCategory, department: cls.suggestedDepartment, description: msg, urgency: cls.urgency, severity: cls.severity, impact: cls.impact, priority: cls.priority },
+    };
+  }
+  return { intent: "GREETING", reply: "Ask me to draft a complaint, check ticket C001, search FAQ fixes, or handle SOS emergencies." };
+}
+
+export function buildLocalComplianceReport(framework = "NAAC", complaints = [], assets = [], budgets = [], appointments = []) {
+  const resolved = complaints.filter((c) => c.status === "Resolved");
+  const slaOk = complaints.filter((c) => !c.is_overdue);
+  const totalAlloc = budgets.reduce((s, b) => s + Number(b.allocatedAmount || 0), 0);
+  const totalSpent = budgets.reduce((s, b) => s + Number(b.spentAmount || 0), 0);
+  return {
+    framework: String(framework).toUpperCase(),
+    generatedAt: new Date().toISOString(),
+    criterionMapping: framework === "NBA" ? "NBA Criterion 6 & 9 Facilities & Student Feedback" : "NAAC Criterion 5.1.4 Grievance Redressal & Maintenance",
+    summary: {
+      totalGrievancesRecorded: complaints.length,
+      resolvedCount: resolved.length,
+      resolutionRatePercent: complaints.length ? Math.round((resolved.length / complaints.length) * 100) : 100,
+      slaCompliancePercent: complaints.length ? Math.round((slaOk.length / complaints.length) * 100) : 100,
+      avgResolutionHours: 24,
+      avgStudentSatisfactionOutOf5: 4.5,
+      confidentialCasesHandled: complaints.filter((c) => c.is_confidential).length,
+      emergencySosIncidents: complaints.filter((c) => c.is_emergency).length,
+      counselingAndHodMeetingsHeld: appointments.length,
+      trackedInfrastructureAssets: assets.length,
+      budgetUtilizationPercent: totalAlloc > 0 ? Math.round((totalSpent / totalAlloc) * 100) : 0,
+    },
   };
 }

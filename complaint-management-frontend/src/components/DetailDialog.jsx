@@ -4,8 +4,12 @@ import {
   ASSIGNEES,
   PRIORITIES,
   STATUSES,
+  analyzeLocalSentiment,
   getSlaStatusInfo,
+  summarizeLocalThread,
+  translateLocalText,
 } from "../constants/complaints.js";
+import { governanceApi } from "../services/apiClient.js";
 import {
   IconClock,
   IconClose,
@@ -33,6 +37,9 @@ function DetailBody({
   onReopen,
   onUpvote,
   onApprovalAction,
+  accessToken,
+  onReplaceComplaint,
+  onToast,
 }) {
   const messageId = useId();
 
@@ -41,6 +48,9 @@ function DetailBody({
 
   const [reopenOpen, setReopenOpen] = useState(false);
   const [reopenReason, setReopenReason] = useState("");
+  const [aiSummaryText, setAiSummaryText] = useState(complaint.ai_summary || "");
+  const [translatedNote, setTranslatedNote] = useState("");
+  const [subtaskTitle, setSubtaskTitle] = useState("");
 
   const [surveyState, setSurveyState] = useState({
     overall: complaint.survey?.overall || complaint.rating || 5,
@@ -58,6 +68,9 @@ function DetailBody({
     currentUser && ["HOD", "Administrator"].includes(currentUser.role)
   );
 
+  const sentiment = complaint.sentiment?.label
+    ? complaint.sentiment
+    : analyzeLocalSentiment(complaint.description);
   const priorityClass = `badge-priority-${(complaint.priority || "Medium").toLowerCase()}`;
   const statusSlug = (complaint.status || "Pending").toLowerCase().replace(/\s+/g, "-");
   const statusClass = `badge-status-${statusSlug}`;
@@ -109,6 +122,17 @@ function DetailBody({
               <IconLock size={12} /> Anonymous
             </span>
           )}
+          {complaint.is_confidential && (
+            <span className="meta-chip">
+              <IconLock size={12} /> Confidential
+            </span>
+          )}
+          {complaint.is_emergency && (
+            <span className="badge badge-priority-high">EMERGENCY SOS</span>
+          )}
+          <span className="meta-chip">
+            Tone: {sentiment.label} ({sentiment.frustrationLevel}%)
+          </span>
         </div>
 
         <button
@@ -229,6 +253,217 @@ function DetailBody({
         <p className="detail-description-box">{complaint.description}</p>
       </div>
 
+      {/* AI Summary & Multilingual Translation */}
+      <div className="detail-section ai-assist-box">
+        <div className="ai-assist-top">
+          <strong>AI Executive Summary &amp; Multilingual Translation</strong>
+          <div className="admin-actions-row">
+            <button
+              type="button"
+              className="btn btn-xs btn-secondary"
+              onClick={async () => {
+                if (demoMode) {
+                  setAiSummaryText(summarizeLocalThread(complaint));
+                  return;
+                }
+                const out = await governanceApi
+                  .aiSummary(complaint.complaint_id)
+                  .catch(() => ({ ai_summary: summarizeLocalThread(complaint) }));
+                setAiSummaryText(out.ai_summary || summarizeLocalThread(complaint));
+              }}
+            >
+              Generate Summary
+            </button>
+            {["kn", "hi", "ta"].map((lng) => (
+              <button
+                key={lng}
+                type="button"
+                className="btn btn-xs btn-secondary"
+                onClick={async () => {
+                  if (demoMode) {
+                    setTranslatedNote(
+                      translateLocalText(complaint.description, lng).translatedText
+                    );
+                    return;
+                  }
+                  const out = await governanceApi
+                    .translate(complaint.description, lng)
+                    .catch(() => translateLocalText(complaint.description, lng));
+                  setTranslatedNote(`[${lng.toUpperCase()}] ${out.translatedText || ""}`);
+                }}
+              >
+                {lng.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="ai-assist-detail">
+          {aiSummaryText || summarizeLocalThread(complaint)}
+        </p>
+        {translatedNote && (
+          <p className="cell-sub" style={{ marginTop: "6px" }}>
+            <strong>Translation:</strong> {translatedNote}
+          </p>
+        )}
+      </div>
+
+      {/* Department Subtasks, Digital E-Signature & Parent Consent */}
+      <div className="detail-section">
+        <h2 className="detail-section-title">
+          Department Subtasks, E-Signature &amp; Guardian Consent
+        </h2>
+        {(complaint.subtasks || []).length > 0 && (
+          <div className="bulletin-list" style={{ marginBottom: "8px" }}>
+            {complaint.subtasks.map((st, idx) => (
+              <div key={st._id || idx} className="dup-item">
+                <span>
+                  <strong>{st.title}</strong> · {st.assignee || "Staff"} ({st.status})
+                </span>
+                {canManage && st.status !== "Done" && (
+                  <button
+                    type="button"
+                    className="btn btn-xs btn-resolve"
+                    onClick={async () => {
+                      if (demoMode) {
+                        const updated = {
+                          ...complaint,
+                          subtasks: complaint.subtasks.map((x, xi) =>
+                            xi === idx ? { ...x, status: "Done" } : x
+                          ),
+                        };
+                        onReplaceComplaint?.(updated);
+                        return;
+                      }
+                      const updated = await governanceApi
+                        .updateSubtask(accessToken, complaint.complaint_id, st._id, "Done")
+                        .catch(() => null);
+                      if (updated) onReplaceComplaint?.(updated);
+                    }}
+                  >
+                    Mark Done
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="admin-actions-row">
+          {canManage && (
+            <>
+              <input
+                type="text"
+                className="form-input form-input-sm"
+                placeholder="New subtask (e.g. Inspect wiring)"
+                value={subtaskTitle}
+                onChange={(e) => setSubtaskTitle(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn btn-xs btn-secondary"
+                onClick={async () => {
+                  if (!subtaskTitle.trim()) return;
+                  if (demoMode) {
+                    const updated = {
+                      ...complaint,
+                      subtasks: [
+                        ...(complaint.subtasks || []),
+                        {
+                          _id: `st-${Date.now()}`,
+                          title: subtaskTitle.trim(),
+                          assignee: complaint.assigned_to || "Staff",
+                          status: "Pending",
+                        },
+                      ],
+                    };
+                    onReplaceComplaint?.(updated);
+                    setSubtaskTitle("");
+                    return;
+                  }
+                  const updated = await governanceApi
+                    .addSubtask(accessToken, complaint.complaint_id, subtaskTitle.trim(), complaint.assigned_to)
+                    .catch(() => null);
+                  if (updated) {
+                    onReplaceComplaint?.(updated);
+                    setSubtaskTitle("");
+                  }
+                }}
+              >
+                Add Subtask
+              </button>
+            </>
+          )}
+
+          {canApprove && (
+            <button
+              type="button"
+              className="btn btn-xs btn-primary"
+              onClick={async () => {
+                if (demoMode) {
+                  onReplaceComplaint?.({
+                    ...complaint,
+                    e_signature: {
+                      signedBy: currentUser?.name || "HOD",
+                      role: currentUser?.role || "HOD",
+                      signedAt: new Date().toISOString(),
+                      signatureHash: "ESIG-DEMO92F4",
+                      statement: "Authorized for closure & budget release",
+                    },
+                  });
+                  onToast?.("Applied Digital E-Signature.");
+                  return;
+                }
+                const updated = await governanceApi
+                  .eSignComplaint(accessToken, complaint.complaint_id, "Authorized for grievance resolution")
+                  .catch(() => null);
+                if (updated) {
+                  onReplaceComplaint?.(updated);
+                  onToast?.("Digital E-Signature recorded.");
+                }
+              }}
+            >
+              {complaint.e_signature?.signatureHash
+                ? `E-Signed (${complaint.e_signature.signatureHash})`
+                : "Apply Digital E-Signature"}
+            </button>
+          )}
+
+          {currentUser && (
+            <button
+              type="button"
+              className="btn btn-xs btn-secondary"
+              onClick={async () => {
+                if (demoMode) {
+                  const code = complaint.parent_consent_enabled ? "" : "PAR-7D21";
+                  onReplaceComplaint?.({
+                    ...complaint,
+                    parent_consent_enabled: !complaint.parent_consent_enabled,
+                    parent_access_code: code,
+                  });
+                  onToast?.(code ? `Parent Consent Code: ${code}` : "Parent Consent revoked.");
+                  return;
+                }
+                const out = await governanceApi
+                  .parentConsent(accessToken, complaint.complaint_id, !complaint.parent_consent_enabled)
+                  .catch(() => null);
+                if (out) {
+                  onReplaceComplaint?.({ ...complaint, ...out });
+                  onToast?.(
+                    out.parent_access_code
+                      ? `Parent Consent Code: ${out.parent_access_code}`
+                      : "Parent Consent revoked."
+                  );
+                }
+              }}
+            >
+              {complaint.parent_consent_enabled
+                ? `Guardian Code: ${complaint.parent_access_code} (Disable)`
+                : "Issue Parent Consent Code"}
+            </button>
+          )}
+        </div>
+      </div>
+
       {complaint.attachments && complaint.attachments.length > 0 && (
         <div className="detail-section">
           <h2 className="detail-section-title">
@@ -256,6 +491,11 @@ function DetailBody({
                 >
                   {isImage && <img src={fullUrl} alt={att.originalName} className="attachment-thumb" />}
                   <span>{att.originalName}</span>
+                  {(att.version || att.sha256) && (
+                    <span className="cell-sub">
+                      v{att.version || 1} {att.sha256 ? `· ${att.sha256.slice(0, 8)}` : ""}
+                    </span>
+                  )}
                 </a>
               );
             })}
@@ -505,6 +745,7 @@ export function DetailDialog({
   complaint,
   currentUser,
   demoMode,
+  accessToken,
   onClose,
   onUpdateFields,
   onOpenResolve,
@@ -513,6 +754,8 @@ export function DetailDialog({
   onReopen,
   onUpvote,
   onApprovalAction,
+  onReplaceComplaint,
+  onToast,
 }) {
   const titleId = useId();
   return (
@@ -523,6 +766,7 @@ export function DetailDialog({
           complaint={complaint}
           currentUser={currentUser}
           demoMode={demoMode}
+          accessToken={accessToken}
           onClose={onClose}
           onUpdateFields={onUpdateFields}
           onOpenResolve={onOpenResolve}
@@ -531,6 +775,8 @@ export function DetailDialog({
           onReopen={onReopen}
           onUpvote={onUpvote}
           onApprovalAction={onApprovalAction}
+          onReplaceComplaint={onReplaceComplaint}
+          onToast={onToast}
         />
       ) : null}
     </ModalDialog>

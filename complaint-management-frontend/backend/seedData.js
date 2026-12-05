@@ -69,9 +69,22 @@ function getDefaultUsers() {
       passwordHash: demoPasswordHash,
       role: "Administrator",
       department: "Central Administration",
+      campusId: "MAIN-BLR",
       studentOrStaffId: "ADM-2026-001",
       phone: "+91-98450-10000",
       whatsapp: "+91-98450-10000",
+      isAvailable: true,
+    },
+    {
+      name: "Chancellor Office (Super Admin)",
+      email: "superadmin@campus.edu",
+      passwordHash: demoPasswordHash,
+      role: "Super Administrator",
+      department: "Multi-Campus Governance",
+      campusId: "MAIN-BLR",
+      studentOrStaffId: "SUP-2026-001",
+      phone: "+91-98450-10099",
+      whatsapp: "+91-98450-10099",
       isAvailable: true,
     },
   ];
@@ -659,8 +672,18 @@ function getDefaultComplaints() {
 }
 
 async function ensureSeedData(models, { force = false } = {}) {
-  const { User, Complaint, KnowledgeArticle, SystemConfig, NotificationLog, AuditLog } =
-    models;
+  const {
+    User,
+    Complaint,
+    KnowledgeArticle,
+    SystemConfig,
+    NotificationLog,
+    AuditLog,
+    Appointment,
+    CampusAsset,
+    BudgetEntry,
+    PollSuggestion,
+  } = models;
 
   const existingConfig = await SystemConfig.findOne({ key: "default" }).lean();
   if (!existingConfig) {
@@ -736,9 +759,125 @@ async function ensureSeedData(models, { force = false } = {}) {
       actorRole: "Administrator",
       action: "SYSTEM_INITIALIZED",
       targetType: "System",
-      targetId: "CMS-v3",
-      details: "Seeded default RBAC accounts, SLA rules, KB articles, and campus tickets.",
+      targetId: "CMS-v4",
+      details: "Seeded default RBAC accounts, SLA rules, KB articles, governance assets, and campus tickets.",
     });
+  }
+
+  if (Appointment && (await Appointment.countDocuments()) === 0) {
+    await Appointment.create([
+      {
+        ticketId: "C002",
+        studentName: "Aarav Sharma",
+        studentEmail: "student@campus.edu",
+        officerName: "Prof. Raghavendra Kulkarni",
+        officerRole: "HOD",
+        department: "IT & Network Services",
+        scheduledDate: "2026-12-08",
+        timeSlot: "11:00 AM",
+        mode: "In-Person",
+        status: "Scheduled",
+        agenda: "Review recurring Wi-Fi packet loss in Central Library 2nd floor",
+        minutes: "Initial RF interference scan requested.",
+        actionItems: ["Inspect Switch SW-LIB-02", "Allocate temporary backup AP"],
+      },
+    ]);
+  }
+
+  if (CampusAsset && (await CampusAsset.countDocuments()) === 0) {
+    await CampusAsset.create([
+      {
+        assetCode: "AST-WIFI-204",
+        name: "Cisco Catalyst 9200 Switch & AP",
+        category: "IT & Wi-Fi",
+        department: "IT & Network Services",
+        location: "Central Library 2nd Floor",
+        zone: "Central Library",
+        warrantyUntil: "2028-09-30",
+        status: "Needs Service",
+        lastMaintainedAt: "2026-09-12",
+        nextServiceAt: "2026-12-10",
+        repairCostTotal: 4500,
+      },
+      {
+        assetCode: "AST-GEY-108",
+        name: "Racold Commercial Water Heater 50L",
+        category: "Hostel",
+        department: "Hostel & Residential",
+        location: "Hostel Block B · Wing 2",
+        zone: "Hostel Block B",
+        warrantyUntil: "2027-06-15",
+        status: "Under Repair",
+        lastMaintainedAt: "2026-08-01",
+        nextServiceAt: "2026-12-07",
+        repairCostTotal: 3200,
+      },
+      {
+        assetCode: "AST-PROJ-302",
+        name: "Epson EB-X51 Smart Classroom Projector",
+        category: "Classroom",
+        department: "Academic Facilities",
+        location: "Lecture Hall 302",
+        zone: "Academic Block A",
+        warrantyUntil: "2029-01-20",
+        status: "Operational",
+        lastMaintainedAt: "2026-11-18",
+        nextServiceAt: "2027-02-18",
+        repairCostTotal: 1800,
+      },
+    ]);
+  }
+
+  if (BudgetEntry && (await BudgetEntry.countDocuments()) === 0) {
+    await BudgetEntry.create([
+      {
+        department: "Hostel & Residential",
+        fiscalYear: "2026-27",
+        allocatedAmount: 250000,
+        spentAmount: 68500,
+        ticketId: "C001",
+        description: "Plumbing valves & geyser element replacement allocation",
+        approvedBy: "Adithya M (System Admin)",
+        eSignatureHash: "ESIG-9A41C2B0",
+      },
+      {
+        department: "IT & Network Services",
+        fiscalYear: "2026-27",
+        allocatedAmount: 420000,
+        spentAmount: 145000,
+        ticketId: "C002",
+        description: "Library Wi-Fi 6 access point expansion & switch PoE upgrade",
+        approvedBy: "Prof. Raghavendra Kulkarni",
+        eSignatureHash: "ESIG-4F82D901",
+      },
+    ]);
+  }
+
+  if (PollSuggestion && (await PollSuggestion.countDocuments()) === 0) {
+    await PollSuggestion.create([
+      {
+        type: "poll",
+        title: "Preferred Extended Reading Hall Hours Before End-Sem Exams?",
+        description: "Help Central Library schedule staff shifts & power backup effectively.",
+        category: "Library",
+        options: [
+          { label: "Until 11:30 PM", votes: 42 },
+          { label: "Until 1:00 AM", votes: 89 },
+          { label: "24x7 During Exam Week", votes: 134 },
+        ],
+        status: "Open",
+        authorName: "Central Library Committee",
+      },
+      {
+        type: "suggestion",
+        title: "Install Solar Phone & Laptop Charging Benches near Food Court",
+        description: "Reduces congestion inside reading rooms and supports outdoor study.",
+        category: "Classroom",
+        upvotes: 64,
+        status: "Planned",
+        authorName: "Aarav Sharma",
+      },
+    ]);
   }
 }
 

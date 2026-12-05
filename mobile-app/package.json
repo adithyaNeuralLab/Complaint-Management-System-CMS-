@@ -1,0 +1,19 @@
+{
+  "name": "campus-cms-mobile",
+  "version": "4.0.0",
+  "private": true,
+  "description": "Android & iOS Capacitor wrapper for Campus CMS PWA",
+  "scripts": {
+    "sync": "npm --prefix ../complaint-management-frontend run build && npx cap sync",
+    "android": "npx cap open android",
+    "ios": "npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2",
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/ios": "^6.1.2"
+  }
+}

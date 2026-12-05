@@ -1,3 +1,4 @@
+import { AccessibilityBar } from "./AccessibilityBar.jsx";
 import {
   IconGlobe,
   IconPlus,
@@ -10,13 +11,18 @@ import { ThemeControl } from "./ThemeControl.jsx";
 
 export function AppHeader({
   t,
+  lang,
   demoMode,
   error,
   sseLive,
+  offlineCount = 0,
   notifications,
   currentUser,
-  onToggleLanguage,
+  onChangeLanguage,
   onOpenTracker,
+  onOpenSos,
+  onSyncOffline,
+  onVoiceCommand,
   onMarkAllRead,
   onSendTestNotification,
   onOpenAuth,
@@ -58,14 +64,41 @@ export function AppHeader({
       </div>
 
       <div className="header-actions">
+        <AccessibilityBar onVoiceCommand={onVoiceCommand} />
+
+        <label className="lang-select-wrap" title="Switch language">
+          <IconGlobe size={15} />
+          <select
+            aria-label="Interface language"
+            className="inline-select"
+            value={lang || "en"}
+            onChange={(e) => onChangeLanguage(e.target.value)}
+          >
+            <option value="en">English</option>
+            <option value="kn">ಕನ್ನಡ</option>
+            <option value="hi">हिन्दी</option>
+            <option value="ta">தமிழ்</option>
+          </select>
+        </label>
+
+        {offlineCount > 0 && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={onSyncOffline}
+            title="Sync queued offline complaint drafts"
+          >
+            Sync Offline ({offlineCount})
+          </button>
+        )}
+
         <button
           type="button"
-          className="btn btn-ghost btn-icon-label"
-          onClick={onToggleLanguage}
-          title="Switch English / Kannada"
+          className="btn btn-danger btn-sm"
+          onClick={onOpenSos}
+          title="Emergency Campus SOS Dispatch"
         >
-          <IconGlobe size={16} />
-          <span>{t("languageLabel")}</span>
+          SOS Alert
         </button>
 
         <button

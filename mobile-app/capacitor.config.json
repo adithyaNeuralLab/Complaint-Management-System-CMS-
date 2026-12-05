@@ -1,0 +1,15 @@
+{
+  "appId": "edu.campus.cms",
+  "appName": "Campus CMS",
+  "webDir": "../complaint-management-frontend/dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https",
+    "allowNavigation": ["http://localhost:5000", "https://*"]
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    }
+  }
+}

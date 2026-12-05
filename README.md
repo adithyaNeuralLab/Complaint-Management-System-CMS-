@@ -1,41 +1,46 @@
-# Smart Complaint Management System (CMS) & Campus Grievance Platform
+# Smart Complaint Management System (CMS) & Campus Governance Platform (v4.0.0)
 
-A comprehensive, intelligent, and scalable **Campus Grievance Redressal & Student Support Management Platform** built with **React 19 + Vite** on the frontend and **Node.js + Express 5 + MongoDB (Mongoose)** on the backend.
+A comprehensive, intelligent, and scalable **AI-Driven Campus Governance, Infrastructure Monitoring, Student Support & Institutional Quality Management Platform** built with **React 19 + Vite**, **Node.js + Express 5 + MongoDB (Mongoose)**, **Docker / GitHub Actions CI/CD**, **Capacitor Android/iOS Companion**, and a **Standalone Windows `.exe` Installer**.
 
 ---
 
 ## ✨ Key Capabilities
 
-### 1. Role-Based Access Control (RBAC) & Personalized Dashboards
-- **5 Distinct Roles**: `Student`, `Faculty`, `Department Coordinator`, `HOD`, and `Administrator`.
-- **JWT + Refresh Token Authentication**: Salted `crypto.scryptSync` password hashing, rate limiting, MongoDB/XSS input sanitization, account lockout after 5 failed attempts, and persistent security audit logs.
-- **Personalized Scopes**: Switch between **My Dashboard**, **Department Queue**, and **Campus Overview** with role-tailored statistics and 1-click demo role switching (`Password@123`).
+### 1. Role-Based Access Control (RBAC), 2FA, SSO & Session Security
+- **7 Distinct Roles**: `Student`, `Parent / Guardian`, `Faculty`, `Department Coordinator`, `HOD`, `Administrator`, and `Super Administrator` (multi-campus).
+- **2FA (RFC 6238 TOTP) & Backup Codes**: Built-in TOTP authenticator setup, verification, and single-use backup codes alongside `crypto.scryptSync` password hashing, rotating refresh tokens, and 5-attempt account lockout.
+- **Google & Microsoft Institutional SSO**: Domain-verified institutional SSO sign-in (`POST /api/auth/sso`), plus **Session & Device Management** (`GET /api/auth/sessions`) with device labels and suspicious-login alerts.
+- **Personalized Scopes**: Switch between **My Dashboard**, **Department Queue**, and **Campus Overview** with 1-click demo accounts (`Password@123`).
 
-### 2. Intelligent Triage, NLP & AI Prediction
-- **AI-Powered NLP Classification**: Automatically analyses complaint descriptions & locations to suggest category, department, assignee, urgency/severity/impact scores, and confidence percentage.
-- **Urgency × Severity × Impact Matrix**: 3-axis scoring (`1–125`) for transparent priority tiering (`High`, `Medium`, `Low`).
-- **Duplicate Complaint Detection**: Detects similar active tickets using token/bigram similarity and lets students click **Me Too (+1 Upvote)** instead of filing duplicates.
-- **AI Campus Issue Prediction Module**: Analyses historical ticket velocity, escalations, SLA breaches, and zone clustering to flag emerging infrastructure, hostel, transport, classroom, and Wi-Fi risks (`Critical Risk`, `Rising Trend`, `Stable`).
+### 2. Generative AI Assistant, Sentiment, Voice & Visual Media Inspection
+- **Generative AI Campus Assistant (`ChatbotWidget`)**: Natural-language conversation to file pre-classified complaints, check ticket statuses (`C001`), search FAQ fixes, or detect Emergency SOS intents.
+- **AI Sentiment & Frustration Scoring**: Real-time emotion tone (`Distressed`, `Frustrated`, `Concerned`, `Neutral`, `Constructive`) and frustration score (`0–100%`).
+- **Voice-to-Text Complaint Dictation & Voice Navigation**: Browser speech-to-text complaint input and hands-free accessibility voice navigation (`"open map"`, `"submit complaint"`, `"open SOS"`).
+- **Image & Video AI Infrastructure Defect Scan**: Classifies uploaded visual evidence for *Water Leakage*, *Electrical Fault*, *Damaged Furniture*, *Garbage Accumulation*, *Sanitation Issue*, and *Network Hardware*, stamped with **SHA-256 checksums** & version history.
+- **AI Executive Summaries & Recurring Root Causes**: One-click thread summaries for admins, duplicate **Me Too (+1)** deflection, predictive risk hotspots, and department workload forecasting.
 
-### 3. SLA Management, Workflows & Privacy
-- **SLA Deadlines & Automatic Overdue Sweeps**: Configurable resolution windows by priority (`High: 24h`, `Medium: 72h`, `Low: 120h`), live countdown badges, and automated 60-second overdue checks.
-- **Approval & Reassignment Workflows**: Cross-department reassignment and HOD approval requests (`Pending HOD Approval`, `Approved`, `Rejected`).
-- **Workload-Balanced Auto-Assignment**: Automatically routes new complaints to the available staff member with the lowest active ticket load.
-- **Anonymous Grievance Submission**: Masks reporter name, ID, and email from department staff while issuing a private tracking token (`TRK-XXXXX`) and QR code.
-- **Ticket Tracking & Scannable QR Codes**: Lookup any ticket by ID (`C001`) or tracking token (`TRK-8841A`) with scannable QR code deep-linking (`?ticket=C001`).
-- **Reopen & Multi-Criteria Satisfaction Surveys**: Reporters can reopen resolved tickets with a reason or submit 4-dimension surveys (Overall, Speed, Quality, Courtesy).
-- **Secure File Attachments**: Upload images, PDFs, videos, and documents (`multer` with MIME whitelist and 15 MB per-file limit).
+### 3. Emergency SOS, Confidential Workflows, Parent Portal & Campus Governance
+- **Emergency SOS Dispatch (`POST /api/sos`)**: Immediate high-priority escalation (1h SLA) for medical, harassment/ragging, fire, or security incidents with live SSE broadcast alerts.
+- **Confidential Grievance Privacy Controls**: Server-enforced visibility filtering so restricted complaints are only accessible to the reporter, assigned officer, HOD, and Administrators.
+- **Parent / Guardian Consent Portal**: Students generate/revoke consent access codes (`PAR-XXXX`) for verified parent tracking.
+- **Governance & Campus Ops Hub (`GovernanceHubView`)**:
+  - **Public Campus Issue Bulletin Board** (non-sensitive infrastructure status) & **Printable Facility QR Codes** (`?location=...&category=...&zone=...` auto-fill).
+  - **Campus Polls & Student Suggestion Portal** with live voting & idea upvotes.
+  - **Appointment Scheduling & Meeting Minutes** with coordinators, HODs, or counsellors + action-item tracking.
+  - **Asset & Infrastructure Maintenance Registry** (warranty dates, service intervals) & **Department Maintenance Budgets** with **Digital E-Signature** sign-off.
+  - **Department Subtasks** & progress tracking inside ticket details.
 
-### 4. Multi-Channel Notifications, Calendar, Campus Map & Knowledge Base
-- **Real-Time Updates & Multi-Channel Dispatch**: Live dashboard synchronization via **Server-Sent Events (`/api/events`)** plus persistent notification logs across **In-App, Email, SMS, and WhatsApp** (webhook-ready for external SMTP/Twilio/WhatsApp gateways).
-- **Calendar Complaint Monitor**: Interactive **Day, Week, and Month** views tracking submission dates and SLA deadlines.
-- **Geographical Campus Map**: Interactive SVG campus zone heatmap (`Hostel Block B`, `Central Library`, `Academic Block A`, `Main Food Court`, `Transport Hub`, `IT & Network Center`, `Admin Block`, `Main Gate & Security`, `Sports Complex`).
-- **Knowledge Base & Self-Service Deflection**: Bilingual searchable FAQs that suggest solutions live while typing a complaint.
-- **Multilingual UI (English & ಕನ್ನಡ Kannada)** & **Progressive Web App (PWA)** support (`manifest.webmanifest`, service worker, browser push notifications).
+### 4. Working-Day SLA Escalation, Compliance (NAAC / NBA / IQAC), i18n & Accessibility
+- **Working-Day & Holiday SLA Engine**: Configurable working days, campus holiday exclusions, and multi-tier automatic escalation (`Coordinator → HOD → Administrator`).
+- **4-Language Interface & Thread Translation**: Full UI localization & phrase translation across **English, ಕನ್ನಡ (Kannada), हिन्दी (Hindi), and தமிழ் (Tamil)**.
+- **Accessibility Toolbar**: Adjustable font size (`A- / A / A+`), High Contrast mode, keyboard navigation, ARIA tabs/live regions, and voice commands.
+- **NAAC / NBA / IQAC Audit Compliance & Exports**: Export institutional compliance PDFs plus filtered **PDF**, **Excel (`.xlsx`)**, **CSV** (formula-safe), and **JSON** reports.
+- **Offline Complaint Drafting & Auto-Sync PWA**: Queue drafts offline in `localStorage` (`Sync Offline` queue) with Service Worker caching & push alerts.
 
-### 5. Analytics, PDF/Excel Reporting & Admin Console
-- **Executive Analytics & Exports**: Daily submission trends, category & status breakdowns, department performance & satisfaction, escalation rates, **PDF** (`jspdf` + `jspdf-autotable`), **Excel (`.xlsx`)** (`write-excel-file`), **CSV** (with formula-injection escaping), and **JSON** exports with date range & department filters.
-- **Admin Console**: Configure SLA hours, notification channels, scheduled report cadence (`Run Report Now`), staff availability & roles, **Full JSON Backup & Restore**, **Complaint Archival** retention policies, **Campus ERP/SIS sync**, and **Security Audit Logs**.
+### 5. DevOps, OpenAPI Docs, Monitoring, DR Snapshot & Mobile Companion
+- **Real-Time Ops Telemetry & SHA-256 Disaster Recovery**: Live uptime, request latency, memory RSS, error tracking (`GET /api/ops/metrics`), and integrity-verified backup/restore (`GET /api/ops/backup`).
+- **Swagger / OpenAPI 3.0.3 Reference**: Interactive API explorer at `GET /api/docs` and spec at `GET /api/docs/openapi.json`.
+- **Docker, GitHub Actions CI/CD & Mobile Companion**: Production multi-stage `Dockerfile`, `docker-compose.yml`, `.github/workflows/ci-cd.yml`, and Capacitor **Android & iOS** wrapper in `mobile-app/`.
 
 ---
 
@@ -226,12 +231,13 @@ VS Code debugging is pre-configured in [complaint-management-frontend/.vscode/la
 
 ## 📡 API Endpoints Overview
 
-- **Health & Info**: `GET /health`, `GET /api/info`, `GET /`
-- **Auth**: `POST /api/auth/login`, `POST /api/auth/register`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`, `GET /api/auth/demo-accounts`
-- **Complaints**: `GET /api/complaints`, `POST /api/complaints`, `PUT/PATCH /api/complaints/:id`, `DELETE /api/complaints/:id`, `GET /api/complaints/stats`, `GET /api/complaints/track/:ticketId`, `POST /api/complaints/check-duplicates`, `POST /api/complaints/:id/reopen`, `POST /api/complaints/:id/upvote`, `POST /api/complaints/:id/approval`, `POST /api/complaints/:id/survey`, `POST /api/complaints/:id/comments`, `POST /api/complaints/bulk-status`, `POST /api/complaints/bulk-delete`
-- **AI & Uploads**: `POST /api/ai/classify`, `GET /api/ai/predictions`, `POST /api/upload`
+- **Health & Docs**: `GET /health`, `GET /api/info`, `GET /api/docs` (Swagger UI), `GET /api/docs/openapi.json`
+- **Auth, 2FA, SSO & Sessions**: `POST /api/auth/login`, `POST /api/auth/register`, `POST /api/auth/sso`, `POST /api/auth/2fa/setup`, `POST /api/auth/2fa/verify`, `POST /api/auth/2fa/disable`, `GET /api/auth/sessions`, `DELETE /api/auth/sessions/:sessionId`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`
+- **Complaints & Workflows**: `GET/POST /api/complaints`, `PUT/PATCH/DELETE /api/complaints/:id`, `GET /api/complaints/stats`, `GET /api/complaints/track/:ticketId`, `POST /api/complaints/check-duplicates`, `POST /api/complaints/:id/subtasks`, `PATCH /api/complaints/:id/subtasks/:subId`, `POST /api/complaints/:id/esign`, `POST /api/complaints/:id/evidence`, `POST /api/complaints/:id/ai-summary`, `POST /api/complaints/:id/parent-consent`
+- **SOS, Governance & Compliance**: `POST /api/sos`, `GET /api/public/bulletin`, `GET /api/parent/track`, `GET/POST/PATCH /api/appointments`, `GET/POST /api/polls`, `POST /api/polls/:id/vote`, `GET/POST/PATCH /api/assets`, `GET/POST /api/budgets`, `GET/POST /api/campuses`, `GET /api/compliance/report`, `GET /api/analytics/evaluation`
+- **AI & Uploads**: `POST /api/ai/classify`, `POST /api/ai/sentiment`, `POST /api/ai/inspect-media`, `POST /api/ai/translate`, `POST /api/ai/chatbot`, `GET /api/ai/predictions`, `POST /api/upload`
 - **Knowledge Base & Notifications**: `GET/POST /api/kb`, `POST /api/kb/:id/helpful`, `GET /api/notifications`, `POST /api/notifications/read-all`, `POST /api/notifications/test`, `GET /api/events` (SSE)
-- **Admin**: `GET /api/config`, `PUT /api/admin/config`, `GET /api/admin/users`, `PATCH /api/admin/users/:id`, `GET /api/admin/audit-logs`, `POST /api/admin/reports/run`, `POST /api/admin/archive`, `GET /api/admin/backup`, `POST /api/admin/restore`, `POST /api/admin/erp-sync`
+- **Admin, Ops & DR**: `GET /api/config`, `PUT /api/admin/config`, `GET /api/admin/users`, `PATCH /api/admin/users/:id`, `GET /api/admin/audit-logs`, `POST /api/admin/reports/run`, `POST /api/admin/archive`, `GET /api/ops/metrics`, `GET /api/ops/backup`, `POST /api/ops/restore`, `POST /api/admin/erp-sync`
 
 ---
 
@@ -262,11 +268,11 @@ npm --prefix complaint-management-frontend/backend audit
 ## 🌿 Branches & Release Tags
 
 - **Repository**: https://github.com/adithyaNeuralLab/Complaint-Management-System-CMS-.git
-- **`main`**: Production-ready stable branch (modular source + `installer/` `.exe` package + security tests)
+- **`main`**: Production-ready stable branch (v4.0.0 modular source, Docker/CI/CD, `mobile-app/`, & rebuilt `installer/` `.exe` package)
 - **`develop`**: Active integration branch
 - **`feature/modular-architecture`**: Modularization of backend routes/services, frontend API/hooks/CSS, and localhost debugging tooling
-- **`release/v3.3.0`**: Release stabilization branch for `v3.3.0`
-- **Tags**: `v2.0.0`, `v3.0.0`, `v3.0.1`, `v3.1.0`, `v3.1.1`, `v3.2.0`, `v3.3.0`, `v3.3.1`
+- **`release/v4.0.0`**: Release stabilization branch for `v4.0.0` (alongside `release/v3.3.0`)
+- **Tags**: `v2.0.0`, `v3.0.0`, `v3.0.1`, `v3.1.0`, `v3.1.1`, `v3.2.0`, `v3.3.0`, `v3.3.1`, `v4.0.0`
 
 ---
 

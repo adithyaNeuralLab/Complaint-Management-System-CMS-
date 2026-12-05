@@ -5,6 +5,8 @@ const cors = require("cors");
 
 const { connectDatabase, getDbStatus } = require("./config/db");
 const { runSlaSweep, startSlaScheduler } = require("./services/slaService");
+const { opsMetricsMiddleware } = require("./services/opsAndBackupService");
+const { buildOpenApiSpec, renderSwaggerHtml } = require("./utils/openapi");
 const { sanitizeMiddleware, createRateLimiter } = require("./utils/security");
 
 const authRoutes = require("./routes/authRoutes");
@@ -12,6 +14,7 @@ const complaintRoutes = require("./routes/complaintRoutes");
 const { router: aiAndUploadRoutes, UPLOAD_DIR } = require("./routes/aiAndUploadRoutes");
 const kbAndNotificationRoutes = require("./routes/kbAndNotificationRoutes");
 const adminRoutes = require("./routes/adminRoutes");
+const governanceRoutes = require("./routes/governanceRoutes");
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -53,6 +56,7 @@ app.use(
   })
 );
 app.use(express.json({ limit: "2mb" }));
+app.use(opsMetricsMiddleware);
 app.use(sanitizeMiddleware);
 app.use(createRateLimiter({ windowMs: 60_000, max: 300 }));
 
@@ -96,7 +100,7 @@ app.get("/api/info", (_req, res) => {
   const { connected } = getDbStatus();
   res.json({
     service: "Smart Complaint Management System & Grievance Platform",
-    version: "3.3.0",
+    version: "4.0.0",
     status: "running",
     database: connected ? "connected" : "disconnected",
   });
@@ -109,7 +113,7 @@ app.get("/", (req, res) => {
   const { connected } = getDbStatus();
   return res.json({
     service: "Smart Complaint Management System & Grievance Platform",
-    version: "3.3.0",
+    version: "4.0.0",
     status: "running",
     database: connected ? "connected" : "disconnected",
   });
@@ -125,12 +129,23 @@ app.get("/health", (_req, res) => {
   });
 });
 
+app.get("/api/docs/openapi.json", (req, res) => {
+  const baseUrl = `${req.protocol}://${req.get("host")}`;
+  res.json(buildOpenApiSpec(baseUrl));
+});
+
+app.get("/api/docs", (_req, res) => {
+  res.setHeader("Content-Security-Policy", "default-src 'self' 'unsafe-inline'");
+  res.type("html").send(renderSwaggerHtml("/api/docs/openapi.json"));
+});
+
 app.use("/api/auth", authRoutes);
 app.use("/complaints", complaintRoutes);
 app.use("/api/complaints", complaintRoutes);
 app.use("/api", aiAndUploadRoutes);
 app.use("/api", kbAndNotificationRoutes);
 app.use("/api", adminRoutes);
+app.use("/api", governanceRoutes);
 
 // SPA fallback for standalone client bundle
 if (CLIENT_DIR) {

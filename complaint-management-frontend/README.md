@@ -5,8 +5,8 @@ React 19 + Vite 8 frontend and modular Express 5 + MongoDB backend (`backend/`) 
 For complete architecture, standalone Windows `.exe` installer instructions, RBAC accounts, security controls, and REST API reference, see the [root README](../README.md).
 
 ## Modular Structure & Local Debugging
-- **Frontend Modules**: `src/services/apiClient.js` (REST client), `src/hooks/useToasts.js`, `src/utils/` (`exporters.js`, `localIntelligence.js`), `src/constants/` (`catalog.js`, `demoData.js`), `src/styles/` (`layout.css`, `table-board.css`, `dialogs.css`, `views.css`), and `src/components/`
-- **Backend Modules**: `backend/config/db.js`, `backend/models/`, `backend/services/` (`complaintHelpers.js`, `slaService.js`), `backend/routes/` (`authRoutes.js`, `complaintRoutes.js`, `aiAndUploadRoutes.js`, `kbAndNotificationRoutes.js`, `adminRoutes.js`), and `backend/utils/`
+- **Frontend Modules**: `src/services/apiClient.js`, `src/services/offlineQueue.js`, `src/hooks/useToasts.js`, `src/i18n/translations.js` (EN/KN/HI/TA), `src/utils/` (`exporters.js`, `localIntelligence.js`), `src/constants/` (`catalog.js`, `demoData.js`), `src/styles/`, and `src/components/` (`AccessibilityBar.jsx`, `ChatbotWidget.jsx`, `EmergencySosDialog.jsx`, `GovernanceHubView.jsx`, etc.)
+- **Backend Modules**: `backend/config/db.js`, `backend/models/`, `backend/services/` (`complaintHelpers.js`, `slaService.js`, `opsAndBackupService.js`), `backend/routes/` (`authRoutes.js`, `complaintRoutes.js`, `aiAndUploadRoutes.js`, `kbAndNotificationRoutes.js`, `adminRoutes.js`, `governanceRoutes.js`), and `backend/utils/` (`security.js`, `nlpEngine.js`, `aiAdvancedEngine.js`, `openapi.js`, `notifications.js`)
 - **Environment & VS Code Debugging**: Copy `.env.example` / `backend/.env.example` as needed and use `.vscode/launch.json` to debug the Express API (`localhost:5000`), tests, or Vite Chrome (`localhost:5173`).
 
 ## Scripts

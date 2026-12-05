@@ -32,6 +32,11 @@ router.get("/config", requireDatabase, authenticateOptional, async (req, res) =>
     workflowStages: cfg.workflowStages,
     departments: cfg.departments,
     slaHoursByPriority: cfg.slaHoursByPriority,
+    workingDays: cfg.workingDays || ["Mon", "Tue", "Wed", "Thu", "Fri"],
+    holidays: cfg.holidays || [],
+    slaEscalationPolicies: cfg.slaEscalationPolicies || [],
+    campuses: cfg.campuses || [],
+    ssoSettings: cfg.ssoSettings || { googleEnabled: true, microsoftEnabled: true, allowedDomain: "campus.edu" },
     notificationChannels: {
       emailEnabled: Boolean(cfg.notificationChannels?.emailEnabled),
       smsEnabled: Boolean(cfg.notificationChannels?.smsEnabled),
@@ -58,6 +63,17 @@ router.put("/admin/config", requireDatabase, requireAuth, requireRoles("Administ
     if (Array.isArray(body.categories)) configUpdates.categories = body.categories.map(String);
     if (Array.isArray(body.priorities)) configUpdates.priorities = body.priorities.map(String);
     if (Array.isArray(body.workflowStages)) configUpdates.workflowStages = body.workflowStages.map(String);
+    if (Array.isArray(body.workingDays)) configUpdates.workingDays = body.workingDays.map(String);
+    if (Array.isArray(body.holidays)) configUpdates.holidays = body.holidays.map(String);
+    if (Array.isArray(body.slaEscalationPolicies)) configUpdates.slaEscalationPolicies = body.slaEscalationPolicies;
+    if (Array.isArray(body.campuses)) configUpdates.campuses = body.campuses;
+    if (body.ssoSettings && typeof body.ssoSettings === "object") {
+      configUpdates.ssoSettings = {
+        googleEnabled: Boolean(body.ssoSettings.googleEnabled ?? true),
+        microsoftEnabled: Boolean(body.ssoSettings.microsoftEnabled ?? true),
+        allowedDomain: String(body.ssoSettings.allowedDomain || "campus.edu"),
+      };
+    }
     if (body.scheduledReports && typeof body.scheduledReports === "object") {
       configUpdates.scheduledReports = {
         enabled: Boolean(body.scheduledReports.enabled),

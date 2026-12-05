@@ -260,13 +260,88 @@ function requireRoles(...allowedRoles) {
     if (!req.user) {
       return res.status(401).json({ message: "Authentication required" });
     }
-    if (!allowedRoles.includes(req.user.role)) {
+    const isSuperAdmin =
+      req.user.role === "Super Administrator" && allowedRoles.includes("Administrator");
+    if (!allowedRoles.includes(req.user.role) && !isSuperAdmin) {
       return res.status(403).json({
         message: `Forbidden: requires role ${allowedRoles.join(" or ")}`,
       });
     }
     return next();
   };
+}
+
+const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+function toBase32(buffer) {
+  let bits = 0;
+  let value = 0;
+  let output = "";
+  for (const byte of buffer) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      output += BASE32_ALPHABET[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) {
+    output += BASE32_ALPHABET[(value << (5 - bits)) & 31];
+  }
+  return output;
+}
+
+function fromBase32(str) {
+  const cleaned = String(str || "").toUpperCase().replace(/[^A-Z2-7]/g, "");
+  let bits = 0;
+  let value = 0;
+  const bytes = [];
+  for (const ch of cleaned) {
+    const idx = BASE32_ALPHABET.indexOf(ch);
+    if (idx === -1) continue;
+    value = (value << 5) | idx;
+    bits += 5;
+    if (bits >= 8) {
+      bytes.push((value >>> (bits - 8)) & 0xff);
+      bits -= 8;
+    }
+  }
+  return Buffer.from(bytes);
+}
+
+function generateTotpSecret() {
+  return toBase32(crypto.randomBytes(20));
+}
+
+function generateTotpToken(secret, stepOffset = 0) {
+  const key = fromBase32(secret);
+  const counter = Math.floor(Date.now() / 30_000) + stepOffset;
+  const msg = Buffer.alloc(8);
+  msg.writeBigUInt64BE(BigInt(counter));
+  const hmac = crypto.createHmac("sha1", key).update(msg).digest();
+  const offset = hmac[hmac.length - 1] & 0x0f;
+  const code =
+    ((hmac[offset] & 0x7f) << 24) |
+    ((hmac[offset + 1] & 0xff) << 16) |
+    ((hmac[offset + 2] & 0xff) << 8) |
+    (hmac[offset + 3] & 0xff);
+  return String(code % 1_000_000).padStart(6, "0");
+}
+
+function verifyTotpCode(secret, code) {
+  const clean = String(code || "").trim();
+  if (!/^\d{6}$/.test(clean) || !secret) return false;
+  for (const offset of [-1, 0, 1]) {
+    const expected = generateTotpToken(secret, offset);
+    if (crypto.timingSafeEqual(Buffer.from(clean), Buffer.from(expected))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function computeSha256(data) {
+  return crypto.createHash("sha256").update(data).digest("hex");
 }
 
 module.exports = {
@@ -284,4 +359,8 @@ module.exports = {
   authenticateOptional,
   requireAuth,
   requireRoles,
+  generateTotpSecret,
+  generateTotpToken,
+  verifyTotpCode,
+  computeSha256,
 };

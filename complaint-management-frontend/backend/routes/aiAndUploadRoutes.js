@@ -3,11 +3,18 @@ const path = require("path");
 const crypto = require("crypto");
 const express = require("express");
 const multer = require("multer");
-const { Complaint } = require("../models");
+const { Complaint, KnowledgeArticle } = require("../models");
 const { requireDatabase } = require("../config/db");
 const { nowIso } = require("../services/complaintHelpers");
-const { classifyComplaint, predictCampusIssues } = require("../utils/nlpEngine");
-const { createRateLimiter, validateUploadMagicBytes } = require("../utils/security");
+const {
+  classifyComplaint,
+  predictCampusIssues,
+  analyzeSentiment,
+  inspectMediaEvidence,
+  translateTextPhrase,
+  generateChatbotReply,
+} = require("../utils/nlpEngine");
+const { createRateLimiter, validateUploadMagicBytes, computeSha256 } = require("../utils/security");
 
 const router = express.Router();
 
@@ -71,7 +78,50 @@ const uploadRateLimiter = createRateLimiter({
 
 router.post("/ai/classify", (req, res) => {
   const { description, location } = req.body || {};
-  res.json(classifyComplaint(description || "", location || ""));
+  const classified = classifyComplaint(description || "", location || "");
+  const sentiment = analyzeSentiment(description || "");
+  res.json({ ...classified, sentiment });
+});
+
+router.post("/ai/sentiment", (req, res) => {
+  const { text, description } = req.body || {};
+  res.json(analyzeSentiment(text || description || ""));
+});
+
+router.post("/ai/inspect-media", (req, res) => {
+  const { filename, mimeType, visualHints, description } = req.body || {};
+  res.json(inspectMediaEvidence({ filename, mimeType, visualHints, description }));
+});
+
+router.post("/ai/translate", (req, res) => {
+  const { text, targetLang } = req.body || {};
+  res.json(translateTextPhrase(text || "", targetLang || "kn"));
+});
+
+router.post("/ai/chatbot", async (req, res) => {
+  try {
+    const { message } = req.body || {};
+    let complaints = [];
+    let kbArticles = [];
+    try {
+      [complaints, kbArticles] = await Promise.all([
+        Complaint.find({ is_archived: { $ne: true }, is_confidential: { $ne: true } }, { complaint_id: 1, category: 1, status: 1, priority: 1, location: 1, campus_zone: 1, assigned_to: 1 }).lean(),
+        KnowledgeArticle.find({}, { title: 1, category: 1, tags: 1, summary: 1, steps: 1 }).lean(),
+      ]);
+    } catch {
+      // Allow stateless NLP/intent response if DB offline
+    }
+    res.json(
+      generateChatbotReply({
+        message: message || "",
+        complaints,
+        kbArticles,
+        classifyFn: classifyComplaint,
+      })
+    );
+  } catch (err) {
+    res.status(500).json({ message: "Chatbot reply failed", error: err.message });
+  }
 });
 
 router.get("/ai/predictions", requireDatabase, async (_req, res) => {
@@ -92,6 +142,9 @@ router.post("/upload", uploadRateLimiter, upload.array("files", 5), (req, res) =
         message: `File content does not match declared type for ${f.originalname}`,
       });
     }
+    const fileBuf = fs.readFileSync(f.path);
+    const sha256 = computeSha256(fileBuf);
+    const mediaCheck = inspectMediaEvidence({ filename: f.originalname, mimeType: f.mimetype });
     verifiedFiles.push({
       filename: f.filename,
       originalName: f.originalname,
@@ -99,6 +152,10 @@ router.post("/upload", uploadRateLimiter, upload.array("files", 5), (req, res) =
       size: f.size,
       url: `/uploads/${f.filename}`,
       uploadedAt: nowIso(),
+      sha256,
+      version: 1,
+      accessLevel: "internal",
+      aiMediaTags: mediaCheck.findings.map((x) => x.defectType).slice(0, 3),
     });
   }
   return res.status(201).json({ files: verifiedFiles });

@@ -44,11 +44,11 @@ export async function fetchDashboardBundle({ accessToken, role, signal }) {
   let auditLogs = null;
   if (
     accessToken &&
-    ["Administrator", "HOD", "Department Coordinator"].includes(role)
+    ["Administrator", "Super Administrator", "HOD", "Department Coordinator"].includes(role)
   ) {
     const [uRes, aRes] = await Promise.all([
       fetch(`${API_BASE_URL}/api/admin/users`, { headers, signal }).catch(() => null),
-      ["Administrator", "HOD"].includes(role)
+      ["Administrator", "Super Administrator", "HOD"].includes(role)
         ? fetch(`${API_BASE_URL}/api/admin/audit-logs`, { headers, signal }).catch(() => null)
         : Promise.resolve(null),
     ]);
@@ -86,6 +86,37 @@ export const authApi = {
       headers: buildHeaders(accessToken, true),
       body: JSON.stringify({ refreshToken }),
     }).catch(() => {}),
+  ssoLogin: (provider, email, name) =>
+    requestJson("/api/auth/sso", {
+      method: "POST",
+      headers: buildHeaders("", true),
+      body: JSON.stringify({ provider, email, name }),
+    }),
+  setup2fa: (accessToken) =>
+    requestJson("/api/auth/2fa/setup", {
+      method: "POST",
+      headers: buildHeaders(accessToken, false),
+    }),
+  verify2fa: (accessToken, code) =>
+    requestJson("/api/auth/2fa/verify", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify({ code }),
+    }),
+  disable2fa: (accessToken) =>
+    requestJson("/api/auth/2fa/disable", {
+      method: "POST",
+      headers: buildHeaders(accessToken, false),
+    }),
+  getSessions: (accessToken) =>
+    requestJson("/api/auth/sessions", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  revokeSession: (accessToken, sessionId) =>
+    requestJson(`/api/auth/sessions/${encodeURIComponent(sessionId)}`, {
+      method: "DELETE",
+      headers: buildHeaders(accessToken, false),
+    }),
 };
 
 export const complaintsApi = {
@@ -224,4 +255,128 @@ export const adminApi = {
       method: "POST",
       headers: buildHeaders(accessToken, false),
     }),
+  opsMetrics: (accessToken) =>
+    requestJson("/api/ops/metrics", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  exportDrSnapshot: (accessToken) =>
+    requestJson("/api/ops/backup", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  restoreDrSnapshot: (accessToken, snapshot) =>
+    requestJson("/api/ops/restore", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(snapshot),
+    }),
+};
+
+export const governanceApi = {
+  triggerSos: (accessToken, payload) =>
+    requestJson("/api/sos", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  chatbot: (message) =>
+    requestJson("/api/ai/chatbot", {
+      method: "POST",
+      headers: buildHeaders("", true),
+      body: JSON.stringify({ message }),
+    }),
+  inspectMedia: (payload) =>
+    requestJson("/api/ai/inspect-media", {
+      method: "POST",
+      headers: buildHeaders("", true),
+      body: JSON.stringify(payload),
+    }),
+  translate: (text, targetLang) =>
+    requestJson("/api/ai/translate", {
+      method: "POST",
+      headers: buildHeaders("", true),
+      body: JSON.stringify({ text, targetLang }),
+    }),
+  parentConsent: (accessToken, id, enabled) =>
+    requestJson(`/api/complaints/${encodeURIComponent(id)}/parent-consent`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify({ enabled }),
+    }),
+  parentTrack: (ticketId, accessCode) =>
+    requestJson(
+      `/api/parent/track?ticketId=${encodeURIComponent(ticketId)}&accessCode=${encodeURIComponent(accessCode)}`
+    ),
+  addSubtask: (accessToken, id, title, assignee) =>
+    requestJson(`/api/complaints/${encodeURIComponent(id)}/subtasks`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify({ title, assignee }),
+    }),
+  updateSubtask: (accessToken, id, subId, status) =>
+    requestJson(`/api/complaints/${encodeURIComponent(id)}/subtasks/${encodeURIComponent(subId)}`, {
+      method: "PATCH",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify({ status }),
+    }),
+  eSignComplaint: (accessToken, id, statement) =>
+    requestJson(`/api/complaints/${encodeURIComponent(id)}/esign`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify({ statement }),
+    }),
+  aiSummary: (id) =>
+    requestJson(`/api/complaints/${encodeURIComponent(id)}/ai-summary`, {
+      method: "POST",
+      headers: buildHeaders("", false),
+    }),
+  getAppointments: () => requestJson("/api/appointments"),
+  createAppointment: (accessToken, payload) =>
+    requestJson("/api/appointments", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  updateAppointment: (accessToken, id, payload) =>
+    requestJson(`/api/appointments/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  getPolls: () => requestJson("/api/polls"),
+  createPoll: (accessToken, payload) =>
+    requestJson("/api/polls", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  votePoll: (id, optionIndex) =>
+    requestJson(`/api/polls/${encodeURIComponent(id)}/vote`, {
+      method: "POST",
+      headers: buildHeaders("", true),
+      body: JSON.stringify({ optionIndex }),
+    }),
+  getAssets: () => requestJson("/api/assets"),
+  createAsset: (accessToken, payload) =>
+    requestJson("/api/assets", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  getBudgets: () => requestJson("/api/budgets"),
+  createBudget: (accessToken, payload) =>
+    requestJson("/api/budgets", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  getCampuses: () => requestJson("/api/campuses"),
+  createCampus: (accessToken, payload) =>
+    requestJson("/api/campuses", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  getComplianceReport: (framework) =>
+    requestJson(`/api/compliance/report?framework=${encodeURIComponent(framework || "NAAC")}`),
+  getStaffEvaluation: () => requestJson("/api/analytics/evaluation"),
 };

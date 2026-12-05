@@ -1,6 +1,6 @@
 {
   "name": "complaint-management-system",
-  "version": "3.3.0",
+  "version": "4.0.0",
   "private": true,
   "description": "Smart Complaint Management System (CMS) & Campus Grievance Platform — Root Workspace Scripts",
   "scripts": {

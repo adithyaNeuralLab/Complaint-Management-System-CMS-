@@ -30,7 +30,7 @@ namespace CampusCMS
 
         private void InitializeUi()
         {
-            Text = "Smart Complaint Management System v3.0.1 — Setup";
+            Text = "Smart Complaint Management System v4.0.0 — Setup";
             Size = new Size(560, 440);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;

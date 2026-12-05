@@ -4,12 +4,16 @@ import {
   ASSIGNEES,
   CAMPUS_ZONES,
   CATEGORIES,
+  FACILITY_QR_POINTS,
+  analyzeLocalSentiment,
   classifyLocally,
   computePriorityMatrix,
   findLocalDuplicates,
   getAssignedPerson,
   getDepartmentForCategory,
+  inspectLocalMedia,
 } from "../constants/complaints.js";
+import { governanceApi } from "../services/apiClient.js";
 import {
   IconAlert,
   IconCheckCircle,
@@ -31,10 +35,11 @@ function ComplaintFormBody({
   submitting,
   onCancel,
   onSubmit,
+  onSaveOfflineDraft,
   onUpvoteDuplicate,
   onSelfSolved,
 }) {
-  const isEdit = Boolean(initialComplaint);
+  const isEdit = Boolean(initialComplaint?.complaint_id);
   const nameId = useId();
   const nameErrId = useId();
   const studentIdField = useId();
@@ -56,6 +61,8 @@ function ComplaintFormBody({
 
   const [values, setValues] = useState({
     is_anonymous: initialComplaint?.is_anonymous || false,
+    is_confidential: initialComplaint?.is_confidential || false,
+    parent_consent_enabled: initialComplaint?.parent_consent_enabled || false,
     student_name: initialComplaint?.student_name || currentUser?.name || "",
     student_id: initialComplaint?.student_id || currentUser?.studentOrStaffId || "",
     student_email: initialComplaint?.student_email || currentUser?.email || "",
@@ -78,11 +85,42 @@ function ComplaintFormBody({
   const [touched, setTouched] = useState({});
   const [errors, setErrors] = useState({});
   const [aiPrediction, setAiPrediction] = useState(null);
+  const [sentimentInfo, setSentimentInfo] = useState(null);
+  const [mediaFindings, setMediaFindings] = useState([]);
+  const [voiceListening, setVoiceListening] = useState(false);
+  const [voiceNote, setVoiceNote] = useState("");
   const [duplicates, setDuplicates] = useState([]);
   const [kbSuggestions, setKbSuggestions] = useState([]);
   const [uploading, setUploading] = useState(false);
 
   const matrix = computePriorityMatrix(values.urgency, values.severity, values.impact);
+
+  const handleVoiceDictate = () => {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setVoiceNote("Browser Speech-to-Text unavailable here — please type your description.");
+      return;
+    }
+    setVoiceNote("");
+    const rec = new SpeechRec();
+    rec.lang = "en-IN";
+    rec.interimResults = false;
+    rec.onstart = () => setVoiceListening(true);
+    rec.onend = () => setVoiceListening(false);
+    rec.onerror = () => {
+      setVoiceListening(false);
+      setVoiceNote("Microphone capture failed or permission denied.");
+    };
+    rec.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript || "";
+      if (transcript) {
+        const merged = `${values.description ? `${values.description} ` : ""}${transcript}`.trim();
+        handleFieldChange("description", merged);
+        void runIntelligenceChecks(merged, values.location);
+      }
+    };
+    rec.start();
+  };
 
   const runIntelligenceChecks = async (descText, locText) => {
     const trimmed = descText.trim();
@@ -104,6 +142,7 @@ function ComplaintFormBody({
 
     if (demoMode) {
       setAiPrediction(classifyLocally(trimmed, locText));
+      setSentimentInfo(analyzeLocalSentiment(trimmed));
       if (!isEdit) setDuplicates(findLocalDuplicates(trimmed, complaints));
       return;
     }
@@ -123,13 +162,18 @@ function ComplaintFormBody({
             })
           : Promise.resolve(null),
       ]);
-      if (aiRes?.ok) setAiPrediction(await aiRes.json());
+      if (aiRes?.ok) {
+        const aiJson = await aiRes.json();
+        setAiPrediction(aiJson);
+        setSentimentInfo(aiJson.sentiment || analyzeLocalSentiment(trimmed));
+      }
       if (dupRes?.ok) {
         const d = await dupRes.json();
         setDuplicates(d.matches || []);
       }
     } catch {
       setAiPrediction(classifyLocally(trimmed, locText));
+      setSentimentInfo(analyzeLocalSentiment(trimmed));
       if (!isEdit) setDuplicates(findLocalDuplicates(trimmed, complaints));
     }
   };
@@ -261,6 +305,8 @@ function ComplaintFormBody({
 
     onSubmit({
       is_anonymous: values.is_anonymous,
+      is_confidential: values.is_confidential,
+      parent_consent_enabled: values.parent_consent_enabled,
       student_name: values.is_anonymous ? "Anonymous Reporter" : values.student_name.trim(),
       student_id: values.is_anonymous ? "PROTECTED" : values.student_id.trim(),
       student_email: values.is_anonymous ? "" : values.student_email.trim(),
@@ -300,20 +346,39 @@ function ComplaintFormBody({
 
       <form className="dialog-form" onSubmit={handleSubmit} noValidate>
         {!isEdit && (
-          <label className="anonymous-toggle-card">
-            <input
-              type="checkbox"
-              checked={values.is_anonymous}
-              onChange={(e) => handleFieldChange("is_anonymous", e.target.checked)}
-            />
-            <IconLock size={16} />
-            <div>
-              <strong>Submit Anonymously (Privacy Protected)</strong>
-              <span className="cell-sub">
-                Masks your name, ID, and email for sensitive grievances while providing a private QR tracking token.
-              </span>
-            </div>
-          </label>
+          <div className="form-grid-2">
+            <label className="anonymous-toggle-card">
+              <input
+                type="checkbox"
+                checked={values.is_anonymous}
+                onChange={(e) => handleFieldChange("is_anonymous", e.target.checked)}
+              />
+              <IconLock size={16} />
+              <div>
+                <strong>Submit Anonymously</strong>
+                <span className="cell-sub">Masks identity from staff while issuing a QR tracking token.</span>
+              </div>
+            </label>
+            <label className="anonymous-toggle-card">
+              <input
+                type="checkbox"
+                checked={values.is_confidential}
+                onChange={(e) => handleFieldChange("is_confidential", e.target.checked)}
+              />
+              <IconLock size={16} />
+              <div>
+                <strong>Confidential Workflow &amp; Parent Consent</strong>
+                <div className="checkbox-inline" style={{ marginTop: "4px" }}>
+                  <input
+                    type="checkbox"
+                    checked={values.parent_consent_enabled}
+                    onChange={(e) => handleFieldChange("parent_consent_enabled", e.target.checked)}
+                  />
+                  <span className="cell-sub">Allow Parent/Guardian Consent Code</span>
+                </div>
+              </div>
+            </label>
+          </div>
         )}
 
         {!values.is_anonymous && (
@@ -391,15 +456,26 @@ function ComplaintFormBody({
             <label htmlFor={descId} className="form-label">
               Complaint Description <span aria-hidden="true" className="required-mark">*</span>
             </label>
-            <button
-              type="button"
-              className="btn btn-xs btn-secondary"
-              onClick={() => runIntelligenceChecks(values.description, values.location)}
-            >
-              <IconSparkles size={13} />
-              <span>Analyze with AI</span>
-            </button>
+            <div className="admin-actions-row">
+              <button
+                type="button"
+                className={`btn btn-xs ${voiceListening ? "btn-danger" : "btn-secondary"}`}
+                onClick={handleVoiceDictate}
+                title="Register complaint using speech-to-text voice input"
+              >
+                {voiceListening ? "Listening..." : "Voice Dictate"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-xs btn-secondary"
+                onClick={() => runIntelligenceChecks(values.description, values.location)}
+              >
+                <IconSparkles size={13} />
+                <span>Analyze with AI</span>
+              </button>
+            </div>
           </div>
+          {voiceNote && <span className="cell-sub">{voiceNote}</span>}
 
           <textarea
             ref={descRef}
@@ -441,6 +517,9 @@ function ComplaintFormBody({
               Suggested: <strong>{aiPrediction.suggestedCategory}</strong> →{" "}
               {aiPrediction.suggestedDepartment} · Priority:{" "}
               <strong>{aiPrediction.priority}</strong> (Score {aiPrediction.priority_score}/125)
+              {sentimentInfo && (
+                <> · Tone: <strong>{sentimentInfo.label}</strong> ({sentimentInfo.frustrationLevel}% frustration)</>
+              )}
               {aiPrediction.keywords?.length > 0 && (
                 <> · Signals: {aiPrediction.keywords.join(", ")}</>
               )}
@@ -529,7 +608,7 @@ function ComplaintFormBody({
           </div>
 
           <div className="form-field">
-            <label htmlFor={locationId} className="form-label">Specific Room / Bus Route</label>
+            <label htmlFor={locationId} className="form-label">Specific Room / QR Facility Tag</label>
             <input
               id={locationId}
               type="text"
@@ -538,6 +617,31 @@ function ComplaintFormBody({
               onChange={(e) => handleFieldChange("location", e.target.value)}
               placeholder="e.g. Block B · Room 204"
             />
+            {!isEdit && (
+              <select
+                aria-label="Quick-fill from campus QR checkpoint"
+                className="inline-select"
+                style={{ marginTop: "4px" }}
+                defaultValue=""
+                onChange={(e) => {
+                  const pt = FACILITY_QR_POINTS.find((x) => x.code === e.target.value);
+                  if (pt) {
+                    setValues((prev) => ({
+                      ...prev,
+                      location: pt.label,
+                      category: pt.category,
+                      campus_zone: pt.zone,
+                      assigned_to: getAssignedPerson(pt.category),
+                    }));
+                  }
+                }}
+              >
+                <option value="">QR Scan Preset: Pick a Facility Checkpoint...</option>
+                {FACILITY_QR_POINTS.map((pt) => (
+                  <option key={pt.code} value={pt.code}>{pt.code} — {pt.label}</option>
+                ))}
+              </select>
+            )}
           </div>
 
           <div className="form-field">
@@ -624,26 +728,54 @@ function ComplaintFormBody({
           {uploading && <span className="cell-sub">Uploading attachments...</span>}
           {errors.attachments && <span className="field-error">{errors.attachments}</span>}
           {values.attachments.length > 0 && (
-            <div className="attachments-chip-row">
-              {values.attachments.map((att, idx) => (
-                <span key={idx} className="meta-chip">
-                  {att.originalName} ({Math.max(1, Math.round(att.size / 1024))} KB)
-                  <button
-                    type="button"
-                    className="chip-remove-btn"
-                    aria-label={`Remove ${att.originalName}`}
-                    onClick={() =>
-                      setValues((prev) => ({
-                        ...prev,
-                        attachments: prev.attachments.filter((_, i) => i !== idx),
-                      }))
-                    }
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-            </div>
+            <>
+              <div className="attachments-chip-row">
+                {values.attachments.map((att, idx) => (
+                  <span key={idx} className="meta-chip">
+                    {att.originalName} ({Math.max(1, Math.round(att.size / 1024))} KB)
+                    <button
+                      type="button"
+                      className="chip-remove-btn"
+                      aria-label={`Remove ${att.originalName}`}
+                      onClick={() =>
+                        setValues((prev) => ({
+                          ...prev,
+                          attachments: prev.attachments.filter((_, i) => i !== idx),
+                        }))
+                      }
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="btn btn-xs btn-secondary"
+                style={{ marginTop: "6px" }}
+                onClick={async () => {
+                  const first = values.attachments[0];
+                  if (!first) return;
+                  if (demoMode) {
+                    const out = inspectLocalMedia({ filename: first.originalName, mimeType: first.mimeType, description: values.description });
+                    setMediaFindings(out.findings || []);
+                    return;
+                  }
+                  const out = await governanceApi
+                    .inspectMedia({ filename: first.originalName, mimeType: first.mimeType, description: values.description })
+                    .catch(() => inspectLocalMedia({ filename: first.originalName, mimeType: first.mimeType, description: values.description }));
+                  setMediaFindings(out.findings || []);
+                }}
+              >
+                Run AI Image / Video Defect Scan
+              </button>
+              {mediaFindings.length > 0 && (
+                <div className="ai-assist-box" style={{ marginTop: "6px" }}>
+                  <strong>AI Visual Inspection:</strong>{" "}
+                  {mediaFindings.map((f) => `${f.defectType} (${f.confidence}%) — ${f.recommendedAction}`).join(" | ")}
+                </div>
+              )}
+            </>
           )}
         </div>
 
@@ -651,6 +783,31 @@ function ComplaintFormBody({
           <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={submitting}>
             Cancel
           </button>
+          {!isEdit && typeof onSaveOfflineDraft === "function" && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                onSaveOfflineDraft({
+                  student_name: values.is_anonymous ? "Anonymous Reporter" : values.student_name.trim() || "Offline Student",
+                  student_email: values.student_email.trim(),
+                  category: values.category,
+                  campus_zone: values.campus_zone,
+                  location: values.location.trim(),
+                  urgency: matrix.urgency,
+                  severity: matrix.severity,
+                  impact: matrix.impact,
+                  priority: matrix.priority,
+                  description: values.description.trim() || "Offline complaint draft",
+                  is_anonymous: values.is_anonymous,
+                  is_confidential: values.is_confidential,
+                });
+                onCancel();
+              }}
+            >
+              Save Offline Draft
+            </button>
+          )}
           <button type="submit" className="btn btn-primary" disabled={submitting || uploading}>
             {submitting
               ? isEdit ? "Saving..." : "Submitting..."
@@ -672,6 +829,7 @@ export function ComplaintFormDialog({
   submitting,
   onClose,
   onSubmit,
+  onSaveOfflineDraft,
   onUpvoteDuplicate,
   onSelfSolved,
 }) {
@@ -688,6 +846,7 @@ export function ComplaintFormDialog({
         submitting={submitting}
         onCancel={onClose}
         onSubmit={onSubmit}
+        onSaveOfflineDraft={onSaveOfflineDraft}
         onUpvoteDuplicate={onUpvoteDuplicate}
         onSelfSolved={onSelfSolved}
       />

@@ -1,0 +1,30 @@
+services:
+  mongodb:
+    image: mongo:8
+    container_name: campus-cms-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - cms_mongo_data:/data/db
+
+  campus-cms:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: campus-cms-app
+    restart: unless-stopped
+    depends_on:
+      - mongodb
+    ports:
+      - "5000:5000"
+    environment:
+      PORT: "5000"
+      MONGODB_URI: "mongodb://mongodb:27017/complaint_management"
+      CORS_ORIGINS: "http://localhost:5000,http://127.0.0.1:5000"
+    volumes:
+      - cms_uploads:/app/backend/uploads
+
+volumes:
+  cms_mongo_data:
+  cms_uploads:

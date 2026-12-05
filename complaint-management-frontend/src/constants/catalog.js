@@ -8,10 +8,22 @@ export const API_BASE_URL =
 
 export const ROLES = [
   "Student",
+  "Parent",
   "Faculty",
   "Department Coordinator",
   "HOD",
   "Administrator",
+  "Super Administrator",
+];
+
+export const FACILITY_QR_POINTS = [
+  { code: "QR-LH102", label: "Academic Block A · LH-102", category: "Classroom", zone: "Academic Block A" },
+  { code: "QR-HSB2", label: "Hostel Block B · Wing 2", category: "Hostel", zone: "Hostel Block B" },
+  { code: "QR-LIB02", label: "Central Library · Floor 2", category: "IT & Wi-Fi", zone: "Central Library" },
+  { code: "QR-LABCS1", label: "CSE Innovation Lab 1", category: "Classroom", zone: "Academic Block A" },
+  { code: "QR-CANT1", label: "Main Food Court · North Counter", category: "Canteen", zone: "Main Food Court" },
+  { code: "QR-TRN01", label: "Transport Hub · Shuttle Bay 4", category: "Transport", zone: "Transport Hub" },
+  { code: "QR-SEC01", label: "Main Gate & Security Desk", category: "Safety & Ethics", zone: "Main Gate & Security" },
 ];
 
 export const CATEGORIES = [

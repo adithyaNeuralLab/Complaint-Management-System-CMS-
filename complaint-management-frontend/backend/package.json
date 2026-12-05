@@ -1,13 +1,13 @@
 {
   "name": "backend",
-  "version": "2.0.0",
+  "version": "4.0.0",
   "description": "Smart Complaint Management System REST API (Express + MongoDB)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
     "seed": "node seed.js",
-    "test": "node --check server.js && node --check seed.js && node --check seedData.js && node --check config/db.js && node --check models/index.js && node --check services/complaintHelpers.js && node --check services/slaService.js && node --check routes/authRoutes.js && node --check routes/complaintRoutes.js && node --check routes/aiAndUploadRoutes.js && node --check routes/kbAndNotificationRoutes.js && node --check routes/adminRoutes.js && node --check utils/security.js && node --check utils/nlpEngine.js && node --check utils/notifications.js && node --test tests/security-and-api.test.js"
+    "test": "node --check server.js && node --check seed.js && node --check seedData.js && node --check config/db.js && node --check models/index.js && node --check services/complaintHelpers.js && node --check services/slaService.js && node --check services/opsAndBackupService.js && node --check routes/authRoutes.js && node --check routes/complaintRoutes.js && node --check routes/aiAndUploadRoutes.js && node --check routes/kbAndNotificationRoutes.js && node --check routes/adminRoutes.js && node --check routes/governanceRoutes.js && node --check utils/security.js && node --check utils/nlpEngine.js && node --check utils/aiAdvancedEngine.js && node --check utils/openapi.js && node --check utils/notifications.js && node --test tests/v4-upgrades.test.js tests/security-and-api.test.js"
   },
   "keywords": [
     "complaint-management",

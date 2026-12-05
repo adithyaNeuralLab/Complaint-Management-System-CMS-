@@ -516,10 +516,36 @@ function predictCampusIssues(complaints = []) {
   };
 }
 
+const {
+  analyzeSentiment,
+  inspectMediaEvidence,
+  summarizeComplaintThread,
+  detectRecurringIssues,
+  forecastDepartmentWorkload,
+  translateTextPhrase,
+  generateChatbotReply,
+} = require("./aiAdvancedEngine");
+
+function predictCampusIssuesWithAnalytics(complaints = []) {
+  const base = predictCampusIssues(complaints);
+  return {
+    ...base,
+    recurringIssues: detectRecurringIssues(complaints),
+    departmentForecast: forecastDepartmentWorkload(complaints),
+  };
+}
+
 module.exports = {
   CATEGORY_KEYWORDS,
   computePriorityTier,
   classifyComplaint,
   findSimilarComplaints,
-  predictCampusIssues,
+  predictCampusIssues: predictCampusIssuesWithAnalytics,
+  analyzeSentiment,
+  inspectMediaEvidence,
+  summarizeComplaintThread,
+  detectRecurringIssues,
+  forecastDepartmentWorkload,
+  translateTextPhrase,
+  generateChatbotReply,
 };

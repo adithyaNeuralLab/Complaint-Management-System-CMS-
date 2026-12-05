@@ -150,3 +150,34 @@ export function exportComplaintsToPdf(complaints, { title = "Campus Grievance & 
 
   doc.save(`cms-report-${new Date().toISOString().split("T")[0]}.pdf`);
 }
+
+export function exportCompliancePdf(report) {
+  const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
+  const s = report?.summary || {};
+  doc.setFontSize(16);
+  doc.text(`${report?.framework || "NAAC"} Institutional Grievance Compliance Report`, 40, 48);
+  doc.setFontSize(10);
+  doc.text(`Generated: ${new Date().toLocaleString()}`, 40, 66);
+  doc.text(`Criterion Mapping: ${report?.criterionMapping || "Criterion 5.1.4"}`, 40, 82);
+
+  autoTable(doc, {
+    startY: 102,
+    head: [["Governance KPI Metric", "Value"]],
+    body: [
+      ["Total Grievances Recorded", String(s.totalGrievancesRecorded ?? 0)],
+      ["Resolved Grievances", String(s.resolvedCount ?? 0)],
+      ["Resolution Rate (%)", `${s.resolutionRatePercent ?? 100}%`],
+      ["SLA Working-Day Compliance (%)", `${s.slaCompliancePercent ?? 100}%`],
+      ["Average Resolution Time (Hours)", `${s.avgResolutionHours ?? 24}h`],
+      ["Average Student Satisfaction (/5)", String(s.avgStudentSatisfactionOutOf5 ?? "4.5")],
+      ["Confidential Cases Handled", String(s.confidentialCasesHandled ?? 0)],
+      ["Emergency SOS Incidents", String(s.emergencySosIncidents ?? 0)],
+      ["HOD/Counsellor Meetings Conducted", String(s.counselingAndHodMeetingsHeld ?? 0)],
+      ["Tracked Infrastructure Assets", String(s.trackedInfrastructureAssets ?? 0)],
+      ["Maintenance Budget Utilization (%)", `${s.budgetUtilizationPercent ?? 0}%`],
+    ],
+    headStyles: { fillColor: [15, 118, 110] },
+  });
+
+  doc.save(`compliance-${String(report?.framework || "naac").toLowerCase()}-${new Date().toISOString().split("T")[0]}.pdf`);
+}

@@ -3,15 +3,21 @@ import {
   CATEGORIES,
   PRIORITIES,
   STATUSES,
+  buildLocalComplianceReport,
+  detectLocalRecurring,
   exportComplaintsToExcel,
   exportComplaintsToPdf,
+  exportCompliancePdf,
+  forecastLocalWorkload,
 } from "../constants/complaints.js";
+import { governanceApi } from "../services/apiClient.js";
 import { IconDownload, IconStar } from "./Icons.jsx";
 
-export function AnalyticsPanel({ complaints, onToast }) {
+export function AnalyticsPanel({ complaints, assets = [], budgets = [], appointments = [], demoMode, onToast }) {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [deptFilter, setDeptFilter] = useState("All");
+  const [complianceFramework, setComplianceFramework] = useState("NAAC");
 
   const departments = useMemo(
     () => Array.from(new Set(complaints.map((c) => c.department).filter(Boolean))),
@@ -118,7 +124,43 @@ export function AnalyticsPanel({ complaints, onToast }) {
       }
     }
   }
+  const workloadForecast = useMemo(() => forecastLocalWorkload(complaints), [complaints]);
+  const recurringPatterns = useMemo(() => detectLocalRecurring(complaints), [complaints]);
+
+  const staffScores = useMemo(() => {
+    const byStaff = new Map();
+    for (const c of complaints) {
+      const name = c.assigned_to || "College Administration";
+      const cur = byStaff.get(name) || { name, assigned: 0, resolved: 0, overdue: 0, ratingSum: 0, ratingCount: 0 };
+      cur.assigned += 1;
+      if (c.status === "Resolved") cur.resolved += 1;
+      else if (c.is_overdue) cur.overdue += 1;
+      const r = c.survey?.overall ?? c.rating;
+      if (typeof r === "number" && r >= 1) {
+        cur.ratingSum += r;
+        cur.ratingCount += 1;
+      }
+      byStaff.set(name, cur);
+    }
+    return Array.from(byStaff.values()).map((s) => {
+      const resRate = s.assigned ? Math.round((s.resolved / s.assigned) * 100) : 100;
+      const avgR = s.ratingCount ? Number((s.ratingSum / s.ratingCount).toFixed(1)) : 4.4;
+      const eff = Math.max(40, Math.min(99, Math.round(resRate * 0.65 + avgR * 7 - s.overdue * 8)));
+      return { ...s, resRate, avgR, eff };
+    });
+  }, [complaints]);
+
   const avgDays = daysCount > 0 ? (daysSum / daysCount).toFixed(1) : "—";
+
+  const handleExportCompliance = async () => {
+    const report = demoMode
+      ? buildLocalComplianceReport(complianceFramework, complaints, assets, budgets, appointments)
+      : await governanceApi
+          .getComplianceReport(complianceFramework)
+          .catch(() => buildLocalComplianceReport(complianceFramework, complaints, assets, budgets, appointments));
+    exportCompliancePdf(report);
+    onToast?.(`Exported ${complianceFramework} institutional audit PDF.`, "info");
+  };
 
   return (
     <section aria-label="Complaint analytics and reports" className="analytics-grid">
@@ -190,6 +232,20 @@ export function AnalyticsPanel({ complaints, onToast }) {
             >
               <IconDownload size={15} />
               <span>Export Excel</span>
+            </button>
+            <select
+              aria-label="Accreditation compliance framework"
+              className="filter-select"
+              value={complianceFramework}
+              onChange={(e) => setComplianceFramework(e.target.value)}
+            >
+              <option value="NAAC">NAAC Report</option>
+              <option value="NBA">NBA Report</option>
+              <option value="IQAC">IQAC Audit</option>
+            </select>
+            <button type="button" className="btn btn-secondary" onClick={handleExportCompliance}>
+              <IconDownload size={15} />
+              <span>{complianceFramework} PDF</span>
             </button>
           </div>
         </div>
@@ -355,6 +411,55 @@ export function AnalyticsPanel({ complaints, onToast }) {
             ))}
           </tbody>
         </table>
+      </div>
+
+      {/* Staff Performance Evaluation */}
+      <div className="analytics-card">
+        <h2>Faculty &amp; Staff Performance Evaluation</h2>
+        <table className="workload-table">
+          <thead>
+            <tr>
+              <th scope="col">Assignee</th>
+              <th scope="col">Total</th>
+              <th scope="col">Resolved</th>
+              <th scope="col">Rating</th>
+              <th scope="col">Efficiency</th>
+            </tr>
+          </thead>
+          <tbody>
+            {staffScores.map((s) => (
+              <tr key={s.name}>
+                <td>{s.name}</td>
+                <td>{s.assigned}</td>
+                <td>{s.resolved} ({s.resRate}%)</td>
+                <td>{s.avgR} ★</td>
+                <td><strong>{s.eff}%</strong></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Department Workload Forecasting & Recurring Corrective Measures */}
+      <div className="analytics-card">
+        <h2>Workload Forecasting &amp; Recurring Root Causes</h2>
+        <div className="bulletin-list">
+          {workloadForecast.slice(0, 4).map((w) => (
+            <div key={w.department} className="bulletin-card">
+              <div className="bulletin-top">
+                <strong>{w.department}</strong>
+                <span className="meta-chip">Next 7d Est: {w.projectedNext7d} · Load {w.saturationIndex}%</span>
+              </div>
+              <p className="cell-sub">{w.staffingAdvice}</p>
+            </div>
+          ))}
+          {recurringPatterns.slice(0, 3).map((rec) => (
+            <div key={`${rec.category}-${rec.zone}`} className="bulletin-card">
+              <strong>Recurring: {rec.category} @ {rec.zone} ({rec.count} tickets)</strong>
+              <p className="cell-sub">{rec.permanentMeasure}</p>
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );

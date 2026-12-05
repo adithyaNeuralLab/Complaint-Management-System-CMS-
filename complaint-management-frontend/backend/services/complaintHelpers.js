@@ -75,15 +75,42 @@ async function pickBalancedAssignee(department, category, cfg) {
   };
 }
 
-function redactComplaintForViewer(complaint, viewer) {
-  const doc = complaint.toObject ? complaint.toObject() : { ...complaint };
-  const isStaff = ["Department Coordinator", "HOD", "Administrator"].includes(viewer?.role);
-  const isAdmin = viewer?.role === "Administrator";
-  const isOwner = Boolean(
+function isPrivilegeStaff(viewer) {
+  return ["Department Coordinator", "HOD", "Administrator", "Super Administrator"].includes(
+    viewer?.role
+  );
+}
+
+function isComplaintOwner(doc, viewer) {
+  return Boolean(
     viewer?.sub &&
       ((doc.reporter_user_id && doc.reporter_user_id === viewer.sub) ||
-        (doc.student_email && viewer.email && doc.student_email.toLowerCase() === viewer.email.toLowerCase()))
+        (doc.student_email &&
+          viewer.email &&
+          doc.student_email.toLowerCase() === viewer.email.toLowerCase()))
   );
+}
+
+function canViewerAccessConfidential(doc, viewer) {
+  if (!doc.is_confidential) return true;
+  if (["HOD", "Administrator", "Super Administrator"].includes(viewer?.role)) return true;
+  if (isComplaintOwner(doc, viewer)) return true;
+  if (
+    viewer?.role === "Department Coordinator" &&
+    viewer?.email &&
+    doc.assigned_user_email &&
+    doc.assigned_user_email.toLowerCase() === viewer.email.toLowerCase()
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function redactComplaintForViewer(complaint, viewer) {
+  const doc = complaint.toObject ? complaint.toObject() : { ...complaint };
+  const isStaff = isPrivilegeStaff(viewer);
+  const isAdmin = ["Administrator", "Super Administrator"].includes(viewer?.role);
+  const isOwner = isComplaintOwner(doc, viewer);
 
   if (doc.is_anonymous && !isAdmin && !isOwner) {
     doc.student_name = doc.anon_alias || "Anonymous Reporter";
@@ -93,6 +120,10 @@ function redactComplaintForViewer(complaint, viewer) {
   } else if (!isStaff && !isOwner) {
     doc.student_email = "";
     doc.student_phone = "";
+  }
+
+  if (!isStaff && !isOwner) {
+    delete doc.parent_access_code;
   }
 
   if (!isStaff) {
@@ -139,6 +170,12 @@ function sanitizeAttachments(rawAttachments) {
       size: Math.max(0, Number(att.size) || 0),
       url: att.url.trim(),
       uploadedAt: String(att.uploadedAt || nowIso()),
+      sha256: String(att.sha256 || "").slice(0, 64),
+      version: Math.max(1, Number(att.version) || 1),
+      accessLevel: ["public", "internal", "restricted"].includes(att.accessLevel)
+        ? att.accessLevel
+        : "internal",
+      aiMediaTags: Array.isArray(att.aiMediaTags) ? att.aiMediaTags.map(String).slice(0, 6) : [],
     }));
 }
 
@@ -148,6 +185,8 @@ module.exports = {
   writeAuditLog,
   generateNextComplaintId,
   pickBalancedAssignee,
+  isPrivilegeStaff,
+  canViewerAccessConfidential,
   redactComplaintForViewer,
   sortComplaintsNaturally,
   sanitizeAttachments,

@@ -8,14 +8,18 @@ const {
   writeAuditLog,
   generateNextComplaintId,
   pickBalancedAssignee,
+  canViewerAccessConfidential,
   redactComplaintForViewer,
   sortComplaintsNaturally,
   sanitizeAttachments,
 } = require("../services/complaintHelpers");
+const { computeWorkingSlaDueDate } = require("../services/slaService");
 const {
   classifyComplaint,
   computePriorityTier,
   findSimilarComplaints,
+  analyzeSentiment,
+  summarizeComplaintThread,
 } = require("../utils/nlpEngine");
 const {
   authenticateOptional,
@@ -171,7 +175,8 @@ router.get("/", requireDatabase, authenticateOptional, async (req, res) => {
     }
 
     const complaints = await Complaint.find(query).lean();
-    const redacted = complaints.map((c) => redactComplaintForViewer(c, req.user));
+    const visible = complaints.filter((c) => canViewerAccessConfidential(c, req.user));
+    const redacted = visible.map((c) => redactComplaintForViewer(c, req.user));
     const sorted = sortComplaintsNaturally(
       redacted,
       sortBy || "complaint_id",
@@ -220,7 +225,21 @@ router.post("/", requireDatabase, authenticateOptional, async (req, res) => {
 
     const slaHours = cfg.slaHoursByPriority?.[priority] || 72;
     const submittedIso = nowIso();
-    const slaDueAt = new Date(Date.now() + slaHours * 3600 * 1000).toISOString();
+    const slaDueAt = computeWorkingSlaDueDate(
+      Date.now(),
+      slaHours,
+      cfg.workingDays,
+      cfg.holidays
+    );
+    const sentiment = analyzeSentiment(body.description || "");
+    const cleanAttachments = sanitizeAttachments(body.attachments);
+    const mediaTags = Array.from(
+      new Set(cleanAttachments.flatMap((att) => att.aiMediaTags || []))
+    );
+    const parentConsentEnabled = Boolean(body.parent_consent_enabled);
+    const parentAccessCode = parentConsentEnabled
+      ? `PAR-${crypto.randomBytes(2).toString("hex").toUpperCase()}`
+      : "";
 
     const finalId =
       body.complaint_id && String(body.complaint_id).trim()
@@ -249,6 +268,14 @@ router.post("/", requireDatabase, authenticateOptional, async (req, res) => {
       reporter_role: req.user?.role || "Student",
       is_anonymous: isAnonymous,
       anon_alias: isAnonymous ? studentName : "",
+      is_emergency: Boolean(body.is_emergency),
+      sos_type: String(body.sos_type || ""),
+      is_confidential: Boolean(body.is_confidential),
+      campusId: String(body.campusId || req.user?.campusId || "MAIN-BLR"),
+      parent_consent_enabled: parentConsentEnabled,
+      parent_access_code: parentAccessCode,
+      asset_id: String(body.asset_id || ""),
+      estimated_cost: Math.max(0, Number(body.estimated_cost) || 0),
       student_name: studentName,
       student_id: isAnonymous
         ? "PROTECTED"
@@ -279,7 +306,20 @@ router.post("/", requireDatabase, authenticateOptional, async (req, res) => {
         confidence: aiResult.confidence,
         keywords: aiResult.keywords,
       },
-      attachments: sanitizeAttachments(body.attachments),
+      sentiment,
+      ai_media_findings: mediaTags,
+      ai_summary: summarizeComplaintThread({
+        complaint_id: finalId,
+        category,
+        priority,
+        status: "Pending",
+        location: String(body.location || "").trim(),
+        campus_zone: body.campus_zone || deptSpec?.zone || aiResult.suggestedZone,
+        description: String(body.description).trim(),
+        sla_hours: slaHours,
+        sentiment,
+      }),
+      attachments: cleanAttachments,
       approval: {
         required: matrix.priority_score >= 80,
         status: matrix.priority_score >= 80 ? "Pending HOD Approval" : "None",

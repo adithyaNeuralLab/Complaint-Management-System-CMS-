@@ -6,11 +6,14 @@ import { AppHeader } from "./components/AppHeader.jsx";
 import { AuthDialog } from "./components/AuthDialog.jsx";
 import { CalendarView } from "./components/CalendarView.jsx";
 import { CampusMapView } from "./components/CampusMapView.jsx";
+import { ChatbotWidget } from "./components/ChatbotWidget.jsx";
 import { ComplaintFormDialog } from "./components/ComplaintFormDialog.jsx";
 import { ComplaintTable } from "./components/ComplaintTable.jsx";
 import { ConfirmDialog } from "./components/ConfirmDialog.jsx";
 import { DetailDialog } from "./components/DetailDialog.jsx";
+import { EmergencySosDialog } from "./components/EmergencySosDialog.jsx";
 import { FilterToolbar } from "./components/FilterToolbar.jsx";
+import { GovernanceHubView } from "./components/GovernanceHubView.jsx";
 import { IconAlert } from "./components/Icons.jsx";
 import { KanbanBoard } from "./components/KanbanBoard.jsx";
 import { KnowledgeBaseView } from "./components/KnowledgeBaseView.jsx";
@@ -20,11 +23,15 @@ import { TicketTrackerDialog } from "./components/TicketTrackerDialog.jsx";
 import { ToastContainer } from "./components/ToastContainer.jsx";
 import {
   API_BASE_URL,
+  DEMO_APPOINTMENTS,
+  DEMO_ASSETS,
   DEMO_AUDIT_LOGS,
+  DEMO_BUDGETS,
   DEMO_COMPLAINTS,
   DEMO_CONFIG,
   DEMO_KB_ARTICLES,
   DEMO_NOTIFICATIONS,
+  DEMO_POLLS,
   DEMO_USERS,
   exportComplaintsToCsv,
   exportComplaintsToJson,
@@ -39,9 +46,15 @@ import {
   authApi,
   complaintsApi,
   fetchDashboardBundle,
+  governanceApi,
   kbApi,
   notificationsApi,
 } from "./services/apiClient.js";
+import {
+  enqueueOfflineDraft,
+  loadOfflineDrafts,
+  removeOfflineDraft,
+} from "./services/offlineQueue.js";
 
 function readStoredAuth() {
   try {
@@ -54,7 +67,8 @@ function readStoredAuth() {
 
 function readStoredLang() {
   try {
-    return localStorage.getItem("cms_lang") === "kn" ? "kn" : "en";
+    const val = localStorage.getItem("cms_lang");
+    return ["en", "kn", "hi", "ta"].includes(val) ? val : "en";
   } catch {
     return "en";
   }
@@ -68,10 +82,16 @@ export default function App() {
   const [auth, setAuth] = useState(readStoredAuth);
   const [authOpen, setAuthOpen] = useState(false);
   const [trackerOpen, setTrackerOpen] = useState(false);
+  const [sosOpen, setSosOpen] = useState(false);
 
   const [complaints, setComplaints] = useState([]);
   const [kbArticles, setKbArticles] = useState([]);
   const [notifications, setNotifications] = useState([]);
+  const [appointments, setAppointments] = useState(DEMO_APPOINTMENTS);
+  const [assets, setAssets] = useState(DEMO_ASSETS);
+  const [budgets, setBudgets] = useState(DEMO_BUDGETS);
+  const [polls, setPolls] = useState(DEMO_POLLS);
+  const [offlineDrafts, setOfflineDrafts] = useState(loadOfflineDrafts);
   const [config, setConfig] = useState(DEMO_CONFIG);
   const [users, setUsers] = useState(DEMO_USERS);
   const [auditLogs, setAuditLogs] = useState(DEMO_AUDIT_LOGS);
@@ -98,8 +118,21 @@ export default function App() {
 
   // Selection & Modals
   const [selectedIds, setSelectedIds] = useState(() => new Set());
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingComplaint, setEditingComplaint] = useState(null);
+  const [formOpen, setFormOpen] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return Boolean(new URLSearchParams(window.location.search).get("location"));
+  });
+  const [editingComplaint, setEditingComplaint] = useState(() => {
+    if (typeof window === "undefined") return null;
+    const params = new URLSearchParams(window.location.search);
+    const qrLoc = params.get("location");
+    if (!qrLoc) return null;
+    return {
+      location: qrLoc,
+      category: params.get("category") || "Classroom",
+      campus_zone: params.get("zone") || "Academic Block A",
+    };
+  });
   const [formSubmitting, setFormSubmitting] = useState(false);
   const [detailId, setDetailId] = useState(() => {
     if (typeof window === "undefined") return null;
@@ -125,11 +158,11 @@ export default function App() {
     else setDashboardScope("all");
   };
 
-  const toggleLanguage = () => {
-    const next = lang === "en" ? "kn" : "en";
-    setLang(next);
+  const changeLanguage = (next) => {
+    const clean = ["en", "kn", "hi", "ta"].includes(next) ? next : "en";
+    setLang(clean);
     try {
-      localStorage.setItem("cms_lang", next);
+      localStorage.setItem("cms_lang", clean);
     } catch {
       // ignore
     }
@@ -149,6 +182,17 @@ export default function App() {
       if (bundle.predictions) setServerPredictions(bundle.predictions);
       if (bundle.users) setUsers(bundle.users);
       if (bundle.auditLogs) setAuditLogs(bundle.auditLogs);
+
+      const [apts, asts, buds, pls] = await Promise.all([
+        governanceApi.getAppointments().catch(() => null),
+        governanceApi.getAssets().catch(() => null),
+        governanceApi.getBudgets().catch(() => null),
+        governanceApi.getPolls().catch(() => null),
+      ]);
+      if (Array.isArray(apts)) setAppointments(apts);
+      if (Array.isArray(asts)) setAssets(asts);
+      if (Array.isArray(buds)) setBudgets(buds);
+      if (Array.isArray(pls)) setPolls(pls);
     },
     [auth.accessToken, auth.user?.role]
   );
@@ -184,6 +228,15 @@ export default function App() {
     source.addEventListener("complaint_updated", refreshQuietly);
     source.addEventListener("complaint_deleted", refreshQuietly);
     source.addEventListener("bulk_refresh", refreshQuietly);
+    source.addEventListener("sos_alert", (ev) => {
+      try {
+        const sos = JSON.parse(ev.data);
+        addToast(`SOS ALERT ${sos.complaint_id}: ${sos.sos_type} @ ${sos.location}`, "error");
+        refreshQuietly();
+      } catch {
+        // ignore
+      }
+    });
     source.addEventListener("notification", (ev) => {
       try {
         const payload = JSON.parse(ev.data);
@@ -229,6 +282,10 @@ export default function App() {
     setConfig(DEMO_CONFIG);
     setUsers(DEMO_USERS);
     setAuditLogs(DEMO_AUDIT_LOGS);
+    setAppointments(DEMO_APPOINTMENTS);
+    setAssets(DEMO_ASSETS);
+    setBudgets(DEMO_BUDGETS);
+    setPolls(DEMO_POLLS);
     setSelectedIds(new Set());
     if (!auth.user) persistAuth({ user: DEMO_USERS[5], accessToken: "", refreshToken: "" });
     addToast("Demo Mode enabled with full enterprise dataset.", "info");
@@ -250,9 +307,74 @@ export default function App() {
 
   const handleLogin = async (creds) => {
     const data = await authApi.login(creds);
+    if (data.requires2fa) return data;
     persistAuth({ user: data.user, accessToken: data.accessToken, refreshToken: data.refreshToken });
     applyUserScope(data.user);
-    addToast(`Signed in as ${data.user.name} (${data.user.role}).`);
+    if (data.suspiciousLoginAlert) {
+      addToast("Security notice: login detected from a new device after failed attempts.", "error");
+    } else {
+      addToast(`Signed in as ${data.user.name} (${data.user.role}).`);
+    }
+    return data;
+  };
+
+  const handleSsoLogin = async (provider, email, name) => {
+    if (demoMode) {
+      const ssoUser = { ...DEMO_USERS[0], email, name: name || "Institutional SSO User", ssoProvider: provider };
+      persistAuth({ user: ssoUser, accessToken: "", refreshToken: "" });
+      applyUserScope(ssoUser);
+      return addToast(`Signed in via ${provider.toUpperCase()} SSO (Demo).`);
+    }
+    const data = await authApi.ssoLogin(provider, email, name);
+    persistAuth({ user: data.user, accessToken: data.accessToken, refreshToken: data.refreshToken });
+    applyUserScope(data.user);
+    addToast(`Authenticated via ${provider.toUpperCase()} Institutional SSO.`);
+  };
+
+  const syncOfflineDrafts = async () => {
+    const queue = loadOfflineDrafts();
+    if (queue.length === 0) return;
+    if (demoMode) {
+      for (const item of queue) {
+        const nextId = getNextComplaintId(complaints);
+        setComplaints((prev) => [{ ...item.payload, complaint_id: nextId, status: "Pending", date_submitted: new Date().toISOString().split("T")[0] }, ...prev]);
+        removeOfflineDraft(item.draftId);
+      }
+      setOfflineDrafts(loadOfflineDrafts());
+      return addToast(`Synced ${queue.length} offline draft(s) into Demo workspace.`);
+    }
+    let synced = 0;
+    for (const item of queue) {
+      try {
+        await complaintsApi.create(auth.accessToken, item.payload);
+        removeOfflineDraft(item.draftId);
+        synced += 1;
+      } catch {
+        break;
+      }
+    }
+    setOfflineDrafts(loadOfflineDrafts());
+    if (synced > 0) {
+      await loadAllLiveData().catch(() => {});
+      addToast(`Synced ${synced} queued offline complaint(s) to server.`);
+    }
+  };
+
+  const handleVoiceCommand = (spoken) => {
+    if (spoken === "unsupported") {
+      return addToast("Voice recognition is not supported in this browser.", "info");
+    }
+    const cmd = String(spoken).toLowerCase();
+    if (cmd.includes("sos") || cmd.includes("emergency")) return setSosOpen(true);
+    if (cmd.includes("submit") || cmd.includes("new")) { setEditingComplaint(null); return setFormOpen(true); }
+    if (cmd.includes("map")) return setActiveView("map");
+    if (cmd.includes("analytics") || cmd.includes("report")) return setActiveView("analytics");
+    if (cmd.includes("governance") || cmd.includes("poll") || cmd.includes("asset")) return setActiveView("governance");
+    if (cmd.includes("knowledge") || cmd.includes("faq")) return setActiveView("kb");
+    if (cmd.includes("calendar")) return setActiveView("calendar");
+    if (cmd.includes("board")) return setActiveView("board");
+    if (cmd.includes("admin") && canViewAdmin) return setActiveView("admin");
+    addToast(`Voice heard: "${spoken}" (Try 'open map', 'open governance', 'submit complaint', 'open SOS').`, "info");
   };
 
   const handleRegister = async (payload) => {
@@ -279,10 +401,10 @@ export default function App() {
 
   const currentUser = auth.user;
   const canManage = Boolean(
-    currentUser && ["Department Coordinator", "HOD", "Administrator"].includes(currentUser.role)
+    currentUser && ["Department Coordinator", "HOD", "Administrator", "Super Administrator"].includes(currentUser.role)
   );
   const canViewAdmin = Boolean(
-    currentUser && ["HOD", "Administrator"].includes(currentUser.role)
+    currentUser && ["HOD", "Administrator", "Super Administrator"].includes(currentUser.role)
   );
 
   const scopedComplaints = useMemo(() => {
@@ -445,13 +567,18 @@ export default function App() {
     <div className="app-shell">
       <AppHeader
         t={t}
+        lang={lang}
         demoMode={demoMode}
         error={error}
         sseLive={sseLive}
+        offlineCount={offlineDrafts.length}
         notifications={notifications}
         currentUser={currentUser}
-        onToggleLanguage={toggleLanguage}
+        onChangeLanguage={changeLanguage}
         onOpenTracker={() => setTrackerOpen(true)}
+        onOpenSos={() => setSosOpen(true)}
+        onSyncOffline={syncOfflineDrafts}
+        onVoiceCommand={handleVoiceCommand}
         onMarkAllRead={async () => {
           setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
           if (!demoMode && auth.accessToken) await notificationsApi.markAllRead(auth.accessToken);
@@ -536,6 +663,7 @@ export default function App() {
               ["analytics", t("tabs.analytics")],
               ["kb", t("tabs.kb")],
               ["ai", t("tabs.ai")],
+              ["governance", t("tabs.governance")],
               ...(canViewAdmin ? [["admin", t("tabs.admin")]] : []),
             ].map(([key, label]) => (
               <button key={key} type="button" role="tab" aria-selected={activeView === key} className="view-tab-btn" onClick={() => setActiveView(key)}>
@@ -638,7 +766,37 @@ export default function App() {
 
         {activeView === "calendar" && <CalendarView complaints={scopedComplaints} onViewDetails={(c) => setDetailId(c.complaint_id)} />}
         {activeView === "map" && <CampusMapView complaints={scopedComplaints} onViewDetails={(c) => setDetailId(c.complaint_id)} />}
-        {activeView === "analytics" && <AnalyticsPanel complaints={scopedComplaints} onToast={addToast} />}
+        {activeView === "analytics" && (
+          <AnalyticsPanel
+            complaints={scopedComplaints}
+            assets={assets}
+            budgets={budgets}
+            appointments={appointments}
+            demoMode={demoMode}
+            onToast={addToast}
+          />
+        )}
+        {activeView === "governance" && (
+          <GovernanceHubView
+            complaints={complaints}
+            appointments={appointments}
+            assets={assets}
+            budgets={budgets}
+            polls={polls}
+            currentUser={currentUser}
+            demoMode={demoMode}
+            accessToken={auth.accessToken}
+            onPrefillLocation={(pt) => {
+              setEditingComplaint({ location: pt.label, category: pt.category, campus_zone: pt.zone });
+              setFormOpen(true);
+            }}
+            onSetAppointments={setAppointments}
+            onSetAssets={setAssets}
+            onSetBudgets={setBudgets}
+            onSetPolls={setPolls}
+            onToast={addToast}
+          />
+        )}
         {activeView === "kb" && (
           <KnowledgeBaseView
             articles={kbArticles}
@@ -679,6 +837,9 @@ export default function App() {
             auditLogs={auditLogs}
             complaints={complaints}
             currentUser={currentUser}
+            demoMode={demoMode}
+            accessToken={auth.accessToken}
+            onToast={addToast}
             onSaveConfig={async (nextCfg) => {
               if (demoMode) { setConfig((prev) => ({ ...prev, ...nextCfg })); return addToast("Saved system configuration (Demo)."); }
               try { setConfig(await adminApi.saveConfig(auth.accessToken, nextCfg)); addToast("Saved system configuration."); } catch (err) { addToast(err.message, "error"); }
@@ -729,10 +890,59 @@ export default function App() {
         )}
       </main>
 
-      <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} onLogin={handleLogin} onRegister={handleRegister} onDemoSwitch={handleDemoSwitch} demoMode={demoMode} />
+      <AuthDialog
+        open={authOpen}
+        currentUser={currentUser}
+        accessToken={auth.accessToken}
+        onClose={() => setAuthOpen(false)}
+        onLogin={handleLogin}
+        onRegister={handleRegister}
+        onSsoLogin={handleSsoLogin}
+        onDemoSwitch={handleDemoSwitch}
+        demoMode={demoMode}
+        onToast={addToast}
+      />
+      <EmergencySosDialog
+        open={sosOpen}
+        onClose={() => setSosOpen(false)}
+        currentUser={currentUser}
+        onTriggerSos={async (sosPayload) => {
+          if (demoMode) {
+            const nextId = getNextComplaintId(complaints);
+            setComplaints((prev) => [
+              {
+                ...sosPayload,
+                complaint_id: nextId,
+                tracking_token: `SOS-${Math.floor(1000 + Math.random() * 9000)}`,
+                is_emergency: true,
+                category: "Safety & Ethics",
+                department: "Campus Safety & Grievance Cell",
+                priority: "High",
+                priority_score: 125,
+                status: "Escalated",
+                assigned_to: "Chief Safety Officer",
+                date_submitted: new Date().toISOString().split("T")[0],
+                sla_hours: 1,
+                is_overdue: false,
+                history: [{ action: "EMERGENCY SOS TRIGGERED", status: "Escalated", actor: sosPayload.student_name, timestamp: new Date().toISOString() }],
+                comments: [],
+              },
+              ...prev,
+            ]);
+            return addToast(`SOS DISPATCHED (${nextId}) — Security & Medical Teams notified!`, "error");
+          }
+          try {
+            const created = await governanceApi.triggerSos(auth.accessToken, sosPayload);
+            setComplaints((prev) => [created, ...prev]);
+            addToast(`SOS DISPATCHED (${created.complaint_id}) — Immediate alerts sent!`, "error");
+          } catch (err) {
+            addToast(err.message, "error");
+          }
+        }}
+      />
       <TicketTrackerDialog open={trackerOpen} complaints={complaints} onLookupApi={(k) => (demoMode ? null : complaintsApi.track(k))} onClose={() => setTrackerOpen(false)} onOpenFullDetail={(c) => setDetailId(c.complaint_id)} />
       <ComplaintFormDialog
-        key={editingComplaint?.complaint_id || (formOpen ? "new-form" : "closed")}
+        key={editingComplaint?.complaint_id || editingComplaint?.location || (formOpen ? "new-form" : "closed")}
         open={formOpen}
         initialComplaint={editingComplaint}
         currentUser={currentUser}
@@ -742,6 +952,11 @@ export default function App() {
         submitting={formSubmitting}
         onClose={() => { setFormOpen(false); setEditingComplaint(null); }}
         onSubmit={handleFormSubmit}
+        onSaveOfflineDraft={(draftPayload) => {
+          const next = enqueueOfflineDraft(draftPayload);
+          setOfflineDrafts(next);
+          addToast(`Saved offline draft (${next.length} queued for auto-sync).`, "info");
+        }}
         onUpvoteDuplicate={async (dupId) => {
           if (demoMode) setComplaints((prev) => prev.map((c) => (c.complaint_id === dupId ? { ...c, upvote_count: (c.upvote_count || 1) + 1 } : c)));
           else { const d = await complaintsApi.upvote(auth.accessToken, dupId).catch(() => null); if (d) setComplaints((prev) => prev.map((c) => (c.complaint_id === dupId ? d : c))); }
@@ -771,9 +986,16 @@ export default function App() {
         complaint={activeDetailComplaint}
         currentUser={currentUser}
         demoMode={demoMode}
+        accessToken={auth.accessToken}
         onClose={() => setDetailId(null)}
         onUpdateFields={updateComplaintFields}
         onOpenResolve={(c) => setResolveTarget(c)}
+        onReplaceComplaint={(updated) =>
+          setComplaints((prev) =>
+            prev.map((c) => (c.complaint_id === updated.complaint_id ? updated : c))
+          )
+        }
+        onToast={addToast}
         onAddComment={async (id, commentPayload) => {
           if (demoMode) {
             setComplaints((prev) => prev.map((item) => (item.complaint_id === id ? { ...item, comments: [...(item.comments || []), { _id: `demo-${Date.now()}`, ...commentPayload, created_at: new Date().toISOString() }] } : item)));
@@ -805,6 +1027,18 @@ export default function App() {
         }}
       />
       <ConfirmDialog open={Boolean(confirmState)} title={confirmState?.title || "Confirm Deletion"} message={confirmState?.message || ""} busy={deleteBusy} onCancel={() => setConfirmState(null)} onConfirm={handleConfirmDelete} />
+      <ChatbotWidget
+        demoMode={demoMode}
+        complaints={complaints}
+        kbArticles={kbArticles}
+        onPrefillComplaint={(draft) => {
+          setEditingComplaint(draft);
+          setFormOpen(true);
+        }}
+        onOpenTicket={(tid) => setDetailId(tid)}
+        onOpenSos={() => setSosOpen(true)}
+        onOpenKb={() => setActiveView("kb")}
+      />
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </div>
   );
