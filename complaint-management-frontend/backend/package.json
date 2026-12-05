@@ -1,0 +1,26 @@
+{
+  "name": "backend",
+  "version": "2.0.0",
+  "description": "Smart Complaint Management System REST API (Express + MongoDB)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "seed": "node seed.js",
+    "test": "node --check server.js && node --check seed.js"
+  },
+  "keywords": [
+    "complaint-management",
+    "express",
+    "mongodb",
+    "mongoose"
+  ],
+  "author": "Adithya M",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^5.2.1",
+    "mongoose": "^9.11.1"
+  }
+}
