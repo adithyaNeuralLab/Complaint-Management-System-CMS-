@@ -24,6 +24,8 @@ const {
   signRefreshToken,
   verifyRefreshToken,
   sanitizeMiddleware,
+  isSafeExternalUrl,
+  validateUploadMagicBytes,
   createRateLimiter,
   authenticateOptional,
   requireAuth,
@@ -66,10 +68,24 @@ const ALLOWED_MIME_TYPES = new Set([
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ]);
 
+const ALLOWED_EXTENSIONS = new Set([
+  ".jpg",
+  ".jpeg",
+  ".png",
+  ".webp",
+  ".gif",
+  ".pdf",
+  ".mp4",
+  ".webm",
+  ".txt",
+  ".doc",
+  ".docx",
+]);
+
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, UPLOAD_DIR),
   filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname || "").replace(/[^a-zA-Z0-9.]/g, "");
+    const ext = path.extname(file.originalname || "").toLowerCase().replace(/[^a-z0-9.]/g, "");
     const unique = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}${ext}`;
     cb(null, unique);
   },
@@ -79,19 +95,48 @@ const upload = multer({
   storage,
   limits: { fileSize: 15 * 1024 * 1024, files: 5 },
   fileFilter: (_req, file, cb) => {
-    if (ALLOWED_MIME_TYPES.has(file.mimetype)) {
+    const ext = path.extname(file.originalname || "").toLowerCase();
+    if (ALLOWED_MIME_TYPES.has(file.mimetype) && ALLOWED_EXTENSIONS.has(ext)) {
       cb(null, true);
     } else {
-      cb(new Error(`Unsupported file type: ${file.mimetype}`));
+      cb(new Error(`Unsupported or mismatched file type: ${file.mimetype}`));
     }
   },
 });
 
 // ===============================
-// GLOBAL MIDDLEWARE
+// GLOBAL MIDDLEWARE & SECURITY HEADERS
 // ===============================
 
-app.use(cors());
+app.disable("x-powered-by");
+
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "geolocation=(), camera=(), microphone=()");
+  res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+  next();
+});
+
+const allowedCorsOrigins = new Set(
+  (process.env.CORS_ORIGINS || "http://localhost:5173,http://localhost:4173,http://localhost:5000,http://127.0.0.1:5173,http://127.0.0.1:4173,http://127.0.0.1:5000")
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean)
+);
+
+app.use(
+  cors({
+    origin: (origin, cb) => {
+      if (!origin || allowedCorsOrigins.has(origin)) {
+        return cb(null, true);
+      }
+      return cb(new Error("CORS origin not allowed"));
+    },
+    credentials: false,
+  })
+);
 app.use(express.json({ limit: "2mb" }));
 app.use(sanitizeMiddleware);
 app.use(createRateLimiter({ windowMs: 60_000, max: 300 }));
@@ -99,6 +144,8 @@ app.use(
   "/uploads",
   (_req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+    res.setHeader("Content-Disposition", "attachment");
     next();
   },
   express.static(UPLOAD_DIR)
@@ -109,6 +156,28 @@ const authRateLimiter = createRateLimiter({
   max: 25,
   message: "Too many login attempts. Please wait a minute and try again.",
 });
+
+const uploadRateLimiter = createRateLimiter({
+  windowMs: 60_000,
+  max: 20,
+  message: "Too many file uploads. Please wait a minute and try again.",
+});
+
+function sanitizeAttachments(rawAttachments) {
+  if (!Array.isArray(rawAttachments)) return [];
+  return rawAttachments
+    .filter((att) => att && typeof att === "object" && typeof att.url === "string")
+    .filter((att) => /^(\/uploads\/|https:\/\/)/i.test(att.url.trim()))
+    .slice(0, 5)
+    .map((att) => ({
+      filename: String(att.filename || "").slice(0, 200),
+      originalName: String(att.originalName || "attachment").slice(0, 200),
+      mimeType: String(att.mimeType || "application/octet-stream").slice(0, 120),
+      size: Math.max(0, Number(att.size) || 0),
+      url: att.url.trim(),
+      uploadedAt: String(att.uploadedAt || nowIso()),
+    }));
+}
 
 // ===============================
 // MONGODB CONNECTION & SLA SWEEP
@@ -227,16 +296,30 @@ async function pickBalancedAssignee(department, category, cfg) {
 
 function redactComplaintForViewer(complaint, viewer) {
   const doc = complaint.toObject ? complaint.toObject() : { ...complaint };
-  if (doc.is_anonymous) {
-    const isAdmin = viewer?.role === "Administrator";
-    const isOwner = viewer?.sub && doc.reporter_user_id === viewer.sub;
-    if (!isAdmin && !isOwner) {
-      doc.student_name = doc.anon_alias || "Anonymous Reporter";
-      doc.student_id = "PROTECTED";
-      doc.student_email = "";
-      doc.student_phone = "";
-    }
+  const isStaff = ["Department Coordinator", "HOD", "Administrator"].includes(viewer?.role);
+  const isAdmin = viewer?.role === "Administrator";
+  const isOwner = Boolean(
+    viewer?.sub &&
+      ((doc.reporter_user_id && doc.reporter_user_id === viewer.sub) ||
+        (doc.student_email && viewer.email && doc.student_email.toLowerCase() === viewer.email.toLowerCase()))
+  );
+
+  if (doc.is_anonymous && !isAdmin && !isOwner) {
+    doc.student_name = doc.anon_alias || "Anonymous Reporter";
+    doc.student_id = "PROTECTED";
+    doc.student_email = "";
+    doc.student_phone = "";
+  } else if (!isStaff && !isOwner) {
+    // Strip contact PII from unauthenticated or peer viewers
+    doc.student_email = "";
+    doc.student_phone = "";
   }
+
+  if (!isStaff) {
+    delete doc.upvoted_by;
+    delete doc.assigned_user_email;
+  }
+
   return doc;
 }
 
@@ -314,7 +397,7 @@ async function runSlaSweep() {
 
 setInterval(() => {
   void runSlaSweep();
-}, 60_000);
+}, 60_000).unref();
 
 // ===============================
 // HEALTH & REAL-TIME SSE
@@ -402,6 +485,9 @@ app.post("/api/auth/register", authRateLimiter, requireDatabase, async (req, res
     }
 
     const normalizedEmail = String(email).trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return res.status(400).json({ message: "Please provide a valid email address" });
+    }
     const existing = await User.findOne({ email: normalizedEmail }).lean();
     if (existing) {
       return res.status(409).json({ message: "An account with this email already exists" });
@@ -532,9 +618,9 @@ app.post("/api/auth/login", authRateLimiter, requireDatabase, async (req, res) =
   }
 });
 
-app.post("/api/auth/refresh", requireDatabase, async (req, res) => {
+app.post("/api/auth/refresh", authRateLimiter, requireDatabase, async (req, res) => {
   try {
-    const { refreshToken } = req.body;
+    const { refreshToken } = req.body || {};
     if (!refreshToken) {
       return res.status(400).json({ message: "Refresh token required" });
     }
@@ -544,7 +630,13 @@ app.post("/api/auth/refresh", requireDatabase, async (req, res) => {
       return res.status(401).json({ message: "Invalid refresh token" });
     }
     const newAccessToken = signAccessToken(user);
-    res.json({ accessToken: newAccessToken });
+    const newRefreshToken = signRefreshToken(user);
+    user.refreshTokens = [
+      ...(user.refreshTokens || []).filter((t) => t !== refreshToken).slice(-4),
+      newRefreshToken,
+    ];
+    await user.save();
+    res.json({ accessToken: newAccessToken, refreshToken: newRefreshToken });
   } catch {
     res.status(401).json({ message: "Expired or invalid refresh token" });
   }
@@ -604,16 +696,25 @@ app.get("/api/ai/predictions", requireDatabase, async (_req, res) => {
 // SECURE FILE UPLOADS
 // ===============================
 
-app.post("/api/upload", upload.array("files", 5), (req, res) => {
-  const files = (req.files || []).map((f) => ({
-    filename: f.filename,
-    originalName: f.originalname,
-    mimeType: f.mimetype,
-    size: f.size,
-    url: `/uploads/${f.filename}`,
-    uploadedAt: nowIso(),
-  }));
-  res.status(201).json({ files });
+app.post("/api/upload", uploadRateLimiter, upload.array("files", 5), (req, res) => {
+  const verifiedFiles = [];
+  for (const f of req.files || []) {
+    if (!validateUploadMagicBytes(f.path, f.mimetype)) {
+      try { fs.unlinkSync(f.path); } catch {}
+      return res.status(400).json({
+        message: `File content does not match declared type for ${f.originalname}`,
+      });
+    }
+    verifiedFiles.push({
+      filename: f.filename,
+      originalName: f.originalname,
+      mimeType: f.mimetype,
+      size: f.size,
+      url: `/uploads/${f.filename}`,
+      uploadedAt: nowIso(),
+    });
+  }
+  return res.status(201).json({ files: verifiedFiles });
 });
 
 // ===============================
@@ -735,7 +836,8 @@ async function handleGetComplaints(req, res) {
     }
 
     if (search && String(search).trim()) {
-      const escaped = String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const cappedSearch = String(search).trim().slice(0, 100);
+      const escaped = cappedSearch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       const regex = new RegExp(escaped, "i");
       const searchCond = [
         { complaint_id: regex },
@@ -868,7 +970,7 @@ async function handleCreateComplaint(req, res) {
         confidence: aiResult.confidence,
         keywords: aiResult.keywords,
       },
-      attachments: Array.isArray(body.attachments) ? body.attachments : [],
+      attachments: sanitizeAttachments(body.attachments),
       approval: {
         required: matrix.priority_score >= 80,
         status: matrix.priority_score >= 80 ? "Pending HOD Approval" : "None",
@@ -913,7 +1015,7 @@ async function handleCreateComplaint(req, res) {
     );
 
     const payload = redactComplaintForViewer(complaint, req.user);
-    broadcastEvent("complaint_created", payload);
+    broadcastEvent("complaint_created", redactComplaintForViewer(complaint, null));
     res.status(201).json(payload);
   } catch (error) {
     res.status(500).json({ message: "Error adding complaint", error: error.message });
@@ -936,10 +1038,20 @@ async function handleUpdateComplaint(req, res) {
       return res.status(404).json({ message: "Complaint not found" });
     }
 
-    const allowedFields = [
-      "student_name",
-      "student_id",
-      "student_email",
+    const isStaff = ["Department Coordinator", "HOD", "Administrator"].includes(req.user.role);
+    const isOwner =
+      (existing.reporter_user_id && existing.reporter_user_id === req.user.sub) ||
+      (existing.student_email &&
+        req.user.email &&
+        existing.student_email.toLowerCase() === req.user.email.toLowerCase());
+
+    if (!isStaff && !isOwner) {
+      return res.status(403).json({
+        message: "Forbidden: only assigned staff or the complaint owner can modify this ticket",
+      });
+    }
+
+    const staffAllowedFields = [
       "category",
       "department",
       "campus_zone",
@@ -957,12 +1069,28 @@ async function handleUpdateComplaint(req, res) {
       "rating",
       "attachments",
     ];
+    const ownerAllowedFields =
+      existing.status === "Pending"
+        ? ["description", "location", "campus_zone"]
+        : existing.status === "Resolved"
+        ? ["rating"]
+        : [];
 
+    const allowedFields = isStaff ? staffAllowedFields : ownerAllowedFields;
     const updates = {};
     for (const field of allowedFields) {
       if (Object.hasOwn(req.body, field)) {
-        updates[field] = req.body[field];
+        updates[field] =
+          field === "attachments"
+            ? sanitizeAttachments(req.body[field])
+            : req.body[field];
       }
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return res.status(403).json({
+        message: "Forbidden: no permitted fields to update for your role and ticket status",
+      });
     }
 
     if (
@@ -1031,7 +1159,7 @@ async function handleUpdateComplaint(req, res) {
     const updated = await Complaint.findOneAndUpdate(
       { complaint_id: req.params.complaint_id },
       updateOps,
-      { new: true }
+      { returnDocument: "after" }
     );
 
     if (updates.status && updates.status !== existing.status) {
@@ -1061,20 +1189,31 @@ async function handleUpdateComplaint(req, res) {
     );
 
     const payload = redactComplaintForViewer(updated, req.user);
-    broadcastEvent("complaint_updated", payload);
+    broadcastEvent("complaint_updated", redactComplaintForViewer(updated, null));
     res.json(payload);
   } catch (error) {
     res.status(500).json({ message: "Error updating complaint", error: error.message });
   }
 }
 
-app.put("/complaints/:complaint_id", requireDatabase, authenticateOptional, handleUpdateComplaint);
-app.patch("/complaints/:complaint_id", requireDatabase, authenticateOptional, handleUpdateComplaint);
-app.put("/api/complaints/:complaint_id", requireDatabase, authenticateOptional, handleUpdateComplaint);
-app.patch("/api/complaints/:complaint_id", requireDatabase, authenticateOptional, handleUpdateComplaint);
+app.put("/complaints/:complaint_id", requireDatabase, requireAuth, handleUpdateComplaint);
+app.patch("/complaints/:complaint_id", requireDatabase, requireAuth, handleUpdateComplaint);
+app.put("/api/complaints/:complaint_id", requireDatabase, requireAuth, handleUpdateComplaint);
+app.patch("/api/complaints/:complaint_id", requireDatabase, requireAuth, handleUpdateComplaint);
 
-app.post("/api/complaints/:complaint_id/reopen", requireDatabase, authenticateOptional, async (req, res) => {
+app.post("/api/complaints/:complaint_id/reopen", requireDatabase, requireAuth, async (req, res) => {
   try {
+    const existing = await Complaint.findOne({ complaint_id: req.params.complaint_id }).lean();
+    if (!existing) return res.status(404).json({ message: "Complaint not found" });
+    const isStaff = ["Department Coordinator", "HOD", "Administrator"].includes(req.user.role);
+    const isOwner =
+      (existing.reporter_user_id && existing.reporter_user_id === req.user.sub) ||
+      (existing.student_email &&
+        req.user.email &&
+        existing.student_email.toLowerCase() === req.user.email.toLowerCase());
+    if (!isStaff && !isOwner) {
+      return res.status(403).json({ message: "Forbidden: only the reporter or staff can reopen this ticket" });
+    }
     const { reason } = req.body || {};
     if (!reason || String(reason).trim().length < 5) {
       return res.status(400).json({ message: "Please provide a reason for reopening (at least 5 characters)." });
@@ -1095,7 +1234,7 @@ app.post("/api/complaints/:complaint_id/reopen", requireDatabase, authenticateOp
           },
         },
       },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!updated) return res.status(404).json({ message: "Complaint not found" });
 
@@ -1111,7 +1250,7 @@ app.post("/api/complaints/:complaint_id/reopen", requireDatabase, authenticateOp
     });
 
     const payload = redactComplaintForViewer(updated, req.user);
-    broadcastEvent("complaint_updated", payload);
+    broadcastEvent("complaint_updated", redactComplaintForViewer(updated, null));
     res.json(payload);
   } catch (err) {
     res.status(500).json({ message: "Reopen failed", error: err.message });
@@ -1131,14 +1270,14 @@ app.post("/api/complaints/:complaint_id/upvote", requireDatabase, authenticateOp
     }
 
     const payload = redactComplaintForViewer(complaint, req.user);
-    broadcastEvent("complaint_updated", payload);
+    broadcastEvent("complaint_updated", redactComplaintForViewer(complaint, null));
     res.json(payload);
   } catch (err) {
     res.status(500).json({ message: "Upvote failed", error: err.message });
   }
 });
 
-app.post("/api/complaints/:complaint_id/approval", requireDatabase, authenticateOptional, async (req, res) => {
+app.post("/api/complaints/:complaint_id/approval", requireDatabase, requireAuth, requireRoles("Department Coordinator", "HOD", "Administrator"), async (req, res) => {
   try {
     const { action, targetDepartment, note } = req.body || {};
     const complaint = await Complaint.findOne({ complaint_id: req.params.complaint_id });
@@ -1191,15 +1330,30 @@ app.post("/api/complaints/:complaint_id/approval", requireDatabase, authenticate
     await complaint.save();
     await writeAuditLog(req, "APPROVAL_WORKFLOW", "Complaint", complaint.complaint_id, `${action}: ${note || ""}`);
     const payload = redactComplaintForViewer(complaint, req.user);
-    broadcastEvent("complaint_updated", payload);
+    broadcastEvent("complaint_updated", redactComplaintForViewer(complaint, null));
     res.json(payload);
   } catch (err) {
     res.status(500).json({ message: "Approval workflow failed", error: err.message });
   }
 });
 
-app.post("/api/complaints/:complaint_id/survey", requireDatabase, authenticateOptional, async (req, res) => {
+app.post("/api/complaints/:complaint_id/survey", requireDatabase, requireAuth, async (req, res) => {
   try {
+    const existing = await Complaint.findOne({ complaint_id: req.params.complaint_id }).lean();
+    if (!existing) return res.status(404).json({ message: "Complaint not found" });
+    if (existing.status !== "Resolved") {
+      return res.status(400).json({ message: "Surveys can only be submitted for resolved complaints" });
+    }
+    const isStaff = ["Department Coordinator", "HOD", "Administrator"].includes(req.user.role);
+    const isOwner =
+      (existing.reporter_user_id && existing.reporter_user_id === req.user.sub) ||
+      (existing.student_email &&
+        req.user.email &&
+        existing.student_email.toLowerCase() === req.user.email.toLowerCase());
+    if (!isStaff && !isOwner) {
+      return res.status(403).json({ message: "Forbidden: only the complaint owner can rate this resolution" });
+    }
+
     const { overall, speed, quality, courtesy, comment } = req.body || {};
     const ratingVal = Math.min(5, Math.max(1, Number(overall) || 5));
     const updated = await Complaint.findOneAndUpdate(
@@ -1221,17 +1375,16 @@ app.post("/api/complaints/:complaint_id/survey", requireDatabase, authenticateOp
             action: "Satisfaction Survey Submitted",
             status: "Resolved",
             note: `Overall ${ratingVal}/5${comment ? ` — "${String(comment).trim()}"` : ""}`,
-            actor: req.user?.name || "Student",
+            actor: req.user.name || "Student",
             timestamp: nowIso(),
           },
         },
       },
-      { new: true }
+      { returnDocument: "after" }
     );
-    if (!updated) return res.status(404).json({ message: "Complaint not found" });
 
     const payload = redactComplaintForViewer(updated, req.user);
-    broadcastEvent("complaint_updated", payload);
+    broadcastEvent("complaint_updated", redactComplaintForViewer(updated, null));
     res.json(payload);
   } catch (err) {
     res.status(500).json({ message: "Survey submission failed", error: err.message });
@@ -1244,14 +1397,14 @@ app.post("/api/complaints/:complaint_id/survey", requireDatabase, authenticateOp
 
 async function handleAddComment(req, res) {
   try {
-    const { author, role, message } = req.body || {};
+    const { message } = req.body || {};
     if (!message || !String(message).trim()) {
       return res.status(400).json({ message: "Comment message is required" });
     }
     const comment = {
-      author: (author && String(author).trim()) || req.user?.name || "Staff Member",
-      role: role || req.user?.role || "Staff",
-      message: String(message).trim(),
+      author: req.user.name || "Authenticated User",
+      role: req.user.role || "Student",
+      message: String(message).trim().slice(0, 1000),
       created_at: nowIso(),
     };
 
@@ -1269,20 +1422,20 @@ async function handleAddComment(req, res) {
           },
         },
       },
-      { new: true }
+      { returnDocument: "after" }
     );
 
     if (!updated) return res.status(404).json({ message: "Complaint not found" });
     const payload = redactComplaintForViewer(updated, req.user);
-    broadcastEvent("complaint_updated", payload);
+    broadcastEvent("complaint_updated", redactComplaintForViewer(updated, null));
     res.status(201).json(payload);
   } catch (err) {
     res.status(500).json({ message: "Error adding comment", error: err.message });
   }
 }
 
-app.post("/complaints/:complaint_id/comments", requireDatabase, authenticateOptional, handleAddComment);
-app.post("/api/complaints/:complaint_id/comments", requireDatabase, authenticateOptional, handleAddComment);
+app.post("/complaints/:complaint_id/comments", requireDatabase, requireAuth, handleAddComment);
+app.post("/api/complaints/:complaint_id/comments", requireDatabase, requireAuth, handleAddComment);
 
 async function handleBulkStatus(req, res) {
   try {
@@ -1326,8 +1479,8 @@ async function handleBulkStatus(req, res) {
   }
 }
 
-app.post("/complaints/bulk-status", requireDatabase, authenticateOptional, handleBulkStatus);
-app.post("/api/complaints/bulk-status", requireDatabase, authenticateOptional, handleBulkStatus);
+app.post("/complaints/bulk-status", requireDatabase, requireAuth, requireRoles("Department Coordinator", "HOD", "Administrator"), handleBulkStatus);
+app.post("/api/complaints/bulk-status", requireDatabase, requireAuth, requireRoles("Department Coordinator", "HOD", "Administrator"), handleBulkStatus);
 
 async function handleBulkDelete(req, res) {
   try {
@@ -1349,8 +1502,8 @@ async function handleBulkDelete(req, res) {
   }
 }
 
-app.post("/complaints/bulk-delete", requireDatabase, authenticateOptional, handleBulkDelete);
-app.post("/api/complaints/bulk-delete", requireDatabase, authenticateOptional, handleBulkDelete);
+app.post("/complaints/bulk-delete", requireDatabase, requireAuth, requireRoles("Department Coordinator", "HOD", "Administrator"), handleBulkDelete);
+app.post("/api/complaints/bulk-delete", requireDatabase, requireAuth, requireRoles("Department Coordinator", "HOD", "Administrator"), handleBulkDelete);
 
 async function handleDeleteComplaint(req, res) {
   try {
@@ -1369,8 +1522,8 @@ async function handleDeleteComplaint(req, res) {
   }
 }
 
-app.delete("/complaints/:complaint_id", requireDatabase, authenticateOptional, handleDeleteComplaint);
-app.delete("/api/complaints/:complaint_id", requireDatabase, authenticateOptional, handleDeleteComplaint);
+app.delete("/complaints/:complaint_id", requireDatabase, requireAuth, requireRoles("Department Coordinator", "HOD", "Administrator"), handleDeleteComplaint);
+app.delete("/api/complaints/:complaint_id", requireDatabase, requireAuth, requireRoles("Department Coordinator", "HOD", "Administrator"), handleDeleteComplaint);
 
 // ===============================
 // KNOWLEDGE BASE & SELF-SERVICE
@@ -1432,7 +1585,7 @@ app.post("/api/kb/:id/helpful", requireDatabase, async (req, res) => {
     const updated = await KnowledgeArticle.findByIdAndUpdate(
       req.params.id,
       { $inc: { helpfulCount: 1 } },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!updated) return res.status(404).json({ message: "Article not found" });
     res.json(updated);
@@ -1445,17 +1598,21 @@ app.post("/api/kb/:id/helpful", requireDatabase, async (req, res) => {
 // NOTIFICATIONS LOG & TEST DISPATCH
 // ===============================
 
-app.get("/api/notifications", requireDatabase, async (_req, res) => {
+app.get("/api/notifications", requireDatabase, requireAuth, async (req, res) => {
   try {
-    const logs = await NotificationLog.find().sort({ createdAt: -1 }).limit(60).lean();
+    const isStaff = ["Department Coordinator", "HOD", "Administrator"].includes(req.user.role);
+    const filter = isStaff ? {} : { recipientEmail: req.user.email };
+    const logs = await NotificationLog.find(filter).sort({ createdAt: -1 }).limit(60).lean();
     res.json(logs);
-  } catch (err) {
-    res.status(500).json({ message: "Error loading notifications", error: err.message });
+  } catch {
+    res.status(500).json({ message: "Error loading notifications" });
   }
 });
 
-app.post("/api/notifications/read-all", requireDatabase, async (_req, res) => {
-  await NotificationLog.updateMany({ read: false }, { $set: { read: true } });
+app.post("/api/notifications/read-all", requireDatabase, requireAuth, async (req, res) => {
+  const isStaff = ["Department Coordinator", "HOD", "Administrator"].includes(req.user.role);
+  const filter = isStaff ? { read: false } : { read: false, recipientEmail: req.user.email };
+  await NotificationLog.updateMany(filter, { $set: { read: true } });
   res.json({ ok: true });
 });
 
@@ -1479,21 +1636,95 @@ app.post("/api/notifications/test", requireDatabase, requireAuth, async (req, re
 // ADMIN CONFIG, USERS, AUDIT, BACKUP, ARCHIVE, ERP
 // ===============================
 
-app.get("/api/config", requireDatabase, async (_req, res) => {
-  res.json(await getSystemConfig());
+app.get("/api/config", requireDatabase, authenticateOptional, async (req, res) => {
+  const cfg = await getSystemConfig();
+  const isAdminOrHod = ["Administrator", "HOD"].includes(req.user?.role);
+  if (isAdminOrHod) {
+    return res.json(cfg);
+  }
+  return res.json({
+    categories: cfg.categories,
+    priorities: cfg.priorities,
+    workflowStages: cfg.workflowStages,
+    departments: cfg.departments,
+    slaHoursByPriority: cfg.slaHoursByPriority,
+    notificationChannels: {
+      emailEnabled: Boolean(cfg.notificationChannels?.emailEnabled),
+      smsEnabled: Boolean(cfg.notificationChannels?.smsEnabled),
+      whatsappEnabled: Boolean(cfg.notificationChannels?.whatsappEnabled),
+    },
+  });
 });
 
 app.put("/api/admin/config", requireDatabase, requireAuth, requireRoles("Administrator", "HOD"), async (req, res) => {
   try {
+    const body = req.body || {};
+    const configUpdates = {};
+
+    if (body.slaHoursByPriority && typeof body.slaHoursByPriority === "object") {
+      configUpdates.slaHoursByPriority = {
+        High: Math.max(1, Number(body.slaHoursByPriority.High) || 24),
+        Medium: Math.max(1, Number(body.slaHoursByPriority.Medium) || 72),
+        Low: Math.max(1, Number(body.slaHoursByPriority.Low) || 120),
+      };
+    }
+    if (Object.hasOwn(body, "retentionDays")) {
+      configUpdates.retentionDays = Math.max(7, Number(body.retentionDays) || 180);
+    }
+    if (Array.isArray(body.categories)) configUpdates.categories = body.categories.map(String);
+    if (Array.isArray(body.priorities)) configUpdates.priorities = body.priorities.map(String);
+    if (Array.isArray(body.workflowStages)) configUpdates.workflowStages = body.workflowStages.map(String);
+    if (body.scheduledReports && typeof body.scheduledReports === "object") {
+      configUpdates.scheduledReports = {
+        enabled: Boolean(body.scheduledReports.enabled),
+        frequency: ["Daily", "Weekly", "Monthly"].includes(body.scheduledReports.frequency)
+          ? body.scheduledReports.frequency
+          : "Weekly",
+        recipients: Array.isArray(body.scheduledReports.recipients)
+          ? body.scheduledReports.recipients.map(String)
+          : ["admin@campus.edu"],
+      };
+    }
+    if (body.notificationChannels && typeof body.notificationChannels === "object") {
+      for (const urlField of ["emailWebhookUrl", "smsGatewayUrl", "whatsappWebhookUrl"]) {
+        if (body.notificationChannels[urlField] && !isSafeExternalUrl(body.notificationChannels[urlField])) {
+          return res.status(400).json({
+            message: `Invalid ${urlField}: must be an https:// public URL (private/loopback hosts blocked).`,
+          });
+        }
+      }
+      configUpdates.notificationChannels = {
+        emailEnabled: Boolean(body.notificationChannels.emailEnabled),
+        smsEnabled: Boolean(body.notificationChannels.smsEnabled),
+        whatsappEnabled: Boolean(body.notificationChannels.whatsappEnabled),
+        emailWebhookUrl: String(body.notificationChannels.emailWebhookUrl || ""),
+        smsGatewayUrl: String(body.notificationChannels.smsGatewayUrl || ""),
+        whatsappWebhookUrl: String(body.notificationChannels.whatsappWebhookUrl || ""),
+      };
+    }
+    if (body.erpIntegration && typeof body.erpIntegration === "object") {
+      if (body.erpIntegration.endpointUrl && !isSafeExternalUrl(body.erpIntegration.endpointUrl)) {
+        return res.status(400).json({
+          message: "Invalid ERP endpointUrl: must be an https:// public URL.",
+        });
+      }
+      configUpdates.erpIntegration = {
+        enabled: Boolean(body.erpIntegration.enabled ?? true),
+        providerName: String(body.erpIntegration.providerName || "CampusSIS / Institutional ERP"),
+        endpointUrl: String(body.erpIntegration.endpointUrl || ""),
+        emailService: String(body.erpIntegration.emailService || "Institutional SMTP"),
+      };
+    }
+
     const updated = await SystemConfig.findOneAndUpdate(
       { key: "default" },
-      { $set: req.body },
-      { new: true, upsert: true }
+      { $set: configUpdates },
+      { returnDocument: "after", upsert: true }
     );
     await writeAuditLog(req, "CONFIG_UPDATED", "SystemConfig", "default", "Updated SLA / categories / channels / ERP settings");
     res.json(updated);
-  } catch (err) {
-    res.status(500).json({ message: "Failed saving config", error: err.message });
+  } catch {
+    res.status(500).json({ message: "Failed saving config" });
   }
 });
 
@@ -1514,7 +1745,7 @@ app.patch("/api/admin/users/:id", requireDatabase, requireAuth, requireRoles("Ad
     const updated = await User.findByIdAndUpdate(
       req.params.id,
       { $set: allowed },
-      { new: true, projection: { passwordHash: 0, refreshTokens: 0 } }
+      { returnDocument: "after", projection: { passwordHash: 0, refreshTokens: 0 } }
     );
     if (!updated) return res.status(404).json({ message: "User not found" });
     await writeAuditLog(req, "USER_UPDATED", "User", req.params.id, JSON.stringify(allowed));
@@ -1609,12 +1840,22 @@ app.post("/api/admin/restore", requireDatabase, requireAuth, requireRoles("Admin
     let restoredComplaints = 0;
 
     if (Array.isArray(complaints)) {
+      const allowedComplaintRestoreKeys = [
+        "complaint_id", "tracking_token", "is_anonymous", "student_name", "student_id",
+        "student_email", "category", "department", "campus_zone", "location", "description",
+        "urgency", "severity", "impact", "priority_score", "priority", "status",
+        "assigned_to", "date_submitted", "resolution_date", "sla_hours", "sla_due_at",
+        "is_overdue", "feedback", "rating", "survey", "reopen_count", "upvote_count",
+        "is_archived", "history", "comments",
+      ];
       for (const item of complaints) {
-        if (!item.complaint_id) continue;
-        const clean = { ...item };
-        delete clean._id;
+        if (!item || typeof item !== "object" || !item.complaint_id) continue;
+        const clean = {};
+        for (const k of allowedComplaintRestoreKeys) {
+          if (Object.hasOwn(item, k)) clean[k] = item[k];
+        }
         await Complaint.findOneAndUpdate(
-          { complaint_id: clean.complaint_id },
+          { complaint_id: String(clean.complaint_id) },
           { $set: clean },
           { upsert: true }
         );
@@ -1624,25 +1865,37 @@ app.post("/api/admin/restore", requireDatabase, requireAuth, requireRoles("Admin
 
     if (Array.isArray(knowledgeBase)) {
       for (const art of knowledgeBase) {
-        if (!art.title) continue;
-        const clean = { ...art };
-        delete clean._id;
+        if (!art || typeof art !== "object" || !art.title || !art.summary) continue;
+        const cleanArt = {
+          title: String(art.title),
+          title_kn: String(art.title_kn || ""),
+          category: String(art.category || "Other"),
+          tags: Array.isArray(art.tags) ? art.tags.map(String) : [],
+          summary: String(art.summary),
+          summary_kn: String(art.summary_kn || ""),
+          steps: Array.isArray(art.steps) ? art.steps.map(String) : [],
+          helpfulCount: Number(art.helpfulCount || 0),
+        };
         await KnowledgeArticle.findOneAndUpdate(
-          { title: clean.title },
-          { $set: clean },
+          { title: cleanArt.title },
+          { $set: cleanArt },
           { upsert: true }
         );
       }
     }
 
     if (config && typeof config === "object") {
-      const cleanCfg = { ...config };
-      delete cleanCfg._id;
-      await SystemConfig.findOneAndUpdate(
-        { key: "default" },
-        { $set: cleanCfg },
-        { upsert: true }
-      );
+      const cleanCfg = {};
+      if (config.slaHoursByPriority) cleanCfg.slaHoursByPriority = config.slaHoursByPriority;
+      if (config.retentionDays) cleanCfg.retentionDays = Number(config.retentionDays);
+      if (Array.isArray(config.categories)) cleanCfg.categories = config.categories.map(String);
+      if (Object.keys(cleanCfg).length > 0) {
+        await SystemConfig.findOneAndUpdate(
+          { key: "default" },
+          { $set: cleanCfg },
+          { upsert: true }
+        );
+      }
     }
 
     await writeAuditLog(req, "BACKUP_RESTORED", "System", "Restore", `Restored ${restoredComplaints} complaints`);
@@ -1664,7 +1917,7 @@ app.post("/api/admin/erp-sync", requireDatabase, requireAuth, requireRoles("Admi
         "erpIntegration.syncedRecords": 1420 + userCount,
       },
     },
-    { new: true }
+    { returnDocument: "after" }
   );
   await writeAuditLog(req, "ERP_SYNC", "Integration", cfg.erpIntegration?.providerName || "ERP", `Synced ${1420 + userCount} student/faculty directory records`);
   res.json({
@@ -1692,11 +1945,16 @@ if (CLIENT_DIR) {
 // Error handler for multer & JSON errors
 app.use((err, _req, res, _next) => {
   if (err) {
-    return res.status(400).json({ message: err.message || "Request error" });
+    const status = err.message === "CORS origin not allowed" ? 403 : 400;
+    return res.status(status).json({ message: err.message || "Request error" });
   }
   return res.status(500).json({ message: "Internal server error" });
 });
 
-app.listen(PORT, () => {
-  console.log(`Backend server running on http://localhost:${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Backend server running on http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;

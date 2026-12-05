@@ -1,6 +1,6 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import * as XLSX from "xlsx";
+import writeXlsxFile from "write-excel-file/browser";
 
 export const API_BASE_URL =
   import.meta.env.VITE_API_URL ||
@@ -309,7 +309,11 @@ export function exportComplaintsToCsv(complaints) {
     "Rating",
   ];
   const escapeCell = (value) => {
-    const str = String(value ?? "");
+    let str = String(value ?? "");
+    // Prevent CSV formula injection in Excel/Calc when cells start with =, +, -, @, tab, or CR
+    if (/^[=+\-@\t\r]/.test(str)) {
+      str = `'${str}`;
+    }
     return /[",\r\n]/.test(str) ? `"${str.replaceAll('"', '""')}"` : str;
   };
   const rows = complaints.map((c) => [
@@ -356,30 +360,49 @@ export function exportComplaintsToJson(complaints) {
   URL.revokeObjectURL(url);
 }
 
-export function exportComplaintsToExcel(complaints, title = "Campus Complaints Report") {
-  const rows = complaints.map((c) => ({
-    "Ticket ID": c.complaint_id,
-    "Tracking Token": c.tracking_token || "",
-    Reporter: c.is_anonymous ? "Anonymous Reporter" : c.student_name,
-    Category: c.category,
-    Department: c.department || "",
-    Zone: c.campus_zone || "",
-    Location: c.location || "",
-    Priority: c.priority,
-    "Priority Score": c.priority_score || 0,
-    Status: c.status,
-    "Assigned To": c.assigned_to || "",
-    "Date Submitted": c.date_submitted || "",
-    "Resolution Date": c.resolution_date || "",
-    "SLA Overdue": c.is_overdue ? "Yes" : "No",
-    Rating: c.rating ?? "",
-    Description: c.description,
-  }));
+export async function exportComplaintsToExcel(complaints, title = "Campus Complaints Report") {
+  const headers = [
+    "Ticket ID",
+    "Tracking Token",
+    "Reporter",
+    "Category",
+    "Department",
+    "Zone",
+    "Location",
+    "Priority",
+    "Priority Score",
+    "Status",
+    "Assigned To",
+    "Date Submitted",
+    "Resolution Date",
+    "SLA Overdue",
+    "Rating",
+    "Description",
+  ];
 
-  const worksheet = XLSX.utils.json_to_sheet(rows);
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, "Complaints");
-  XLSX.writeFile(workbook, `${title.toLowerCase().replace(/\s+/g, "-")}-${new Date().toISOString().split("T")[0]}.xlsx`);
+  const headerRow = headers.map((h) => ({ value: h, fontWeight: "bold" }));
+  const dataRows = complaints.map((c) => [
+    { type: String, value: String(c.complaint_id || "") },
+    { type: String, value: String(c.tracking_token || "") },
+    { type: String, value: c.is_anonymous ? "Anonymous Reporter" : String(c.student_name || "") },
+    { type: String, value: String(c.category || "") },
+    { type: String, value: String(c.department || "") },
+    { type: String, value: String(c.campus_zone || "") },
+    { type: String, value: String(c.location || "") },
+    { type: String, value: String(c.priority || "") },
+    { type: Number, value: Number(c.priority_score || 0) },
+    { type: String, value: String(c.status || "") },
+    { type: String, value: String(c.assigned_to || "") },
+    { type: String, value: String(c.date_submitted || "") },
+    { type: String, value: String(c.resolution_date || "") },
+    { type: String, value: c.is_overdue ? "Yes" : "No" },
+    { type: String, value: c.rating != null ? String(c.rating) : "" },
+    { type: String, value: String(c.description || "") },
+  ]);
+
+  await writeXlsxFile([headerRow, ...dataRows], {
+    fileName: `${title.toLowerCase().replace(/\s+/g, "-")}-${new Date().toISOString().split("T")[0]}.xlsx`,
+  });
 }
 
 export function exportComplaintsToPdf(complaints, { title = "Campus Grievance & CMS Report", dateFrom = "", dateTo = "", department = "All" } = {}) {

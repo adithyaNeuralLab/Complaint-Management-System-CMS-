@@ -34,12 +34,8 @@ function DetailBody({
   onUpvote,
   onApprovalAction,
 }) {
-  const authorId = useId();
-  const roleId = useId();
   const messageId = useId();
 
-  const [commentAuthor, setCommentAuthor] = useState(currentUser?.name || "");
-  const [commentRole, setCommentRole] = useState(currentUser?.role || "Staff");
   const [commentMessage, setCommentMessage] = useState("");
   const [postingComment, setPostingComment] = useState(false);
 
@@ -54,11 +50,13 @@ function DetailBody({
     comment: complaint.survey?.comment || "",
   });
 
-  const canManage =
-    !currentUser ||
-    ["Department Coordinator", "HOD", "Administrator"].includes(currentUser.role);
-  const canApprove =
-    !currentUser || ["HOD", "Administrator"].includes(currentUser.role);
+  const canManage = Boolean(
+    currentUser &&
+      ["Department Coordinator", "HOD", "Administrator"].includes(currentUser.role)
+  );
+  const canApprove = Boolean(
+    currentUser && ["HOD", "Administrator"].includes(currentUser.role)
+  );
 
   const priorityClass = `badge-priority-${(complaint.priority || "Medium").toLowerCase()}`;
   const statusSlug = (complaint.status || "Pending").toLowerCase().replace(/\s+/g, "-");
@@ -76,8 +74,8 @@ function DetailBody({
     setPostingComment(true);
     try {
       await onAddComment(complaint.complaint_id, {
-        author: commentAuthor.trim() || "Staff Member",
-        role: commentRole,
+        author: currentUser?.name || "Demo User",
+        role: currentUser?.role || "Student",
         message: commentMessage.trim(),
       });
       setCommentMessage("");
@@ -238,19 +236,22 @@ function DetailBody({
           </h2>
           <div className="attachments-gallery">
             {complaint.attachments.map((att, idx) => {
-              const fullUrl =
-                att.url?.startsWith("blob:") || att.url?.startsWith("http")
-                  ? att.url
-                  : demoMode
-                  ? att.url
-                  : `${API_BASE_URL}${att.url}`;
-              const isImage = att.mimeType?.startsWith("image/");
+              const rawUrl = String(att.url || "").trim();
+              const isSafeHref = /^(\/uploads\/|blob:|https?:\/\/)/i.test(rawUrl);
+              const fullUrl = !isSafeHref
+                ? "#"
+                : rawUrl.startsWith("blob:") || rawUrl.startsWith("http")
+                ? rawUrl
+                : demoMode
+                ? rawUrl
+                : `${API_BASE_URL}${rawUrl}`;
+              const isImage = att.mimeType?.startsWith("image/") && isSafeHref;
               return (
                 <a
                   key={idx}
                   href={fullUrl}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="attachment-card"
                 >
                   {isImage && <img src={fullUrl} alt={att.originalName} className="attachment-thumb" />}
@@ -444,53 +445,30 @@ function DetailBody({
             )}
           </div>
 
-          <form className="comment-form" onSubmit={handlePostComment}>
-            <div className="comment-form-row">
-              <div className="form-field">
-                <label htmlFor={authorId} className="visually-hidden">Your name</label>
+          {currentUser || demoMode ? (
+            <form className="comment-form" onSubmit={handlePostComment}>
+              <span className="cell-sub">
+                Posting as <strong>{currentUser?.name || "Demo User"}</strong> ({currentUser?.role || "Student"})
+              </span>
+              <div className="comment-submit-row">
+                <label htmlFor={messageId} className="visually-hidden">Comment</label>
                 <input
-                  id={authorId}
+                  id={messageId}
                   type="text"
                   className="form-input form-input-sm"
-                  value={commentAuthor}
-                  onChange={(e) => setCommentAuthor(e.target.value)}
-                  placeholder="Your name"
+                  value={commentMessage}
+                  onChange={(e) => setCommentMessage(e.target.value)}
+                  placeholder="Write a follow-up note or reply..."
+                  required
                 />
+                <button type="submit" className="btn btn-primary btn-sm" disabled={postingComment}>
+                  {postingComment ? "Posting..." : "Post"}
+                </button>
               </div>
-
-              <div className="form-field">
-                <label htmlFor={roleId} className="visually-hidden">Role</label>
-                <select
-                  id={roleId}
-                  className="form-input form-input-sm"
-                  value={commentRole}
-                  onChange={(e) => setCommentRole(e.target.value)}
-                >
-                  <option value="Student">Student</option>
-                  <option value="Faculty">Faculty</option>
-                  <option value="Department Coordinator">Coordinator</option>
-                  <option value="HOD">HOD</option>
-                  <option value="Administrator">Admin</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="comment-submit-row">
-              <label htmlFor={messageId} className="visually-hidden">Comment</label>
-              <input
-                id={messageId}
-                type="text"
-                className="form-input form-input-sm"
-                value={commentMessage}
-                onChange={(e) => setCommentMessage(e.target.value)}
-                placeholder="Write a follow-up note or reply..."
-                required
-              />
-              <button type="submit" className="btn btn-primary btn-sm" disabled={postingComment}>
-                {postingComment ? "Posting..." : "Post"}
-              </button>
-            </div>
-          </form>
+            </form>
+          ) : (
+            <p className="cell-sub">Sign in to post follow-up comments.</p>
+          )}
         </div>
 
         <div className="detail-section">

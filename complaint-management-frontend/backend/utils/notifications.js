@@ -1,4 +1,5 @@
 // Real-time Server-Sent Events hub + Multi-channel (Email / SMS / WhatsApp) dispatcher
+const { isSafeExternalUrl } = require("./security");
 
 const sseClients = new Set();
 
@@ -81,7 +82,7 @@ async function dispatchMultiChannelNotification({
         ? channelsConfig.whatsappWebhookUrl || process.env.WHATSAPP_WEBHOOK_URL
         : null;
 
-    if (webhookUrl && typeof fetch === "function") {
+    if (webhookUrl && isSafeExternalUrl(webhookUrl) && typeof fetch === "function") {
       try {
         const resp = await fetch(webhookUrl, {
           method: "POST",

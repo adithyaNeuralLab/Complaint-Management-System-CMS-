@@ -183,8 +183,8 @@ export function AnalyticsPanel({ complaints, onToast }) {
               type="button"
               className="btn btn-secondary"
               disabled={reportFiltered.length === 0}
-              onClick={() => {
-                exportComplaintsToExcel(reportFiltered);
+              onClick={async () => {
+                await exportComplaintsToExcel(reportFiltered);
                 onToast?.(`Generated Excel report (${reportFiltered.length} records).`, "info");
               }}
             >

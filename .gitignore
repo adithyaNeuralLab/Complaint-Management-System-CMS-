@@ -11,10 +11,12 @@ dist/
 dist-ssr/
 **/dist/
 
-# Environment variables
+# Environment & auto-generated secrets
 .env
 .env.*
 !.env.example
+.jwt-secrets.json
+**/.jwt-secrets.json
 
 # Logs
 logs/

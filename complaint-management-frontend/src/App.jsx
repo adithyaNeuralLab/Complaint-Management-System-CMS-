@@ -161,7 +161,9 @@ export default function App() {
       const [cRes, kbRes, notifRes, cfgRes, predRes] = await Promise.all([
         fetch(`${API_BASE_URL}/api/complaints`, { headers, signal }),
         fetch(`${API_BASE_URL}/api/kb`, { signal }).catch(() => null),
-        fetch(`${API_BASE_URL}/api/notifications`, { signal }).catch(() => null),
+        auth.accessToken
+          ? fetch(`${API_BASE_URL}/api/notifications`, { headers, signal }).catch(() => null)
+          : Promise.resolve(null),
         fetch(`${API_BASE_URL}/api/config`, { signal }).catch(() => null),
         fetch(`${API_BASE_URL}/api/ai/predictions`, { signal }).catch(() => null),
       ]);
@@ -376,13 +378,15 @@ export default function App() {
     addToast("Signed out.", "info");
   };
 
-  // Role permissions
+  // Role permissions (aligned strictly with backend RBAC)
   const currentUser = auth.user;
-  const canManage =
-    !currentUser ||
-    ["Department Coordinator", "HOD", "Administrator"].includes(currentUser.role);
-  const canViewAdmin =
-    !currentUser || ["HOD", "Administrator"].includes(currentUser.role);
+  const canManage = Boolean(
+    currentUser &&
+      ["Department Coordinator", "HOD", "Administrator"].includes(currentUser.role)
+  );
+  const canViewAdmin = Boolean(
+    currentUser && ["HOD", "Administrator"].includes(currentUser.role)
+  );
 
   // Scoped complaints for personalized dashboard
   const scopedComplaints = useMemo(() => {
@@ -1057,8 +1061,11 @@ export default function App() {
             notifications={notifications}
             onMarkAllRead={async () => {
               setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-              if (!demoMode) {
-                await fetch(`${API_BASE_URL}/api/notifications/read-all`, { method: "POST" }).catch(() => {});
+              if (!demoMode && auth.accessToken) {
+                await fetch(`${API_BASE_URL}/api/notifications/read-all`, {
+                  method: "POST",
+                  headers: authHeaders(),
+                }).catch(() => {});
               }
             }}
             onSendTestNotification={async (channel) => {
@@ -1368,6 +1375,7 @@ export default function App() {
 
         {activeView === "admin" && canViewAdmin && (
           <AdminConsole
+            key={config?._id || config?.erpIntegration?.lastSyncAt || "admin-cfg"}
             config={config}
             users={users}
             auditLogs={auditLogs}
