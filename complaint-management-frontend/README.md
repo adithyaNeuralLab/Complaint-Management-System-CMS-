@@ -1,12 +1,25 @@
-# Smart Complaint Management Frontend
+# Smart Complaint Management Frontend & Embedded Backend
 
-Frontend React 19 + Vite application (and embedded Express/MongoDB `backend/`) for the **Smart Complaint Management System**.
+React 19 + Vite 8 frontend and Express 5 + MongoDB backend (`backend/`) for the **Smart Complaint Management System & Campus Grievance Platform (v3.0.0)**.
 
-See the [root README](../README.md) for full architecture, features, setup instructions, and API documentation.
+For complete architecture, RBAC accounts, SLA & AI documentation, and REST API reference, see the [root README](../README.md).
+
+## Features Included in This Package
+- **Views**: Records Table, Kanban Board, Calendar Monitor (Day/Week/Month), Interactive Campus Map, Analytics & PDF/Excel Reports, Bilingual Knowledge Base (EN/KN), AI Predictions, and Admin Console
+- **Auth & Security**: JWT login/register, 5-role demo switcher, anonymous reporting, QR ticket tracking
+- **PWA & i18n**: `public/manifest.webmanifest`, `public/sw.js`, and English / Kannada (`ಕನ್ನಡ`) translation dictionary (`src/i18n/translations.js`)
 
 ## Scripts
 
-- `npm run dev` — Start Vite development server
-- `npm run build` — Build production bundle to `dist/`
-- `npm run lint` — Run Oxlint checks
-- `npm run preview` — Preview production build locally
+```bash
+# Frontend
+npm run dev       # Start Vite dev server
+npm run build     # Build production bundle to dist/
+npm run lint      # Run Oxlint checks
+npm run preview   # Preview production build locally
+
+# Backend (from ./backend)
+npm run seed      # Seed RBAC accounts, config, KB & sample tickets
+npm start         # Start Express API on port 5000
+npm test          # Syntax-check all backend modules
+```
