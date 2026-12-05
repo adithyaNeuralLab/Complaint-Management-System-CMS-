@@ -1,26 +1,41 @@
-# Smart Complaint Management System (CMS)
+# Smart Complaint Management System (CMS) & Campus Grievance Platform
 
-A full-stack campus and student **Complaint Management System** built with **React 19 + Vite** on the frontend and **Node.js + Express 5 + MongoDB (Mongoose)** on the backend. Designed for fast triage, transparent status tracking, team accountability, and actionable analytics.
+A comprehensive, intelligent, and scalable **Campus Grievance Redressal & Student Support Management Platform** built with **React 19 + Vite** on the frontend and **Node.js + Express 5 + MongoDB (Mongoose)** on the backend.
 
 ---
 
-## ✨ Key Features
+## ✨ Key Capabilities
 
-### User Experience & Accessibility
-- **Adaptive Light / Dark / System Theme**: Honors OS `prefers-color-scheme` out of the box via CSS `color-scheme: light dark` and `light-dark()` tokens, plus an accessible Display Theme popover (`System`, `Light`, `Dark`) persisted without flash of unstyled content.
-- **Multi-View Workspace**: Switch seamlessly between **Records Table**, **Kanban Workflow Board**, and **Analytics & Insights**.
-- **Accessible Native Modals & Notifications**: Built with native `<dialog>` elements (`showModal()`, keyboard `Esc`, light dismiss, focus management) and non-intrusive `aria-live` toast notifications (no blocking browser `alert()`/`confirm()` dialogs).
-- **Responsive Design**: Container-query-powered table collapses cleanly into stacked cards on narrow screens while keeping desktop headers sticky.
+### 1. Role-Based Access Control (RBAC) & Personalized Dashboards
+- **5 Distinct Roles**: `Student`, `Faculty`, `Department Coordinator`, `HOD`, and `Administrator`.
+- **JWT + Refresh Token Authentication**: Salted `scrypt` password hashing, rate limiting, input sanitization, account lockout after 5 failed attempts, and persistent security audit logs.
+- **Personalized Scopes**: Switch between **My Dashboard**, **Department Queue**, and **Campus Overview** with role-tailored statistics and 1-click demo role switching (`Password@123`).
 
-### Complaint Lifecycle & Operations
-- **Create & Edit Complaints**: Submit new complaints with student details, student ID, campus email, location/room, category, priority radio group, and description with blur-then-input validation.
-- **Smart Department Auto-Assignment**: Automatically routes complaints by category (`Hostel`, `Transport`, `Library`, `Canteen`, `Classroom`, `IT & Wi-Fi`, `Administration`, `Other`) with manual reassignment support.
-- **Workflow Stages**: Track issues across `Pending`, `In Progress`, `Escalated`, and `Resolved` with custom resolution feedback notes.
-- **Search, Multi-Filter & Natural Sorting**: Search across ID, student name, ID, location, assignee, and description; filter by status, priority, and category; sort any column naturally (`C001`..`C100`).
-- **Bulk Actions**: Select multiple rows to batch-update statuses (`Start Progress`, `Escalate`, `Mark Resolved`) or bulk-delete with confirmation.
-- **Detail Drawer, Comments & Audit Timeline**: Inspect full complaint metadata, post Staff/Admin/Student follow-up comments, rate resolved tickets (1–5 stars), and audit every chronological status/assignment change.
-- **Data Export**: Export filtered complaint records to **CSV** or **JSON** with one click.
-- **Offline Demo Mode**: If MongoDB is not running locally, launch **Demo Mode** directly from the status banner to explore every feature in browser memory.
+### 2. Intelligent Triage, NLP & AI Prediction
+- **AI-Powered NLP Classification**: Automatically analyses complaint descriptions & locations to suggest category, department, assignee, urgency/severity/impact scores, and confidence percentage.
+- **Urgency × Severity × Impact Matrix**: 3-axis scoring (`1–125`) for transparent priority tiering (`High`, `Medium`, `Low`).
+- **Duplicate Complaint Detection**: Detects similar active tickets using token/bigram similarity and lets students click **Me Too (+1 Upvote)** instead of filing duplicates.
+- **AI Campus Issue Prediction Module**: Analyses historical ticket velocity, escalations, SLA breaches, and zone clustering to flag emerging infrastructure, hostel, transport, classroom, and Wi-Fi risks (`Critical Risk`, `Rising Trend`, `Stable`).
+
+### 3. SLA Management, Workflows & Privacy
+- **SLA Deadlines & Automatic Overdue Sweeps**: Configurable resolution windows by priority (`High: 24h`, `Medium: 72h`, `Low: 120h`), live countdown badges, and automated overdue alerts.
+- **Approval & Reassignment Workflows**: Cross-department reassignment and HOD approval requests (`Pending HOD Approval`, `Approved`, `Rejected`).
+- **Workload-Balanced Auto-Assignment**: Automatically routes new complaints to the available staff member with the lowest active ticket load.
+- **Anonymous Grievance Submission**: Masks reporter name, ID, and email from department staff while issuing a private tracking token (`TRK-XXXXX`) and QR code.
+- **Ticket Tracking & Scannable QR Codes**: Lookup any ticket by ID (`C001`) or tracking token (`TRK-8841A`) with scannable QR code deep-linking (`?ticket=C001`).
+- **Reopen & Multi-Criteria Satisfaction Surveys**: Reporters can reopen resolved tickets with a reason or submit 4-dimension surveys (Overall, Speed, Quality, Courtesy).
+- **Secure File Attachments**: Upload images, PDFs, videos, and documents (`multer` with MIME whitelist and size validation).
+
+### 4. Multi-Channel Notifications, Calendar, Campus Map & Knowledge Base
+- **Real-Time Updates & Multi-Channel Dispatch**: Live dashboard synchronization via **Server-Sent Events (`/api/events`)** plus persistent notification logs across **In-App, Email, SMS, and WhatsApp** (webhook-ready for external SMTP/Twilio/WhatsApp gateways).
+- **Calendar Complaint Monitor**: Interactive **Day, Week, and Month** views tracking submission dates and SLA deadlines.
+- **Geographical Campus Map**: Interactive SVG campus zone heatmap (`Hostel Block B`, `Central Library`, `Academic Block A`, `Main Food Court`, `Transport Hub`, `IT & Network Center`, `Admin Block`, `Main Gate & Security`, `Sports Complex`).
+- **Knowledge Base & Self-Service Deflection**: Bilingual searchable FAQs that suggest solutions live while typing a complaint.
+- **Multilingual UI (English & ಕನ್ನಡ Kannada)** & **Progressive Web App (PWA)** support (`manifest.webmanifest`, service worker, browser push notifications).
+
+### 5. Analytics, PDF/Excel Reporting & Admin Console
+- **Executive Analytics & Exports**: Daily submission trends, category & status breakdowns, department performance & satisfaction, escalation rates, **PDF** (`jspdf` + `jspdf-autotable`), **Excel (`.xlsx`)** (`xlsx`), **CSV**, and **JSON** exports with date range & department filters.
+- **Admin Console**: Configure SLA hours, notification channels, scheduled report cadence (`Run Report Now`), staff availability & roles, **Full JSON Backup & Restore**, **Complaint Archival** retention policies, **Campus ERP/SIS sync**, and **Security Audit Logs**.
 
 ---
 
@@ -28,133 +43,71 @@ A full-stack campus and student **Complaint Management System** built with **Rea
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Frontend** | React 19, Vite 8, CSS Custom Properties (`light-dark()`, `@container`, `<dialog>`, Popover API), Oxlint |
-| **Backend** | Node.js, Express 5, Mongoose 9, CORS |
+| **Frontend** | React 19, Vite 8, CSS Custom Properties (`light-dark()`, `@container`, `<dialog>`, Popover API), `jspdf`, `jspdf-autotable`, `xlsx`, `qrcode`, Oxlint |
+| **Backend** | Node.js, Express 5, Mongoose 9, `jsonwebtoken`, `multer`, Server-Sent Events (SSE), built-in `crypto.scryptSync` |
 | **Database** | MongoDB (`mongodb://localhost:27017/complaint_management` by default) |
-
----
-
-## 📁 Project Structure
-
-```text
-complaint-management-system/
-├── .gitignore
-├── README.md
-└── complaint-management-frontend/
-    ├── index.html
-    ├── package.json
-    ├── vite.config.js
-    ├── backend/
-    │   ├── package.json
-    │   ├── server.js          # Express REST API & Mongoose schema
-    │   └── seed.js            # Sample campus complaint seeder
-    └── src/
-        ├── App.jsx            # Main application state & API orchestration
-        ├── main.jsx           # Entry point
-        ├── index.css          # Theme tokens & color-scheme rules
-        ├── styles/
-        │   └── app.css        # Responsive layout, dialogs, board & analytics styles
-        ├── constants/
-        │   └── complaints.js  # Categories, assignees, export helpers & demo dataset
-        └── components/
-            ├── AnalyticsPanel.jsx
-            ├── ComplaintFormDialog.jsx
-            ├── ComplaintTable.jsx
-            ├── ConfirmDialog.jsx
-            ├── DetailDialog.jsx
-            ├── FilterToolbar.jsx
-            ├── Icons.jsx
-            ├── KanbanBoard.jsx
-            ├── ModalDialog.jsx
-            ├── ResolveDialog.jsx
-            ├── StatsGrid.jsx
-            ├── ThemeControl.jsx
-            └── ToastContainer.jsx
-```
 
 ---
 
 ## 🚀 Getting Started
 
 ### Prerequisites
-- **Node.js** v18+ (tested on Node v22)
-- **MongoDB** running locally on port `27017` (or a `MONGODB_URI` connection string)
+- **Node.js** v18+
+- **MongoDB** running locally on port `27017` (or set `MONGODB_URI`)
 
 ### 1. Install Dependencies
-
 ```bash
-# Frontend dependencies
 cd complaint-management-frontend
 npm install
 
-# Backend dependencies
 cd backend
 npm install
 ```
 
-### 2. Start MongoDB & (Optional) Seed Sample Data
-
+### 2. Start Backend & Seed Database
+The server automatically seeds default accounts, SLA rules, KB articles, and sample tickets when MongoDB is empty. You can also seed explicitly:
 ```bash
 # From complaint-management-frontend/backend
 npm run seed
-```
-
-### 3. Run the Backend Server
-
-```bash
-# From complaint-management-frontend/backend
 npm start
-# Or with auto-reload:
-npm run dev
 ```
 
-The API listens on `http://localhost:5000` (configurable via `PORT` and `MONGODB_URI` environment variables).
-
-### 4. Run the Frontend Dev Server
-
+### 3. Start Frontend
 ```bash
 # From complaint-management-frontend
 npm run dev
 ```
 
-Open the URL printed by Vite (typically `http://localhost:5173`). You can optionally set `VITE_API_URL` if your backend runs on a different host/port.
+### Demo Accounts (Password: `Password@123`)
+| Role | Email |
+| :--- | :--- |
+| **Student** | `student@campus.edu` |
+| **Faculty** | `faculty@campus.edu` |
+| **Department Coordinator** | `coord@campus.edu` / `itcoord@campus.edu` |
+| **HOD** | `hod@campus.edu` |
+| **Administrator** | `admin@campus.edu` |
+
+> **Offline Preview**: If MongoDB is not running locally, click **Launch Demo Mode** on the status banner to explore every UI/UX workflow in browser memory.
 
 ---
 
-## 📡 REST API Reference
+## 📡 API Endpoints Overview
 
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/` | API service metadata & DB status |
-| `GET` | `/health` | Health check (`200 ok` / `503 degraded`) |
-| `GET` | `/complaints` | List complaints (supports `status`, `priority`, `category`, `search`, `sortBy`, `order`) |
-| `GET` | `/complaints/stats` | Aggregated counts, turnaround days & average rating |
-| `POST` | `/complaints` | Create a new complaint (auto-generates `complaint_id` if omitted) |
-| `PUT` / `PATCH` | `/complaints/:complaint_id` | Update complaint fields, status, assignment, feedback, or rating |
-| `POST` | `/complaints/:complaint_id/comments` | Append a follow-up comment and audit entry |
-| `POST` | `/complaints/bulk-status` | Update status for multiple `complaint_ids` |
-| `POST` | `/complaints/bulk-delete` | Delete multiple `complaint_ids` |
-| `DELETE` | `/complaints/:complaint_id` | Delete a single complaint |
+- **Auth**: `POST /api/auth/login`, `POST /api/auth/register`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`, `GET /api/auth/demo-accounts`
+- **Complaints**: `GET /api/complaints`, `POST /api/complaints`, `PUT/PATCH /api/complaints/:id`, `DELETE /api/complaints/:id`, `GET /api/complaints/stats`, `GET /api/complaints/track/:ticketId`, `POST /api/complaints/check-duplicates`, `POST /api/complaints/:id/reopen`, `POST /api/complaints/:id/upvote`, `POST /api/complaints/:id/approval`, `POST /api/complaints/:id/survey`, `POST /api/complaints/:id/comments`, `POST /api/complaints/bulk-status`, `POST /api/complaints/bulk-delete`
+- **AI & Uploads**: `POST /api/ai/classify`, `GET /api/ai/predictions`, `POST /api/upload`
+- **Knowledge Base & Notifications**: `GET/POST /api/kb`, `POST /api/kb/:id/helpful`, `GET /api/notifications`, `POST /api/notifications/read-all`, `POST /api/notifications/test`, `GET /api/events` (SSE)
+- **Admin**: `GET /api/config`, `PUT /api/admin/config`, `GET /api/admin/users`, `PATCH /api/admin/users/:id`, `GET /api/admin/audit-logs`, `POST /api/admin/reports/run`, `POST /api/admin/archive`, `GET /api/admin/backup`, `POST /api/admin/restore`, `POST /api/admin/erp-sync`
 
 ---
 
-## 🧪 Verification Scripts
+## 🧪 Verification
 
 ```bash
-# Lint frontend
 cd complaint-management-frontend
 npm run lint
-
-# Build production bundle
 npm run build
 
-# Syntax-check backend
 cd backend
 npm test
 ```
-
----
-
-## 📄 License
-
-ISC License — see `package.json` for details.

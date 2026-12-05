@@ -7,7 +7,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "seed": "node seed.js",
-    "test": "node --check server.js && node --check seed.js"
+    "test": "node --check server.js && node --check seed.js && node --check seedData.js && node --check models/index.js && node --check utils/security.js && node --check utils/nlpEngine.js && node --check utils/notifications.js"
   },
   "keywords": [
     "complaint-management",
@@ -21,6 +21,8 @@
   "dependencies": {
     "cors": "^2.8.6",
     "express": "^5.2.1",
-    "mongoose": "^9.11.1"
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.11.1",
+    "multer": "^2.5.0"
   }
 }

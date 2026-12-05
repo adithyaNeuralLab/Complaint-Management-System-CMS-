@@ -5,12 +5,15 @@ import {
   IconPlay,
 } from "./Icons.jsx";
 
-export function StatsGrid({ complaints, activeStatus, onSelectStatus }) {
+export function StatsGrid({ complaints, activeStatus, onSelectStatus, t }) {
   const total = complaints.length;
   const pending = complaints.filter((c) => c.status === "Pending").length;
   const inProgress = complaints.filter((c) => c.status === "In Progress").length;
   const escalated = complaints.filter((c) => c.status === "Escalated").length;
   const resolved = complaints.filter((c) => c.status === "Resolved").length;
+  const overdue = complaints.filter(
+    (c) => c.status !== "Resolved" && c.is_overdue
+  ).length;
 
   const resolutionRate = total > 0 ? Math.round((resolved / total) * 100) : 0;
 
@@ -34,7 +37,7 @@ export function StatsGrid({ complaints, activeStatus, onSelectStatus }) {
   const cards = [
     {
       id: "All",
-      label: "Total Complaints",
+      label: t ? t("stats.total", "Total Complaints") : "Total Complaints",
       value: total,
       hint: `${resolutionRate}% resolution rate`,
       tone: "brand",
@@ -42,7 +45,7 @@ export function StatsGrid({ complaints, activeStatus, onSelectStatus }) {
     },
     {
       id: "Pending",
-      label: "Pending",
+      label: t ? t("stats.pending", "Pending") : "Pending",
       value: pending,
       hint: "Awaiting triage",
       tone: "pending",
@@ -50,7 +53,7 @@ export function StatsGrid({ complaints, activeStatus, onSelectStatus }) {
     },
     {
       id: "In Progress",
-      label: "In Progress",
+      label: t ? t("stats.inProgress", "In Progress") : "In Progress",
       value: inProgress,
       hint: "Active investigation",
       tone: "progress",
@@ -58,15 +61,15 @@ export function StatsGrid({ complaints, activeStatus, onSelectStatus }) {
     },
     {
       id: "Escalated",
-      label: "Escalated",
+      label: t ? t("stats.escalated", "Escalated") : "Escalated",
       value: escalated,
-      hint: "Urgent attention",
+      hint: overdue > 0 ? `${overdue} SLA overdue` : "Urgent attention",
       tone: "escalated",
       icon: <IconAlert size={16} />,
     },
     {
       id: "Resolved",
-      label: "Resolved",
+      label: t ? t("stats.resolved", "Resolved") : "Resolved",
       value: resolved,
       hint: avgDays === "—" ? "No resolved dates yet" : `Avg ${avgDays}d turnaround`,
       tone: "resolved",
