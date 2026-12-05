@@ -240,9 +240,18 @@ namespace CampusCMS
             onStatus("Writing configuration...");
             string appDir = Path.Combine(targetDir, "app");
             Directory.CreateDirectory(appDir);
+            int parsedPort;
+            string safePort = (int.TryParse(port, out parsedPort) && parsedPort >= 1 && parsedPort <= 65535)
+                ? parsedPort.ToString()
+                : "5000";
+            string safeMongo = (mongoUri ?? "").Replace("\r", "").Replace("\n", "").Trim();
+            if (string.IsNullOrEmpty(safeMongo))
+            {
+                safeMongo = "mongodb://localhost:27017/complaint_management";
+            }
             File.WriteAllText(
                 Path.Combine(appDir, "config.env"),
-                "PORT=" + port + Environment.NewLine + "MONGODB_URI=" + mongoUri + Environment.NewLine
+                "PORT=" + safePort + Environment.NewLine + "MONGODB_URI=" + safeMongo + Environment.NewLine
             );
 
             string launcherExe = Path.Combine(targetDir, "Campus-CMS.exe");

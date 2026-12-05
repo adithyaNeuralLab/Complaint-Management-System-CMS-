@@ -6,7 +6,7 @@ This folder provides a **self-contained Windows `.exe` installer** for the **Sma
 
 | File | Purpose |
 | :--- | :--- |
-| **`Campus-CMS-Setup.exe`** | Self-contained Windows GUI Setup Wizard (~34.9 MB) bundling the Node.js runtime, Express 5 REST API, dependencies, and compiled React 19 UI |
+| **`Campus-CMS-Setup.exe`** | Self-contained Windows GUI Setup Wizard (~34.9 MB) bundling the Node.js runtime, Express 5 REST API, security-hardened dependencies, and compiled React 19 UI |
 | **`Campus-CMS.exe`** | Installed Desktop/Start Menu Launcher & Control Center (starts/stops the local server, shows live logs, opens browser, seeds sample data) |
 | **`src/InstallerApp.cs`** | C# WinForms source for `Campus-CMS-Setup.exe` |
 | **`src/LauncherApp.cs`** | C# WinForms source for `Campus-CMS.exe` |

@@ -34,7 +34,7 @@ A comprehensive, intelligent, and scalable **Campus Grievance Redressal & Studen
 - **Multilingual UI (English & ಕನ್ನಡ Kannada)** & **Progressive Web App (PWA)** support (`manifest.webmanifest`, service worker, browser push notifications).
 
 ### 5. Analytics, PDF/Excel Reporting & Admin Console
-- **Executive Analytics & Exports**: Daily submission trends, category & status breakdowns, department performance & satisfaction, escalation rates, **PDF** (`jspdf` + `jspdf-autotable`), **Excel (`.xlsx`)** (`xlsx`), **CSV**, and **JSON** exports with date range & department filters.
+- **Executive Analytics & Exports**: Daily submission trends, category & status breakdowns, department performance & satisfaction, escalation rates, **PDF** (`jspdf` + `jspdf-autotable`), **Excel (`.xlsx`)** (`write-excel-file`), **CSV** (with formula-injection escaping), and **JSON** exports with date range & department filters.
 - **Admin Console**: Configure SLA hours, notification channels, scheduled report cadence (`Run Report Now`), staff availability & roles, **Full JSON Backup & Restore**, **Complaint Archival** retention policies, **Campus ERP/SIS sync**, and **Security Audit Logs**.
 
 ---
@@ -68,6 +68,7 @@ complaint-management-system/
     │   ├── server.js                     # Express 5 REST API, SSE & SLA sweep
     │   ├── seed.js                       # Explicit database seeding CLI
     │   ├── seedData.js                   # Default RBAC users, config, KB & tickets
+    │   ├── tests/security-and-api.test.js # Unit & live API security test suite
     │   ├── models/index.js               # Mongoose schemas (User, Complaint, KB, Logs, Config)
     │   └── utils/
     │       ├── security.js               # scrypt hashing, JWT, rate limiter, sanitizer
@@ -79,6 +80,7 @@ complaint-management-system/
         ├── index.css                     # Light/dark design tokens (color-scheme)
         ├── i18n/translations.js          # English & Kannada (ಕನ್ನಡ) dictionary
         ├── constants/complaints.js       # Categories, matrix, PDF/Excel/CSV exporters & demo data
+        ├── tests/frontend-utils.test.js  # Frontend unit tests (CSV, NLP, i18n, SLA)
         ├── styles/app.css                # Responsive layouts, dialogs, map, calendar & charts
         └── components/
             ├── AdminConsole.jsx
@@ -111,7 +113,7 @@ complaint-management-system/
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Frontend** | React 19, Vite 8, CSS Custom Properties (`light-dark()`, `@container`, `<dialog>`, Popover API), `jspdf`, `jspdf-autotable`, `xlsx`, `qrcode`, Oxlint |
+| **Frontend** | React 19, Vite 8, CSS Custom Properties (`light-dark()`, `@container`, `<dialog>`, Popover API), `jspdf`, `jspdf-autotable`, `write-excel-file`, `qrcode`, Oxlint |
 | **Backend** | Node.js, Express 5, Mongoose 9, `jsonwebtoken`, `multer`, Server-Sent Events (SSE), built-in `crypto.scryptSync` |
 | **Database** | MongoDB (`mongodb://localhost:27017/complaint_management` by default) |
 
@@ -157,8 +159,9 @@ npm install
 | :--- | :--- | :--- |
 | `PORT` | `5000` | Express server port |
 | `MONGODB_URI` | `mongodb://localhost:27017/complaint_management` | MongoDB connection string |
-| `JWT_SECRET` | dev fallback | Secret key for signing JWT access tokens |
-| `JWT_REFRESH_SECRET` | dev fallback | Secret key for signing JWT refresh tokens |
+| `JWT_SECRET` | auto-generated (`.jwt-secrets.json`) | Secret key for signing JWT access tokens (48-byte CSPRNG if env unset) |
+| `JWT_REFRESH_SECRET` | auto-generated (`.jwt-secrets.json`) | Secret key for signing rotating JWT refresh tokens |
+| `CORS_ORIGINS` | `localhost` origins | Comma-separated allowed CORS origins |
 | `EMAIL_WEBHOOK_URL` | `""` | Optional HTTP webhook for live Email delivery |
 | `SMS_WEBHOOK_URL` | `""` | Optional HTTP webhook for live SMS delivery |
 | `WHATSAPP_WEBHOOK_URL` | `""` | Optional HTTP webhook for live WhatsApp delivery |
@@ -201,24 +204,38 @@ npm run dev
 
 ---
 
-## 🧪 Verification
+## 🔒 Security Hardening & Vulnerability Controls
+
+- **Zero Known Dependency Vulnerabilities**: `npm audit` reports `0 vulnerabilities` on both frontend and backend (`xlsx` replaced with `write-excel-file`).
+- **Authentication & Token Hygiene**: Salted `crypto.scryptSync` password hashing (`timingSafeEqual`), JWT access + rotating single-use refresh tokens, 5-attempt account lockout, and auto-generated CSPRNG secrets (`.jwt-secrets.json`, gitignored).
+- **RBAC & PII Protection**: Server-enforced role checks (`Student`, `Faculty`, `Department Coordinator`, `HOD`, `Administrator`), strict comment author/role binding from JWT, survey ownership checks, redacted public SSE broadcasts, and redacted public `/api/config` responses.
+- **Injection, SSRF & Upload Guards**: Prototype-pollution (`__proto__`, `constructor`, `prototype`), NoSQL `$`/`.`, and `<script>` sanitization; SSRF blocking (`isSafeExternalUrl`) for webhooks/ERP URLs; CSV formula-injection neutralization (`'`); extension + magic-byte verification on uploads with sandboxed `/uploads` CSP headers; strict CORS allowlist and security headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`).
+
+---
+
+## 🧪 Testing & Verification
 
 ```bash
+# Frontend unit tests, lint & production build
 cd complaint-management-frontend
+npm test
 npm run lint
 npm run build
+npm audit
 
+# Backend syntax checks, unit tests, live API security suite & audit
 cd backend
 npm test
+npm audit
 ```
 
 ---
 
 ## 🌿 Branches & Release Tags
 
-- **`main`**: Production-ready stable branch (includes source + `installer/` `.exe` package)
+- **`main`**: Production-ready stable branch (includes source + `installer/` `.exe` package + security tests)
 - **`develop`**: Active integration branch
-- **Tags**: `v2.0.0`, `v3.0.0`, `v3.0.1`, `v3.1.0`
+- **Tags**: `v2.0.0`, `v3.0.0`, `v3.0.1`, `v3.1.0`, `v3.1.1`, `v3.2.0`
 
 ---
 

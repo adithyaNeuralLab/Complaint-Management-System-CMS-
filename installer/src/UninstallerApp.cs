@@ -74,16 +74,25 @@ namespace CampusCMS
             }
             catch { }
 
-            // Schedule self-cleanup of install folder
+            // Schedule self-cleanup of install folder (guard against deleting drive roots or short paths)
             try
             {
-                Process.Start(new ProcessStartInfo
+                string rootPath = Path.GetPathRoot(installDir) ?? "";
+                bool isSafeTarget = !string.IsNullOrWhiteSpace(installDir)
+                    && installDir.Length > rootPath.Length + 3
+                    && !installDir.Equals(Environment.GetFolderPath(Environment.SpecialFolder.Windows), StringComparison.OrdinalIgnoreCase)
+                    && !installDir.Equals(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), StringComparison.OrdinalIgnoreCase);
+
+                if (isSafeTarget)
                 {
-                    FileName = "cmd.exe",
-                    Arguments = "/c timeout /t 2 /nobreak >nul & rmdir /s /q \"" + installDir + "\"",
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                });
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = "cmd.exe",
+                        Arguments = "/c timeout /t 2 /nobreak >nul & rmdir /s /q \"" + installDir + "\"",
+                        UseShellExecute = false,
+                        CreateNoWindow = true
+                    });
+                }
             }
             catch { }
 

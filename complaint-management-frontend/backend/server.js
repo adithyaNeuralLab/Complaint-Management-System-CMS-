@@ -1093,6 +1093,20 @@ async function handleUpdateComplaint(req, res) {
       });
     }
 
+    if (updates.status && !["Pending", "In Progress", "Escalated", "Resolved"].includes(updates.status)) {
+      return res.status(400).json({ message: "Invalid status value" });
+    }
+    if (updates.priority && !["High", "Medium", "Low"].includes(updates.priority)) {
+      return res.status(400).json({ message: "Invalid priority value" });
+    }
+    if (
+      Object.hasOwn(updates, "rating") &&
+      updates.rating !== null &&
+      (Number.isNaN(Number(updates.rating)) || Number(updates.rating) < 1 || Number(updates.rating) > 5)
+    ) {
+      return res.status(400).json({ message: "Rating must be between 1 and 5" });
+    }
+
     if (
       Object.hasOwn(updates, "urgency") ||
       Object.hasOwn(updates, "severity") ||
@@ -1280,6 +1294,9 @@ app.post("/api/complaints/:complaint_id/upvote", requireDatabase, authenticateOp
 app.post("/api/complaints/:complaint_id/approval", requireDatabase, requireAuth, requireRoles("Department Coordinator", "HOD", "Administrator"), async (req, res) => {
   try {
     const { action, targetDepartment, note } = req.body || {};
+    if (!["request", "approve", "reject"].includes(action)) {
+      return res.status(400).json({ message: "Invalid approval action. Must be request, approve, or reject." });
+    }
     const complaint = await Complaint.findOne({ complaint_id: req.params.complaint_id });
     if (!complaint) return res.status(404).json({ message: "Complaint not found" });
 
@@ -1443,6 +1460,13 @@ async function handleBulkStatus(req, res) {
     if (!Array.isArray(complaint_ids) || complaint_ids.length === 0) {
       return res.status(400).json({ message: "complaint_ids array is required" });
     }
+    if (!["Pending", "In Progress", "Escalated", "Resolved"].includes(status)) {
+      return res.status(400).json({ message: "Invalid target status" });
+    }
+    const cleanIds = complaint_ids.map((id) => String(id).trim()).filter(Boolean);
+    if (cleanIds.length === 0) {
+      return res.status(400).json({ message: "Valid complaint_ids are required" });
+    }
     const updateSet = { status };
     if (status === "Resolved") {
       updateSet.resolution_date = todayDate();
@@ -1454,7 +1478,7 @@ async function handleBulkStatus(req, res) {
     }
 
     const result = await Complaint.updateMany(
-      { complaint_id: { $in: complaint_ids } },
+      { complaint_id: { $in: cleanIds } },
       {
         $set: updateSet,
         $push: {
@@ -1488,11 +1512,15 @@ async function handleBulkDelete(req, res) {
     if (!Array.isArray(complaint_ids) || complaint_ids.length === 0) {
       return res.status(400).json({ message: "complaint_ids array is required" });
     }
+    const cleanIds = complaint_ids.map((id) => String(id).trim()).filter(Boolean);
+    if (cleanIds.length === 0) {
+      return res.status(400).json({ message: "Valid complaint_ids are required" });
+    }
     const result = await Complaint.deleteMany({
-      complaint_id: { $in: complaint_ids },
+      complaint_id: { $in: cleanIds },
     });
-    await writeAuditLog(req, "COMPLAINT_BULK_DELETE", "Complaint", complaint_ids.join(","));
-    broadcastEvent("bulk_refresh", { deleted: complaint_ids });
+    await writeAuditLog(req, "COMPLAINT_BULK_DELETE", "Complaint", cleanIds.join(","));
+    broadcastEvent("bulk_refresh", { deleted: cleanIds });
     res.json({
       message: `Deleted ${result.deletedCount} complaint(s)`,
       deletedCount: result.deletedCount,

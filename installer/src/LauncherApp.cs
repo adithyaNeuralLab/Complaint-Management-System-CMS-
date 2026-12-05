@@ -55,7 +55,11 @@ namespace CampusCMS
                 if (eq <= 0) continue;
                 string key = line.Substring(0, eq).Trim();
                 string val = line.Substring(eq + 1).Trim();
-                if (key == "PORT" && !string.IsNullOrEmpty(val)) port = val;
+                int parsedPort;
+                if (key == "PORT" && int.TryParse(val, out parsedPort) && parsedPort >= 1 && parsedPort <= 65535)
+                {
+                    port = parsedPort.ToString();
+                }
                 if (key == "MONGODB_URI" && !string.IsNullOrEmpty(val)) mongoUri = val;
             }
         }

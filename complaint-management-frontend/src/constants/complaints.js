@@ -3,7 +3,7 @@ import autoTable from "jspdf-autotable";
 import writeXlsxFile from "write-excel-file/browser";
 
 export const API_BASE_URL =
-  import.meta.env.VITE_API_URL ||
+  import.meta.env?.VITE_API_URL ||
   (typeof window !== "undefined" &&
   window.location?.origin &&
   !["5173", "4173"].includes(window.location.port)
@@ -288,6 +288,15 @@ export function computeLocalPredictions(complaints) {
   };
 }
 
+export function escapeCsvCell(value) {
+  let str = String(value ?? "");
+  // Prevent CSV formula injection in Excel/Calc when cells start with =, +, -, @, tab, or CR
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  return /[",\r\n]/.test(str) ? `"${str.replaceAll('"', '""')}"` : str;
+}
+
 // Exports: CSV, JSON, PDF, Excel
 export function exportComplaintsToCsv(complaints) {
   const headers = [
@@ -308,14 +317,6 @@ export function exportComplaintsToCsv(complaints) {
     "Resolved",
     "Rating",
   ];
-  const escapeCell = (value) => {
-    let str = String(value ?? "");
-    // Prevent CSV formula injection in Excel/Calc when cells start with =, +, -, @, tab, or CR
-    if (/^[=+\-@\t\r]/.test(str)) {
-      str = `'${str}`;
-    }
-    return /[",\r\n]/.test(str) ? `"${str.replaceAll('"', '""')}"` : str;
-  };
   const rows = complaints.map((c) => [
     c.complaint_id,
     c.tracking_token || "",
@@ -334,7 +335,7 @@ export function exportComplaintsToCsv(complaints) {
     c.resolution_date || "",
     c.rating ?? "",
   ]);
-  const csvContent = [headers, ...rows].map((row) => row.map(escapeCell).join(",")).join("\r\n");
+  const csvContent = [headers, ...rows].map((row) => row.map(escapeCsvCell).join(",")).join("\r\n");
   const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
