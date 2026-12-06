@@ -2,6 +2,7 @@
   "name": "campus-cms-mobile",
   "version": "4.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Android & iOS Capacitor wrapper for Campus CMS PWA",
   "scripts": {
     "sync": "npm --prefix ../complaint-management-frontend run build && npx cap sync",

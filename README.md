@@ -278,4 +278,4 @@ npm --prefix complaint-management-frontend/backend audit
 
 ## 📄 License
 
-ISC License — see `package.json` for details.
+MIT License — see [LICENSE](LICENSE) for full details.

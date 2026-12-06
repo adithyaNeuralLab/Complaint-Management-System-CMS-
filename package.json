@@ -2,6 +2,7 @@
   "name": "complaint-management-system",
   "version": "4.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Smart Complaint Management System (CMS) & Campus Grievance Platform — Root Workspace Scripts",
   "scripts": {
     "dev:backend": "npm --prefix complaint-management-frontend/backend run dev",
