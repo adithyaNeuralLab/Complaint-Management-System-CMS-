@@ -8,7 +8,6 @@ import {
   generateChatbotReply,
   type RecurringIssue,
   type DepartmentWorkloadForecast,
-  type SentimentResult,
 } from "./aiAdvancedEngine";
 
 export type PriorityLevel = "High" | "Medium" | "Low";
@@ -51,7 +50,12 @@ export interface ComplaintRecordLike {
   is_archived?: boolean;
   upvote_count?: number;
   sla_hours?: number;
-  sentiment?: Partial<SentimentResult> | null;
+  sentiment?: {
+    label?: string;
+    score?: number;
+    frustrationLevel?: number;
+    emotionIndicators?: string[];
+  } | null;
 }
 
 export interface SimilarComplaintMatch {

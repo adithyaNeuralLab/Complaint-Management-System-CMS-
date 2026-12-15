@@ -211,7 +211,7 @@ router.get(
     const visible = complaints.filter((c) => canViewerAccessConfidential(c, req.user));
     const redacted = visible.map((c) => redactComplaintForViewer(c, req.user));
     const sorted = sortComplaintsNaturally(
-      redacted as Array<Record<string, unknown>>,
+      redacted,
       sortBy || "complaint_id",
       order || "asc"
     );

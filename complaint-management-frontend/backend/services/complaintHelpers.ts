@@ -179,7 +179,7 @@ export function redactComplaintForViewer<T extends Partial<IComplaint>>(
   return doc;
 }
 
-export function sortComplaintsNaturally<T extends Record<string, unknown>>(
+export function sortComplaintsNaturally<T extends object>(
   list: T[],
   sortBy = "complaint_id",
   order: "asc" | "desc" | string = "asc"
@@ -198,16 +198,22 @@ export function sortComplaintsNaturally<T extends Record<string, unknown>>(
   };
 
   return [...list].sort((a, b) => {
+    const recA = a as Record<string, unknown>;
+    const recB = b as Record<string, unknown>;
     if (sortBy === "priority") {
-      return dir * ((priorityRank[String(a.priority)] || 0) - (priorityRank[String(b.priority)] || 0));
+      return (
+        dir * ((priorityRank[String(recA.priority)] || 0) - (priorityRank[String(recB.priority)] || 0))
+      );
     }
     if (sortBy === "status") {
-      return dir * ((statusRank[String(a.status)] || 0) - (statusRank[String(b.status)] || 0));
+      return (
+        dir * ((statusRank[String(recA.status)] || 0) - (statusRank[String(recB.status)] || 0))
+      );
     }
     if (sortBy === "priority_score") {
-      return dir * ((Number(a.priority_score) || 0) - (Number(b.priority_score) || 0));
+      return dir * ((Number(recA.priority_score) || 0) - (Number(recB.priority_score) || 0));
     }
-    return dir * collator.compare(String(a[sortBy] || ""), String(b[sortBy] || ""));
+    return dir * collator.compare(String(recA[sortBy] || ""), String(recB[sortBy] || ""));
   });
 }
 
