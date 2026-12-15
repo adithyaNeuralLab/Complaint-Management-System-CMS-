@@ -1,11 +1,12 @@
-const { hashPassword } = require("./utils/security");
+import { hashPassword } from "./utils/security";
+import type { BackendModels, IComplaint, ISystemConfig, IUser } from "./models";
 
-function addHoursIso(dateStr, hours) {
+function addHoursIso(dateStr: string, hours: number): string {
   const base = Date.parse(dateStr) || Date.now();
   return new Date(base + hours * 3600 * 1000).toISOString();
 }
 
-function getDefaultUsers() {
+export function getDefaultUsers(): Array<Partial<IUser> & { email: string }> {
   const demoPasswordHash = hashPassword("Password@123");
   return [
     {
@@ -90,7 +91,7 @@ function getDefaultUsers() {
   ];
 }
 
-const DEFAULT_SYSTEM_CONFIG = {
+export const DEFAULT_SYSTEM_CONFIG: ISystemConfig = {
   key: "default",
   categories: [
     "Hostel",
@@ -189,7 +190,7 @@ const DEFAULT_SYSTEM_CONFIG = {
   },
 };
 
-const DEFAULT_KB_ARTICLES = [
+export const DEFAULT_KB_ARTICLES = [
   {
     title: "Campus Wi-Fi disconnects frequently or fails DHCP login",
     title_kn: "ಕ್ಯಾಂಪಸ್ ವೈ-ಫೈ ಪದೇ ಪದೇ ಕಡಿತಗೊಳ್ಳುವುದು ಅಥವಾ ಲಾಗಿನ್ ವಿಫಲವಾಗುವುದು",
@@ -274,7 +275,7 @@ const DEFAULT_KB_ARTICLES = [
   },
 ];
 
-function getDefaultComplaints() {
+export function getDefaultComplaints(): Array<Partial<IComplaint> & { complaint_id: string }> {
   return [
     {
       complaint_id: "C001",
@@ -671,7 +672,10 @@ function getDefaultComplaints() {
   ];
 }
 
-async function ensureSeedData(models, { force = false } = {}) {
+export async function ensureSeedData(
+  models: BackendModels,
+  { force = false }: { force?: boolean } = {}
+): Promise<void> {
   const {
     User,
     Complaint,
@@ -880,11 +884,3 @@ async function ensureSeedData(models, { force = false } = {}) {
     ]);
   }
 }
-
-module.exports = {
-  getDefaultUsers,
-  DEFAULT_SYSTEM_CONFIG,
-  DEFAULT_KB_ARTICLES,
-  getDefaultComplaints,
-  ensureSeedData,
-};

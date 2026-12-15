@@ -15,8 +15,8 @@ if (-not (Test-Path (Join-Path $backendDir "node_modules"))) {
     npm --prefix $backendDir install
 }
 
-$backendProc = Start-Process -FilePath "node" `
-    -ArgumentList "server.js" `
+$backendProc = Start-Process -FilePath "npm.cmd" `
+    -ArgumentList "run", "dev" `
     -WorkingDirectory $backendDir `
     -PassThru
 

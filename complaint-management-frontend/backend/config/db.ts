@@ -1,16 +1,23 @@
-const mongoose = require("mongoose");
-const models = require("../models");
-const { ensureSeedData, DEFAULT_SYSTEM_CONFIG } = require("../seedData");
-const { logger } = require("../utils/logger");
-const { ServiceUnavailableError } = require("../utils/errors");
+import mongoose from "mongoose";
+import type { NextFunction, Request, Response } from "express";
+import { models, type ISystemConfig } from "../models";
+import { ensureSeedData, DEFAULT_SYSTEM_CONFIG } from "../seedData";
+import { logger } from "../utils/logger";
+import { ServiceUnavailableError } from "../utils/errors";
 
-const MONGODB_URI =
+export const MONGODB_URI: string =
   process.env.MONGODB_URI || "mongodb://localhost:27017/complaint_management";
 
-let dbError = null;
+export interface DbStatus {
+  connected: boolean;
+  readyState: number;
+  error: string | null;
+}
+
+let dbError: string | null = null;
 mongoose.set("bufferCommands", false);
 
-function connectDatabase(onReady) {
+export function connectDatabase(onReady?: () => void | Promise<void>): void {
   mongoose
     .connect(MONGODB_URI, { serverSelectionTimeoutMS: 5000 })
     .then(async () => {
@@ -21,7 +28,7 @@ function connectDatabase(onReady) {
         await onReady();
       }
     })
-    .catch((error) => {
+    .catch((error: Error) => {
       dbError = error.message;
       logger.error({ err: error }, "MongoDB connection error");
     });
@@ -35,14 +42,14 @@ function connectDatabase(onReady) {
   });
 }
 
-async function disconnectDatabase() {
+export async function disconnectDatabase(): Promise<void> {
   if (mongoose.connection.readyState !== 0) {
     await mongoose.connection.close(false);
     logger.info("MongoDB connection closed cleanly");
   }
 }
 
-function getDbStatus() {
+export function getDbStatus(): DbStatus {
   return {
     connected: mongoose.connection.readyState === 1,
     readyState: mongoose.connection.readyState,
@@ -50,7 +57,7 @@ function getDbStatus() {
   };
 }
 
-function requireDatabase(_req, _res, next) {
+export function requireDatabase(_req: Request, _res: Response, next: NextFunction): void {
   if (mongoose.connection.readyState !== 1) {
     return next(
       new ServiceUnavailableError("Database unavailable. Ensure MongoDB is running.", [
@@ -61,16 +68,7 @@ function requireDatabase(_req, _res, next) {
   return next();
 }
 
-async function getSystemConfig() {
-  const cfg = await models.SystemConfig.findOne({ key: "default" }).lean();
+export async function getSystemConfig(): Promise<ISystemConfig> {
+  const cfg = (await models.SystemConfig.findOne({ key: "default" }).lean()) as ISystemConfig | null;
   return cfg || DEFAULT_SYSTEM_CONFIG;
 }
-
-module.exports = {
-  MONGODB_URI,
-  connectDatabase,
-  disconnectDatabase,
-  getDbStatus,
-  requireDatabase,
-  getSystemConfig,
-};

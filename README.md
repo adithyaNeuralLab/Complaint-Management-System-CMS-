@@ -1,6 +1,6 @@
-# Smart Complaint Management System (CMS) & Campus Governance Platform (v4.1.0)
+# Smart Complaint Management System (CMS) & Campus Governance Platform (v4.2.0)
 
-A comprehensive, intelligent, and scalable **AI-Driven Campus Governance, Infrastructure Monitoring, Student Support & Institutional Quality Management Platform** built with **React 19 + Vite 8**, **Node.js + Express 5 + MongoDB (Mongoose 9)**, **Zod + Pino + TypeScript (incremental migration)**, **Docker / GitHub Actions CI/CD**, **Capacitor Android/iOS Companion**, and a **Standalone Windows `.exe` Installer**.
+A comprehensive, intelligent, and scalable **AI-Driven Campus Governance, Infrastructure Monitoring, Student Support & Institutional Quality Management Platform** built with **React 19 + Vite 8**, **Node.js + Express 5 + Strict TypeScript (`allowJs: false`) + MongoDB (Mongoose 9)**, **Zod + Pino**, **Docker / GitHub Actions CI/CD**, **Capacitor Android/iOS Companion**, and a **Standalone Windows `.exe` Installer**.
 
 ---
 
@@ -37,9 +37,10 @@ A comprehensive, intelligent, and scalable **AI-Driven Campus Governance, Infras
 - **NAAC / NBA / IQAC Audit Compliance & Exports**: Export institutional compliance PDFs plus filtered **PDF**, **Excel (`.xlsx`)**, **CSV** (formula-safe), and **JSON** reports.
 - **Offline Complaint Drafting & Auto-Sync PWA**: Queue drafts offline in `localStorage` (`Sync Offline` queue) with Service Worker caching & push alerts.
 
-### 5. Production Hardening, Observability & Developer Tooling (v4.1.0)
-- **Zod Request-Schema Validation (`backend/schemas/` + `backend/middleware/validate.js`)**: Express 5–safe validation across `authRoutes`, `complaintRoutes`, `aiAndUploadRoutes`, `kbAndNotificationRoutes`, and `adminRoutes` with SSRF URL refinements.
-- **Centralized Error Handling & Custom Error Classes (`backend/utils/errors.js` + `backend/middleware/errorHandler.js`)**: Typed `ValidationError`, `AuthError`, `ForbiddenError`, `NotFoundError`, `ConflictError`, `AccountLockedError`, `RateLimitError`, and `ServiceUnavailableError` normalized into a consistent response contract:
+### 5. Production Hardening, Observability & Full TypeScript Backend (v4.1.0 → v4.2.0)
+- **100% Strict TypeScript Backend (`allowJs: false`)**: Every backend module — utilities, Express middleware (with global `Express.Request` augmentation for `req.id`, `req.log`, `req.user`), Zod schemas & inferred DTOs, typed Mongoose 9 models & `HydratedDocument` interfaces, services, all 6 route modules, seed scripts, `server.ts`, and `tests/*.test.ts` — is strict TypeScript compiled via `tsc` into `backend/dist/` (and typechecked end-to-end via `tsconfig.typecheck.json`).
+- **Complete Zod Request-Schema Validation (`backend/schemas/*.ts` + `backend/middleware/validate.ts`)**: Express 5–safe validation across **all 6 route modules** (`authRoutes`, `complaintRoutes`, `aiAndUploadRoutes`, `kbAndNotificationRoutes`, `adminRoutes`, and `governanceRoutes`) with SSRF URL refinements and typed `z.infer` DTOs.
+- **Centralized Error Handling & Typed Error Classes (`backend/utils/errors.ts` + `backend/middleware/errorHandler.ts`)**: Strongly typed `ErrorCode` union, `ErrorDetail`, and `ValidationError`, `AuthError`, `ForbiddenError`, `NotFoundError`, `ConflictError`, `AccountLockedError`, `RateLimitError`, and `ServiceUnavailableError` normalized into a consistent response contract:
   ```json
   {
     "success": false,
@@ -54,7 +55,6 @@ A comprehensive, intelligent, and scalable **AI-Driven Campus Governance, Infras
   - `GET /api/health/ready` — Readiness probe (MongoDB connected and not shutting down).
   - `SIGTERM` / `SIGINT` handler flips readiness to `503`, stops the SLA scheduler, sends `event: shutdown` and closes all SSE streams, drains in-flight HTTP requests, and closes MongoDB cleanly.
 - **Code Quality & Git Hooks**: Root **Oxlint** (`.oxlintrc.json`), **Prettier** (`.prettierrc.json`), **Husky** (`pre-commit`: lint + typecheck + unit tests), and **Commitlint** (Conventional Commits).
-- **Incremental TypeScript Migration**: `backend/tsconfig.json` (`allowJs: true`, `strict: true`) with `utils/security.ts` and `utils/nlpEngine.ts` migrated first and compiled into `backend/dist/` in multi-stage Docker builds.
 
 ### 6. DevOps, OpenAPI Docs, Monitoring, DR Snapshot & Mobile Companion
 - **Real-Time Ops Telemetry & SHA-256 Disaster Recovery**: Live uptime, request latency, memory RSS, error tracking (`GET /api/ops/metrics`), and integrity-verified backup/restore (`GET /api/ops/backup`).
@@ -99,45 +99,47 @@ complaint-management-system/
     ├── backend/
     │   ├── .env.example
     │   ├── package.json
-    │   ├── tsconfig.json                 # Incremental TypeScript config (allowJs + strict)
-    │   ├── server.js                     # Express 5 app, health probes & graceful shutdown
-    │   ├── seed.js                       # Explicit database seeding CLI
-    │   ├── seedData.js                   # Default RBAC users, config, KB & tickets
-    │   ├── config/db.js                  # MongoDB connection, disconnect & requireDatabase
+    │   ├── tsconfig.json                 # Strict TypeScript build config (allowJs: false -> dist/)
+    │   ├── tsconfig.typecheck.json       # Full typecheck config including tests/**/*.ts
+    │   ├── server.ts                     # Express 5 app, health probes & graceful shutdown
+    │   ├── seed.ts                       # Explicit database seeding CLI
+    │   ├── seedData.ts                   # Default RBAC users, config, KB & tickets
+    │   ├── config/db.ts                  # MongoDB connection, disconnect & requireDatabase
     │   ├── middleware/
-    │   │   ├── requestLogger.js          # X-Request-Id correlation + Pino HTTP logging
-    │   │   ├── validate.js               # Express 5-safe Zod validation middleware
-    │   │   └── errorHandler.js           # Centralized error & 404 normalization middleware
+    │   │   ├── requestLogger.ts          # Express.Request augmentation, X-Request-Id & Pino HTTP log
+    │   │   ├── validate.ts               # Express 5-safe typed Zod validation middleware
+    │   │   └── errorHandler.ts           # Centralized error & 404 normalization middleware
     │   ├── schemas/
-    │   │   ├── authSchemas.js            # Zod schemas for /api/auth/*
-    │   │   ├── complaintSchemas.js       # Zod schemas for /api/complaints/*
-    │   │   ├── aiAndUploadSchemas.js     # Zod schemas for /api/ai/* & /api/upload
-    │   │   ├── kbAndNotificationSchemas.js # Zod schemas for /api/kb* & /api/notifications*
-    │   │   └── adminSchemas.js           # Zod schemas for /api/admin/* & SSRF URL checks
-    │   ├── models/index.js               # Mongoose schemas (User, Complaint, KB, Governance, Config)
+    │   │   ├── authSchemas.ts            # Zod schemas & DTOs for /api/auth/*
+    │   │   ├── complaintSchemas.ts       # Zod schemas & DTOs for /api/complaints/*
+    │   │   ├── aiAndUploadSchemas.ts     # Zod schemas & DTOs for /api/ai/* & /api/upload
+    │   │   ├── kbAndNotificationSchemas.ts # Zod schemas & DTOs for /api/kb* & /api/notifications*
+    │   │   ├── adminSchemas.ts           # Zod schemas & DTOs for /api/admin/* & SSRF URL checks
+    │   │   └── governanceSchemas.ts      # Zod schemas & DTOs for SOS, parent, assets, budgets & DR
+    │   ├── models/index.ts               # Typed Mongoose 9 schemas & HydratedDocument interfaces
     │   ├── services/
-    │   │   ├── complaintHelpers.js       # Redaction, sorting, ID gen, load balancer, audit
-    │   │   ├── slaService.js             # Working-day SLA sweep, escalation & scheduler stop
-    │   │   └── opsAndBackupService.js    # Real-time ops metrics, NAAC/NBA/IQAC & DR snapshots
+    │   │   ├── complaintHelpers.ts       # Redaction, sorting, ID gen, load balancer, audit
+    │   │   ├── slaService.ts             # Working-day SLA sweep, escalation & scheduler stop
+    │   │   └── opsAndBackupService.ts    # Real-time ops metrics, NAAC/NBA/IQAC & DR snapshots
     │   ├── routes/
-    │   │   ├── authRoutes.js             # /api/auth/* (JWT, 2FA, SSO, sessions, lockout)
-    │   │   ├── complaintRoutes.js        # /api/complaints/* & /complaints/* CRUD + workflows
-    │   │   ├── aiAndUploadRoutes.js      # /api/ai/* & /api/upload (multer + magic bytes)
-    │   │   ├── kbAndNotificationRoutes.js # /api/kb*, /api/notifications*, /api/events (SSE)
-    │   │   ├── adminRoutes.js            # /api/config & /api/admin/* (backup, archive, ERP)
-    │   │   └── governanceRoutes.js       # SOS, bulletin, parent portal, polls, assets, budgets
+    │   │   ├── authRoutes.ts             # /api/auth/* (JWT, 2FA, SSO, sessions, lockout)
+    │   │   ├── complaintRoutes.ts        # /api/complaints/* & /complaints/* CRUD + workflows
+    │   │   ├── aiAndUploadRoutes.ts      # /api/ai/* & /api/upload (multer + magic bytes)
+    │   │   ├── kbAndNotificationRoutes.ts # /api/kb*, /api/notifications*, /api/events (SSE)
+    │   │   ├── adminRoutes.ts            # /api/config & /api/admin/* (backup, archive, ERP)
+    │   │   └── governanceRoutes.ts       # SOS, bulletin, parent portal, polls, assets, budgets
     │   ├── tests/
-    │   │   ├── hardening.test.js         # Errors, Zod, Pino redaction, probes & shutdown tests
-    │   │   ├── v4-upgrades.test.js       # TOTP, AI, SLA working-day, DR & OpenAPI unit tests
-    │   │   └── security-and-api.test.js  # Live API RBAC, PII, SSRF, upload & contract tests
+    │   │   ├── hardening.test.ts         # Errors, Zod (all 6 modules), Pino, probes & shutdown tests
+    │   │   ├── v4-upgrades.test.ts       # TOTP, AI, SLA working-day, DR & OpenAPI unit tests
+    │   │   └── security-and-api.test.ts  # Live API RBAC, PII, SSRF, upload & contract tests
     │   └── utils/
-    │       ├── errors.js                 # Custom AppError hierarchy
-    │       ├── logger.js                 # Pino structured JSON logger with redaction
+    │       ├── errors.ts                 # Typed AppError hierarchy, ErrorCode & ErrorDetail
+    │       ├── logger.ts                 # Pino structured JSON logger with redaction
     │       ├── security.ts               # Typed scrypt, JWT, TOTP, RBAC, sanitizer & SSRF
     │       ├── nlpEngine.ts              # Typed NLP classifier, duplicate matcher & predictor
-    │       ├── aiAdvancedEngine.js       # Sentiment, media scan, chatbot & translation
-    │       ├── openapi.js                # OpenAPI 3.0.3 spec & Swagger HTML renderer
-    │       └── notifications.js          # SSE hub (with shutdown drain) & multi-channel push
+    │       ├── aiAdvancedEngine.ts       # Typed sentiment, media scan, chatbot & translation
+    │       ├── openapi.ts                # OpenAPI 3.0.3 spec & Swagger HTML renderer
+    │       └── notifications.ts          # SSE hub (with shutdown drain) & multi-channel push
     └── src/
         ├── App.jsx                       # Modular top-level workspace orchestrator
         ├── main.jsx                      # Entry point & PWA service worker registration
@@ -163,7 +165,7 @@ complaint-management-system/
 | Layer | Technologies |
 | :--- | :--- |
 | **Frontend** | React 19, Vite 8, CSS Custom Properties (`light-dark()`, `@container`, `<dialog>`, Popover API), `jspdf`, `jspdf-autotable`, `write-excel-file`, `qrcode` |
-| **Backend** | Node.js 22, Express 5, Mongoose 9, TypeScript (`allowJs` + `tsx`), **Zod**, **Pino**, `jsonwebtoken`, `multer`, Server-Sent Events (SSE), built-in `crypto.scryptSync` |
+| **Backend** | Node.js 22, Express 5, Mongoose 9, **Strict TypeScript (`allowJs: false` + `tsx`)**, **Zod**, **Pino**, `jsonwebtoken`, `multer`, Server-Sent Events (SSE), built-in `crypto.scryptSync` |
 | **Tooling & QA** | Oxlint, Prettier, Husky, Commitlint (Conventional Commits), `node:test`, Docker multi-stage builds, GitHub Actions CI/CD |
 | **Database** | MongoDB 8 (`mongodb://localhost:27017/complaint_management` by default) |
 
@@ -233,7 +235,7 @@ Or run backend and frontend separately using root `package.json` scripts:
 ```bash
 npm run dev:backend     # Express API with tsx hot-watch on http://localhost:5000
 npm run dev:frontend    # Vite React dev server on http://localhost:5173
-npm run build:backend   # Compile backend TypeScript + JS -> backend/dist/
+npm run build:backend   # Compile strict backend TypeScript -> backend/dist/
 npm run seed            # Optional explicit database seeding
 npm run test:unit       # Run frontend & backend unit tests (no MongoDB required)
 npm test                # Run full frontend & backend test suites (requires MongoDB)
@@ -297,13 +299,14 @@ npm --prefix complaint-management-frontend/backend audit
 ## 🌿 Branches & Release Tags
 
 - **Repository**: https://github.com/adithyaNeuralLab/Complaint-Management-System-CMS-.git
-- **`main`**: Production-ready stable branch (`v4.1.0` hardened backend, modular source, Docker/CI/CD, `mobile-app/`, & `installer/`)
+- **`main`**: Production-ready stable branch (`v4.2.0` strict TypeScript backend, hardened API, modular source, Docker/CI/CD, `mobile-app/`, & `installer/`)
 - **`develop`**: Active integration branch
-- **`feature/backend-hardening`**: Zod validation, centralized errors, Pino logging, graceful shutdown, health probes, tooling & incremental TypeScript migration
+- **`feature/backend-ts-migration`**: Full backend TypeScript migration (Phases 2–6: utilities, middleware, Zod schemas + `governanceSchemas.ts`, Mongoose 9 models, services, all 6 routes, `server.ts`, `allowJs: false`, & `.test.ts`)
+- **`feature/backend-hardening`**: Zod validation, centralized errors, Pino logging, graceful shutdown, health probes, tooling & Phase 1 TypeScript setup
 - **`feature/v4-ai-governance`**: v4.0.0 AI assistant, SOS, governance hub, 2FA/SSO & Docker/CI/CD
 - **`feature/modular-architecture`**: Modularization of backend routes/services, frontend API/hooks/CSS, and localhost debugging tooling
-- **`release/v4.1.0`**: Release stabilization branch for `v4.1.0` (alongside `release/v4.0.0` and `release/v3.3.0`)
-- **Tags**: `v2.0.0`, `v3.0.0`, `v3.0.1`, `v3.1.0`, `v3.1.1`, `v3.2.0`, `v3.3.0`, `v3.3.1`, `v4.0.0`, `v4.0.1`, `v4.1.0`
+- **`release/v4.2.0`**: Release stabilization branch for `v4.2.0` (alongside `release/v4.1.0`, `release/v4.0.0`, and `release/v3.3.0`)
+- **Tags**: `v2.0.0`, `v3.0.0`, `v3.0.1`, `v3.1.0`, `v3.1.1`, `v3.2.0`, `v3.3.0`, `v3.3.1`, `v4.0.0`, `v4.0.1`, `v4.1.0`, `v4.2.0`
 
 ---
 

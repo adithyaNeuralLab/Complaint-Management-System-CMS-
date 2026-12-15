@@ -6,7 +6,7 @@ RUN npm ci
 COPY complaint-management-frontend/ ./
 RUN npm run build
 
-# Stage 2: Compile Backend TypeScript + JS (allowJs incremental build)
+# Stage 2: Compile Strict TypeScript Backend (allowJs: false)
 FROM node:22-alpine AS backend-builder
 WORKDIR /app/backend
 COPY complaint-management-frontend/backend/package*.json ./

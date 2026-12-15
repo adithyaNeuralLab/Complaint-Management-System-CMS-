@@ -1,4 +1,142 @@
-const FRUSTRATION_LEXICON = [
+export type SentimentLabel =
+  | "Distressed"
+  | "Frustrated"
+  | "Concerned"
+  | "Neutral"
+  | "Constructive";
+
+export interface SentimentResult {
+  label: SentimentLabel;
+  score: number;
+  frustrationLevel: number;
+  emotionIndicators: string[];
+}
+
+export interface MediaInspectInput {
+  filename?: string;
+  mimeType?: string;
+  visualHints?: string;
+  description?: string;
+}
+
+export interface MediaFinding {
+  defectType: string;
+  suggestedCategory: string;
+  recommendedPriority: "High" | "Medium" | "Low";
+  confidence: number;
+  signals: string[];
+  recommendedAction: string;
+}
+
+export interface MediaInspectionResult {
+  analyzedAt: string;
+  mediaKind: "Video" | "Image";
+  findings: MediaFinding[];
+}
+
+export interface ComplaintSummaryInput {
+  complaint_id?: string;
+  category?: string;
+  department?: string;
+  priority?: string;
+  status?: string;
+  location?: string;
+  campus_zone?: string;
+  description?: string;
+  is_overdue?: boolean;
+  is_archived?: boolean;
+  sla_hours?: number;
+  reopen_count?: number;
+  assigned_to?: string;
+  sentiment?: Partial<SentimentResult> | null;
+  comments?: Array<{ author?: string; message?: string }>;
+}
+
+export interface RecurringIssue {
+  category: string;
+  zone: string;
+  count: number;
+  openCount: number;
+  reopenedCount: number;
+  ticketIds: string[];
+  permanentMeasure: string;
+}
+
+export interface DepartmentWorkloadForecast {
+  department: string;
+  openCount: number;
+  highPriorityOpen: number;
+  overdueOpen: number;
+  resolvedCount: number;
+  projectedNext7d: number;
+  saturationIndex: number;
+  staffingAdvice: string;
+}
+
+export interface TranslationResult {
+  targetLang: string;
+  translatedText: string;
+  glossaryHints: string[];
+  statusNote: string;
+}
+
+export interface KbArticleLike {
+  title?: string;
+  category?: string;
+  tags?: string[];
+  summary?: string;
+  steps?: string[];
+}
+
+export interface ClassifyFnOutput {
+  suggestedCategory: string;
+  suggestedDepartment?: string;
+  suggestedZone?: string;
+  priority?: string;
+  urgency?: number;
+  severity?: number;
+  impact?: number;
+}
+
+export interface ChatbotInput {
+  message?: string;
+  complaints?: ComplaintSummaryInput[];
+  kbArticles?: KbArticleLike[];
+  classifyFn?: (description: string, location?: string) => ClassifyFnOutput;
+}
+
+export interface ChatbotReply {
+  intent:
+    | "SOS_EMERGENCY"
+    | "TICKET_STATUS"
+    | "TICKET_NOT_FOUND"
+    | "KB_SUGGESTION"
+    | "DRAFT_COMPLAINT"
+    | "GREETING";
+  reply: string;
+  action?: "OPEN_SOS" | "OPEN_TICKET" | "OPEN_KB" | "PREFILL_COMPLAINT";
+  ticketId?: string;
+  draftComplaint?: {
+    category: string;
+    department: string;
+    campus_zone: string;
+    description: string;
+    urgency: number;
+    severity: number;
+    impact: number;
+    priority: string;
+  };
+}
+
+interface VisualIssueRule {
+  label: string;
+  category: string;
+  priority: "High" | "Medium" | "Low";
+  terms: string[];
+  action: string;
+}
+
+const FRUSTRATION_LEXICON: ReadonlyArray<[string, number]> = [
   ["unacceptable", 24],
   ["terrible", 22],
   ["horrible", 22],
@@ -23,7 +161,7 @@ const FRUSTRATION_LEXICON = [
   ["unbearable", 24],
 ];
 
-const POSITIVE_LEXICON = [
+const POSITIVE_LEXICON: ReadonlyArray<[string, number]> = [
   ["thank", -14],
   ["appreciate", -15],
   ["resolved", -12],
@@ -34,52 +172,125 @@ const POSITIVE_LEXICON = [
   ["good", -10],
 ];
 
-const VISUAL_ISSUE_RULES = [
+const VISUAL_ISSUE_RULES: readonly VisualIssueRule[] = [
   {
     label: "Water Leakage",
     category: "Hostel",
     priority: "High",
-    terms: ["leak", "water", "pipe", "flood", "drip", "seepage", "geyser", "tap", "puddle", "moisture", "damp"],
+    terms: [
+      "leak",
+      "water",
+      "pipe",
+      "flood",
+      "drip",
+      "seepage",
+      "geyser",
+      "tap",
+      "puddle",
+      "moisture",
+      "damp",
+    ],
     action: "Dispatch plumbing team to shut isolation valve, dry area, and replace damaged seal.",
   },
   {
     label: "Electrical Fault",
     category: "Safety & Ethics",
     priority: "High",
-    terms: ["spark", "wire", "cable", "short", "circuit", "burn", "socket", "switch", "panel", "shock", "flicker", "bulb"],
-    action: "Isolate breaker immediately and assign licensed campus electrician for load & insulation test.",
+    terms: [
+      "spark",
+      "wire",
+      "cable",
+      "short",
+      "circuit",
+      "burn",
+      "socket",
+      "switch",
+      "panel",
+      "shock",
+      "flicker",
+      "bulb",
+    ],
+    action:
+      "Isolate breaker immediately and assign licensed campus electrician for load & insulation test.",
   },
   {
     label: "Damaged Furniture",
     category: "Classroom",
     priority: "Medium",
-    terms: ["chair", "bench", "desk", "table", "broken", "door", "hinge", "cupboard", "bed", "mattress", "furniture", "wood"],
-    action: "Tag asset in maintenance inventory and schedule carpentry/metalwork repair or replacement.",
+    terms: [
+      "chair",
+      "bench",
+      "desk",
+      "table",
+      "broken",
+      "door",
+      "hinge",
+      "cupboard",
+      "bed",
+      "mattress",
+      "furniture",
+      "wood",
+    ],
+    action:
+      "Tag asset in maintenance inventory and schedule carpentry/metalwork repair or replacement.",
   },
   {
     label: "Garbage Accumulation",
     category: "Canteen",
     priority: "Medium",
-    terms: ["garbage", "trash", "waste", "bin", "overflow", "litter", "smell", "dump", "plastic", "debris"],
+    terms: [
+      "garbage",
+      "trash",
+      "waste",
+      "bin",
+      "overflow",
+      "litter",
+      "smell",
+      "dump",
+      "plastic",
+      "debris",
+    ],
     action: "Dispatch housekeeping sanitation cart immediately and increase bin clearance frequency.",
   },
   {
     label: "Sanitation Issue",
     category: "Hostel",
     priority: "High",
-    terms: ["toilet", "washroom", "bathroom", "drain", "clog", "sewage", "hygiene", "dirty", "mold", "restroom"],
+    terms: [
+      "toilet",
+      "washroom",
+      "bathroom",
+      "drain",
+      "clog",
+      "sewage",
+      "hygiene",
+      "dirty",
+      "mold",
+      "restroom",
+    ],
     action: "Schedule deep sanitization, drain jetting, and hygiene audit for the block.",
   },
   {
     label: "Network Hardware",
     category: "IT & Wi-Fi",
     priority: "Medium",
-    terms: ["router", "wifi", "access point", "ethernet", "switch", "projector", "hdmi", "screen", "hardware", "port"],
+    terms: [
+      "router",
+      "wifi",
+      "access point",
+      "ethernet",
+      "switch",
+      "projector",
+      "hdmi",
+      "screen",
+      "hardware",
+      "port",
+    ],
     action: "Inspect PoE port status, test cable termination, and swap faulty transceiver if needed.",
   },
 ];
 
-const PHRASE_DICTIONARY = {
+const PHRASE_DICTIONARY: Record<string, Record<string, string>> = {
   kn: {
     Pending: "ಬಾಕಿ ಇದೆ",
     "In Progress": "ಪ್ರಗತಿಯಲ್ಲಿದೆ",
@@ -144,13 +355,13 @@ const PHRASE_DICTIONARY = {
   },
 };
 
-function analyzeSentiment(text = "") {
+export function analyzeSentiment(text = ""): SentimentResult {
   const lower = String(text || "").toLowerCase();
   const exclamations = (String(text || "").match(/!/g) || []).length;
   const capsWords = (String(text || "").match(/\b[A-Z]{4,}\b/g) || []).length;
 
   let frustration = 22 + Math.min(20, exclamations * 6 + capsWords * 5);
-  const indicators = [];
+  const indicators: string[] = [];
 
   for (const [term, weight] of FRUSTRATION_LEXICON) {
     if (lower.includes(term)) {
@@ -168,7 +379,7 @@ function analyzeSentiment(text = "") {
   const frustrationLevel = Math.max(5, Math.min(99, Math.round(frustration)));
   const score = Number(((50 - frustrationLevel) / 50).toFixed(2));
 
-  let label = "Neutral";
+  let label: SentimentLabel = "Neutral";
   if (frustrationLevel >= 78) label = "Distressed";
   else if (frustrationLevel >= 60) label = "Frustrated";
   else if (frustrationLevel >= 45) label = "Concerned";
@@ -182,9 +393,14 @@ function analyzeSentiment(text = "") {
   };
 }
 
-function inspectMediaEvidence({ filename = "", mimeType = "", visualHints = "", description = "" } = {}) {
+export function inspectMediaEvidence({
+  filename = "",
+  mimeType = "",
+  visualHints = "",
+  description = "",
+}: MediaInspectInput = {}): MediaInspectionResult {
   const corpus = `${filename} ${visualHints} ${description}`.toLowerCase();
-  const findings = [];
+  const findings: MediaFinding[] = [];
 
   for (const rule of VISUAL_ISSUE_RULES) {
     const matched = rule.terms.filter((term) => corpus.includes(term));
@@ -208,7 +424,8 @@ function inspectMediaEvidence({ filename = "", mimeType = "", visualHints = "", 
       recommendedPriority: "Medium",
       confidence: 58,
       signals: [mimeType || "media-upload"],
-      recommendedAction: "Attach a brief caption or room tag so department staff can dispatch tools accurately.",
+      recommendedAction:
+        "Attach a brief caption or room tag so department staff can dispatch tools accurately.",
     });
   }
 
@@ -219,41 +436,65 @@ function inspectMediaEvidence({ filename = "", mimeType = "", visualHints = "", 
   };
 }
 
-function summarizeComplaintThread(complaint = {}) {
-  const sentiment = complaint.sentiment?.label
-    ? complaint.sentiment
-    : analyzeSentiment(complaint.description || "");
+export function summarizeComplaintThread(complaint: ComplaintSummaryInput = {}): string {
+  const sentiment =
+    complaint.sentiment && complaint.sentiment.label
+      ? {
+          label: complaint.sentiment.label,
+          frustrationLevel: complaint.sentiment.frustrationLevel ?? 25,
+        }
+      : analyzeSentiment(complaint.description || "");
   const commentsCount = Array.isArray(complaint.comments) ? complaint.comments.length : 0;
-  const lastComment = commentsCount > 0 ? complaint.comments[commentsCount - 1] : null;
-  const descWords = String(complaint.description || "").trim().split(/\s+/);
+  const lastComment =
+    commentsCount > 0 && complaint.comments ? complaint.comments[commentsCount - 1] : null;
+  const descWords = String(complaint.description || "")
+    .trim()
+    .split(/\s+/);
   const shortCore =
-    descWords.length > 24 ? `${descWords.slice(0, 24).join(" ")}...` : String(complaint.description || "");
+    descWords.length > 24
+      ? `${descWords.slice(0, 24).join(" ")}...`
+      : String(complaint.description || "");
 
   const slaNote = complaint.is_overdue
     ? `SLA overdue (${complaint.sla_hours || 72}h threshold exceeded).`
     : `Within ${complaint.sla_hours || 72}h SLA window.`;
 
-  const lines = [
+  const lines: string[] = [
     `Ticket ${complaint.complaint_id || "NEW"} (${complaint.category || "General"} · ${complaint.priority || "Medium"} priority, ${complaint.status || "Pending"}) at ${complaint.location || complaint.campus_zone || "Campus"}.`,
     `Core Issue: ${shortCore}`,
     `Emotional Tone: ${sentiment.label} (Frustration ${sentiment.frustrationLevel}%). ${slaNote}`,
   ];
   if (lastComment) {
-    lines.push(`Latest Update (${lastComment.author}): "${String(lastComment.message || "").slice(0, 110)}"`);
+    lines.push(
+      `Latest Update (${lastComment.author || "User"}): "${String(lastComment.message || "").slice(0, 110)}"`
+    );
   }
   if ((complaint.reopen_count || 0) > 0) {
-    lines.push(`Attention: Reopened ${complaint.reopen_count} time(s); requires root-cause verification.`);
+    lines.push(
+      `Attention: Reopened ${complaint.reopen_count} time(s); requires root-cause verification.`
+    );
   }
   return lines.join(" ");
 }
 
-function detectRecurringIssues(complaints = []) {
-  const clusters = new Map();
+interface RecurringCluster {
+  category: string;
+  zone: string;
+  count: number;
+  openCount: number;
+  reopenedCount: number;
+  ticketIds: string[];
+}
+
+export function detectRecurringIssues(
+  complaints: ComplaintSummaryInput[] = []
+): RecurringIssue[] {
+  const clusters = new Map<string, RecurringCluster>();
   for (const c of complaints) {
     if (c.is_archived) continue;
     const zone = c.campus_zone || c.location || "Campus-wide";
     const key = `${c.category || "Other"}::${zone}`;
-    const entry = clusters.get(key) || {
+    const entry: RecurringCluster = clusters.get(key) || {
       category: c.category || "Other",
       zone,
       count: 0,
@@ -264,7 +505,7 @@ function detectRecurringIssues(complaints = []) {
     entry.count += 1;
     if (c.status !== "Resolved") entry.openCount += 1;
     entry.reopenedCount += Number(c.reopen_count || 0);
-    entry.ticketIds.push(c.complaint_id);
+    if (c.complaint_id) entry.ticketIds.push(c.complaint_id);
     clusters.set(key, entry);
   }
 
@@ -285,12 +526,22 @@ function detectRecurringIssues(complaints = []) {
     }));
 }
 
-function forecastDepartmentWorkload(complaints = []) {
-  const byDept = new Map();
+interface DepartmentAggregate {
+  department: string;
+  openCount: number;
+  highPriorityOpen: number;
+  overdueOpen: number;
+  resolvedCount: number;
+}
+
+export function forecastDepartmentWorkload(
+  complaints: ComplaintSummaryInput[] = []
+): DepartmentWorkloadForecast[] {
+  const byDept = new Map<string, DepartmentAggregate>();
   for (const c of complaints) {
     if (c.is_archived) continue;
     const dept = c.department || c.category || "General Administration";
-    const entry = byDept.get(dept) || {
+    const entry: DepartmentAggregate = byDept.get(dept) || {
       department: dept,
       openCount: 0,
       highPriorityOpen: 0,
@@ -309,8 +560,14 @@ function forecastDepartmentWorkload(complaints = []) {
 
   return Array.from(byDept.values())
     .map((entry) => {
-      const projectedNext7d = Math.max(1, Math.round(entry.openCount * 1.25 + entry.highPriorityOpen * 0.5));
-      const saturationIndex = Math.min(100, entry.openCount * 14 + entry.overdueOpen * 18 + entry.highPriorityOpen * 10);
+      const projectedNext7d = Math.max(
+        1,
+        Math.round(entry.openCount * 1.25 + entry.highPriorityOpen * 0.5)
+      );
+      const saturationIndex = Math.min(
+        100,
+        entry.openCount * 14 + entry.overdueOpen * 18 + entry.highPriorityOpen * 10
+      );
       return {
         ...entry,
         projectedNext7d,
@@ -326,7 +583,10 @@ function forecastDepartmentWorkload(complaints = []) {
     .sort((a, b) => b.saturationIndex - a.saturationIndex);
 }
 
-function translateTextPhrase(text = "", targetLang = "kn") {
+export function translateTextPhrase(
+  text = "",
+  targetLang = "kn"
+): TranslationResult | string {
   const lang = PHRASE_DICTIONARY[targetLang] ? targetLang : "kn";
   const dict = PHRASE_DICTIONARY[lang];
   const raw = String(text || "").trim();
@@ -346,16 +606,25 @@ function translateTextPhrase(text = "", targetLang = "kn") {
     targetLang: lang,
     translatedText: translatedWords.join(" "),
     glossaryHints: glossaryHits,
-    statusNote: dict.resolvedNotice,
+    statusNote: dict.resolvedNotice || "",
   };
 }
 
-function generateChatbotReply({ message = "", complaints = [], kbArticles = [], classifyFn }) {
+export function generateChatbotReply({
+  message = "",
+  complaints = [],
+  kbArticles = [],
+  classifyFn,
+}: ChatbotInput = {}): ChatbotReply {
   const msg = String(message || "").trim();
   const lower = msg.toLowerCase();
 
   // 1) Emergency detection
-  if (/\b(sos|medical|ambulance|fire|harassment|ragging|assault|bleeding|accident|danger)\b/i.test(lower)) {
+  if (
+    /\b(sos|medical|ambulance|fire|harassment|ragging|assault|bleeding|accident|danger)\b/i.test(
+      lower
+    )
+  ) {
     return {
       intent: "SOS_EMERGENCY",
       reply:
@@ -385,23 +654,32 @@ function generateChatbotReply({ message = "", complaints = [], kbArticles = [], 
 
   // 3) Knowledge Base search
   const matchedKb = (kbArticles || []).find((art) => {
-    const hay = `${art.title} ${art.category} ${(art.tags || []).join(" ")}`.toLowerCase();
+    const hay = `${art.title || ""} ${art.category || ""} ${(art.tags || []).join(" ")}`.toLowerCase();
     return lower
       .split(/\s+/)
       .filter((w) => w.length > 3)
       .some((w) => hay.includes(w));
   });
-  if (matchedKb && /\b(how|fix|help|reset|guide|faq|password|wifi|connect|certificate)\b/i.test(lower)) {
-    const stepsText = (matchedKb.steps || []).slice(0, 3).map((s, i) => `${i + 1}. ${s}`).join(" ");
+  if (
+    matchedKb &&
+    /\b(how|fix|help|reset|guide|faq|password|wifi|connect|certificate)\b/i.test(lower)
+  ) {
+    const stepsText = (matchedKb.steps || [])
+      .slice(0, 3)
+      .map((s, i) => `${i + 1}. ${s}`)
+      .join(" ");
     return {
       intent: "KB_SUGGESTION",
-      reply: `Self-service guide "${matchedKb.title}": ${matchedKb.summary} Quick steps: ${stepsText}`,
+      reply: `Self-service guide "${matchedKb.title || "FAQ"}": ${matchedKb.summary || ""} Quick steps: ${stepsText}`,
       action: "OPEN_KB",
     };
   }
 
   // 4) Natural-language complaint drafting
-  const classification = typeof classifyFn === "function" ? classifyFn(msg) : { suggestedCategory: "Other", priority: "Medium", urgency: 3, severity: 3, impact: 3 };
+  const classification: ClassifyFnOutput =
+    typeof classifyFn === "function"
+      ? classifyFn(msg)
+      : { suggestedCategory: "Other", priority: "Medium", urgency: 3, severity: 3, impact: 3 };
   const sentiment = analyzeSentiment(msg);
   if (msg.length >= 12) {
     return {
@@ -427,13 +705,3 @@ function generateChatbotReply({ message = "", complaints = [], kbArticles = [], 
       "Hello! Tell me about a campus issue (e.g., 'Water cooler leaking in Block B'), enter a ticket ID like C001 to track it, or type 'SOS' for emergencies.",
   };
 }
-
-module.exports = {
-  analyzeSentiment,
-  inspectMediaEvidence,
-  summarizeComplaintThread,
-  detectRecurringIssues,
-  forecastDepartmentWorkload,
-  translateTextPhrase,
-  generateChatbotReply,
-};
