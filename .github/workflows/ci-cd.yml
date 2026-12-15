@@ -32,7 +32,7 @@ jobs:
         run: npm --prefix complaint-management-frontend ci
 
       - name: Install backend dependencies
-        run: npm --prefix complaint-management-frontend/backend ci
+        run: npm --prefix complaint-management-frontend/backend install --no-audit --no-fund
 
       - name: Lint frontend and backend (Oxlint)
         run: npm run lint

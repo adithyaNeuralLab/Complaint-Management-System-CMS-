@@ -10,7 +10,7 @@ RUN npm run build
 FROM node:22-alpine AS backend-builder
 WORKDIR /app/backend
 COPY complaint-management-frontend/backend/package*.json ./
-RUN npm ci
+RUN npm install --no-audit --no-fund
 COPY complaint-management-frontend/backend/ ./
 RUN npm run build
 
@@ -23,7 +23,7 @@ ENV LOG_LEVEL=info
 ENV SHUTDOWN_TIMEOUT_MS=10000
 
 COPY complaint-management-frontend/backend/package*.json ./backend/
-RUN cd backend && npm ci --omit=dev
+RUN cd backend && npm install --omit=dev --no-audit --no-fund
 
 COPY --from=backend-builder /app/backend/dist ./backend/dist
 COPY --from=frontend-builder /app/frontend/dist ./client
