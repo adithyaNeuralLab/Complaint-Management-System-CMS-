@@ -11,7 +11,18 @@ async function requestJson(path, options = {}) {
   const response = await fetch(`${API_BASE_URL}${path}`, options);
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(data.message || `Request failed (${response.status})`);
+    const detailSummary =
+      Array.isArray(data.details) && data.details.length > 0 && data.details[0]?.message
+        ? data.details[0].message
+        : "";
+    const err = new Error(
+      data.message || detailSummary || `Request failed (${response.status})`
+    );
+    err.status = response.status;
+    err.code = data.code || "REQUEST_ERROR";
+    err.details = Array.isArray(data.details) ? data.details : [];
+    err.requestId = response.headers.get("X-Request-Id") || "";
+    throw err;
   }
   return data;
 }

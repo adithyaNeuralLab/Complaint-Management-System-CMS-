@@ -1,0 +1,15 @@
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+uploads/
+**/uploads/
+package-lock.json
+**/package-lock.json
+installer/
+mobile-app/android/
+mobile-app/ios/
+*.min.js
+*.min.css
+*.md
+*.txt

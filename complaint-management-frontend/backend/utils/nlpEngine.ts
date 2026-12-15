@@ -1,4 +1,110 @@
-const CATEGORY_KEYWORDS = {
+export type PriorityLevel = "High" | "Medium" | "Low";
+
+export interface CategoryKeywordSpec {
+  department: string;
+  assignee: string;
+  zone: string;
+  terms: Array<[string, number]>;
+}
+
+export interface PriorityTierResult {
+  urgency: number;
+  severity: number;
+  impact: number;
+  priority_score: number;
+  priority: PriorityLevel;
+}
+
+export interface ComplaintClassification extends PriorityTierResult {
+  suggestedCategory: string;
+  suggestedDepartment: string;
+  suggestedAssignee: string;
+  suggestedZone: string;
+  confidence: number;
+  keywords: string[];
+}
+
+export interface ComplaintRecordLike {
+  complaint_id?: string;
+  category?: string;
+  department?: string;
+  status?: string;
+  priority?: string;
+  location?: string;
+  campus_zone?: string;
+  description?: string;
+  date_submitted?: string;
+  is_overdue?: boolean;
+  is_archived?: boolean;
+  upvote_count?: number;
+  sla_hours?: number;
+  sentiment?: unknown;
+}
+
+export interface SimilarComplaintMatch {
+  complaint_id: string | undefined;
+  category: string | undefined;
+  status: string | undefined;
+  location: string | undefined;
+  description: string | undefined;
+  upvote_count: number;
+  similarity: number;
+}
+
+export interface CategoryPrediction {
+  category: string;
+  riskScore: number;
+  riskLevel: "Stable" | "Rising Trend" | "Critical Risk";
+  forecastWindow: string;
+  openTickets: number;
+  recentVolume: number;
+  escalatedCount: number;
+  hotspotZone: string;
+  recurringSignals: string[];
+  recommendation: string;
+}
+
+export interface ZoneHotspot {
+  zone: string;
+  total: number;
+  open: number;
+  high: number;
+}
+
+export interface CampusPredictionReport {
+  generatedAt: string;
+  overallRiskLevel: "Low" | "Moderate" | "High";
+  predictions: CategoryPrediction[];
+  zoneHotspots: ZoneHotspot[];
+  recurringIssues?: unknown[];
+  departmentForecast?: unknown[];
+}
+
+interface AiAdvancedEngineModule {
+  analyzeSentiment: (text: string) => Record<string, unknown>;
+  inspectMediaEvidence: (params: {
+    filename?: string;
+    mimeType?: string;
+    visualHints?: string;
+    description?: string;
+  }) => { findings: Array<{ defectType: string } & Record<string, unknown>> } & Record<string, unknown>;
+  summarizeComplaintThread: (ticket: ComplaintRecordLike) => string;
+  detectRecurringIssues: (complaints?: ComplaintRecordLike[]) => unknown[];
+  forecastDepartmentWorkload: (complaints?: ComplaintRecordLike[]) => unknown[];
+  translateTextPhrase: (text: string, targetLang?: string) => Record<string, unknown>;
+  generateChatbotReply: (params: {
+    message: string;
+    complaints?: ComplaintRecordLike[];
+    kbArticles?: unknown[];
+    classifyFn?: typeof classifyComplaint;
+  }) => Record<string, unknown>;
+}
+
+// CommonJS interop for aiAdvancedEngine.js (scheduled for Phase 2 TS migration)
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const aiAdvanced = require("./aiAdvancedEngine") as AiAdvancedEngineModule;
+
+export const CATEGORY_KEYWORDS: Record<string, CategoryKeywordSpec> = {
   Hostel: {
     department: "Hostel & Residential",
     assignee: "Hostel Manager",
@@ -167,7 +273,7 @@ const CATEGORY_KEYWORDS = {
   },
 };
 
-const HIGH_URGENCY_TERMS = [
+const HIGH_URGENCY_TERMS: readonly string[] = [
   "sparking",
   "fire",
   "shock",
@@ -189,7 +295,7 @@ const HIGH_URGENCY_TERMS = [
   "no power",
 ];
 
-const MEDIUM_URGENCY_TERMS = [
+const MEDIUM_URGENCY_TERMS: readonly string[] = [
   "late",
   "slow",
   "leaking",
@@ -203,7 +309,7 @@ const MEDIUM_URGENCY_TERMS = [
   "malfunction",
 ];
 
-const STOP_WORDS = new Set([
+const STOP_WORDS = new Set<string>([
   "the",
   "is",
   "at",
@@ -241,7 +347,7 @@ const STOP_WORDS = new Set([
   "complaint",
 ]);
 
-function tokenize(text) {
+function tokenize(text?: string): string[] {
   return String(text || "")
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, " ")
@@ -249,20 +355,24 @@ function tokenize(text) {
     .filter((w) => w.length > 2 && !STOP_WORDS.has(w));
 }
 
-function buildBigrams(tokens) {
-  const bigrams = [];
+function buildBigrams(tokens: string[]): string[] {
+  const bigrams: string[] = [];
   for (let i = 0; i < tokens.length - 1; i += 1) {
     bigrams.push(`${tokens[i]}_${tokens[i + 1]}`);
   }
   return bigrams;
 }
 
-function computePriorityTier(urgency = 3, severity = 3, impact = 3) {
+export function computePriorityTier(
+  urgency: number | string = 3,
+  severity: number | string = 3,
+  impact: number | string = 3
+): PriorityTierResult {
   const u = Math.min(5, Math.max(1, Number(urgency) || 3));
   const s = Math.min(5, Math.max(1, Number(severity) || 3));
   const im = Math.min(5, Math.max(1, Number(impact) || 3));
   const score = u * s * im;
-  let priority = "Medium";
+  let priority: PriorityLevel = "Medium";
   if (score >= 45 || (u >= 4 && s >= 4)) {
     priority = "High";
   } else if (score <= 18 && u <= 2 && s <= 3) {
@@ -271,14 +381,17 @@ function computePriorityTier(urgency = 3, severity = 3, impact = 3) {
   return { urgency: u, severity: s, impact: im, priority_score: score, priority };
 }
 
-function classifyComplaint(description, location = "") {
+export function classifyComplaint(
+  description?: string,
+  location = ""
+): ComplaintClassification {
   const fullText = `${description || ""} ${location || ""}`.toLowerCase();
-  const scores = {};
-  const matchedKeywords = {};
+  const scores: Record<string, number> = {};
+  const matchedKeywords: Record<string, string[]> = {};
 
   for (const [category, spec] of Object.entries(CATEGORY_KEYWORDS)) {
     let score = 0;
-    const hits = [];
+    const hits: string[] = [];
     for (const [term, weight] of spec.terms) {
       if (fullText.includes(term)) {
         score += weight;
@@ -333,7 +446,12 @@ function classifyComplaint(description, location = "") {
     impact = 3;
   }
 
-  if (fullText.includes("all students") || fullText.includes("entire") || fullText.includes("floor") || fullText.includes("hostel")) {
+  if (
+    fullText.includes("all students") ||
+    fullText.includes("entire") ||
+    fullText.includes("floor") ||
+    fullText.includes("hostel")
+  ) {
     impact = Math.min(5, impact + 1);
   }
 
@@ -351,19 +469,25 @@ function classifyComplaint(description, location = "") {
   };
 }
 
-function findSimilarComplaints(description, existingComplaints = [], limit = 4) {
+export function findSimilarComplaints(
+  description?: string,
+  existingComplaints: ComplaintRecordLike[] = [],
+  limit = 4
+): SimilarComplaintMatch[] {
   const tokensA = tokenize(description);
   if (tokensA.length < 2) return [];
 
-  const setA = new Set([...tokensA, ...buildBigrams(tokensA)]);
-  const matches = [];
+  const setA = new Set<string>([...tokensA, ...buildBigrams(tokensA)]);
+  const matches: SimilarComplaintMatch[] = [];
 
   for (const item of existingComplaints) {
     if (item.is_archived) continue;
-    const tokensB = tokenize(`${item.description || ""} ${item.location || ""} ${item.category || ""}`);
+    const tokensB = tokenize(
+      `${item.description || ""} ${item.location || ""} ${item.category || ""}`
+    );
     if (tokensB.length === 0) continue;
 
-    const setB = new Set([...tokensB, ...buildBigrams(tokensB)]);
+    const setB = new Set<string>([...tokensB, ...buildBigrams(tokensB)]);
     let intersection = 0;
     for (const tok of setA) {
       if (setB.has(tok)) intersection += 1;
@@ -372,7 +496,7 @@ function findSimilarComplaints(description, existingComplaints = [], limit = 4) 
     const union = setA.size + setB.size - intersection;
     const jaccard = union > 0 ? intersection / union : 0;
     const cosine = intersection / Math.sqrt(setA.size * setB.size);
-    const similarity = Math.round(((jaccard * 0.45 + cosine * 0.55) * 100));
+    const similarity = Math.round((jaccard * 0.45 + cosine * 0.55) * 100);
 
     if (similarity >= 24) {
       matches.push({
@@ -390,7 +514,39 @@ function findSimilarComplaints(description, existingComplaints = [], limit = 4) 
   return matches.sort((a, b) => b.similarity - a.similarity).slice(0, limit);
 }
 
-function predictCampusIssues(complaints = []) {
+interface CategoryAggregate {
+  category: string;
+  total: number;
+  open: number;
+  highPriority: number;
+  escalated: number;
+  overdue: number;
+  recent7d: number;
+  tokens: Map<string, number>;
+  zones: Map<string, number>;
+}
+
+const CATEGORY_RECOMMENDATIONS: Record<string, string> = {
+  Hostel:
+    "Schedule preventive plumbing & electrical inspection across hostel blocks before weekend peak.",
+  "IT & Wi-Fi":
+    "Audit access point DHCP leases and switch uplinks in high-density reading zones.",
+  Transport:
+    "Review morning shuttle dispatch buffer and add backup fleet coverage on delayed routes.",
+  Classroom:
+    "Run pre-class AV/HDMI diagnostics and spare cable stocking across lecture halls.",
+  Canteen:
+    "Increase water filter sanitization checks and inspect peak-hour serving counters.",
+  Library: "Inspect desk power strips and expand quiet-zone seating capacity.",
+  Administration:
+    "Deploy batch processing window for student certificates and fee desk tickets.",
+  "Safety & Ethics":
+    "Immediate safety audit, lighting/CCTV verification, and committee review required.",
+};
+
+function predictCampusIssuesBase(
+  complaints: ComplaintRecordLike[] = []
+): CampusPredictionReport {
   const active = complaints.filter((c) => !c.is_archived);
   if (active.length === 0) {
     return {
@@ -401,14 +557,14 @@ function predictCampusIssues(complaints = []) {
     };
   }
 
-  const byCategory = new Map();
-  const byZone = new Map();
+  const byCategory = new Map<string, CategoryAggregate>();
+  const byZone = new Map<string, ZoneHotspot>();
   const now = Date.now();
   const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
 
   for (const c of active) {
     const cat = c.category || "Other";
-    const catEntry = byCategory.get(cat) || {
+    const catEntry: CategoryAggregate = byCategory.get(cat) || {
       category: cat,
       total: 0,
       open: 0,
@@ -416,8 +572,8 @@ function predictCampusIssues(complaints = []) {
       escalated: 0,
       overdue: 0,
       recent7d: 0,
-      tokens: new Map(),
-      zones: new Map(),
+      tokens: new Map<string, number>(),
+      zones: new Map<string, number>(),
     };
 
     catEntry.total += 1;
@@ -439,14 +595,14 @@ function predictCampusIssues(complaints = []) {
     catEntry.zones.set(zone, (catEntry.zones.get(zone) || 0) + 1);
     byCategory.set(cat, catEntry);
 
-    const zEntry = byZone.get(zone) || { zone, total: 0, open: 0, high: 0 };
+    const zEntry: ZoneHotspot = byZone.get(zone) || { zone, total: 0, open: 0, high: 0 };
     zEntry.total += 1;
     if (c.status !== "Resolved") zEntry.open += 1;
     if (c.priority === "High") zEntry.high += 1;
     byZone.set(zone, zEntry);
   }
 
-  const predictions = [];
+  const predictions: CategoryPrediction[] = [];
   for (const entry of byCategory.values()) {
     const riskScore = Math.min(
       98,
@@ -465,23 +621,11 @@ function predictCampusIssues(complaints = []) {
       .map(([word]) => word);
 
     const topZone =
-      Array.from(entry.zones.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ||
-      "Campus-wide";
+      Array.from(entry.zones.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || "Campus-wide";
 
-    let riskLevel = "Stable";
+    let riskLevel: CategoryPrediction["riskLevel"] = "Stable";
     if (riskScore >= 65) riskLevel = "Critical Risk";
     else if (riskScore >= 38) riskLevel = "Rising Trend";
-
-    const recommendations = {
-      Hostel: "Schedule preventive plumbing & electrical inspection across hostel blocks before weekend peak.",
-      "IT & Wi-Fi": "Audit access point DHCP leases and switch uplinks in high-density reading zones.",
-      Transport: "Review morning shuttle dispatch buffer and add backup fleet coverage on delayed routes.",
-      Classroom: "Run pre-class AV/HDMI diagnostics and spare cable stocking across lecture halls.",
-      Canteen: "Increase water filter sanitization checks and inspect peak-hour serving counters.",
-      Library: "Inspect desk power strips and expand quiet-zone seating capacity.",
-      Administration: "Deploy batch processing window for student certificates and fee desk tickets.",
-      "Safety & Ethics": "Immediate safety audit, lighting/CCTV verification, and committee review required.",
-    };
 
     predictions.push({
       category: entry.category,
@@ -494,14 +638,14 @@ function predictCampusIssues(complaints = []) {
       hotspotZone: topZone,
       recurringSignals: topKeywords,
       recommendation:
-        recommendations[entry.category] ||
+        CATEGORY_RECOMMENDATIONS[entry.category] ||
         "Monitor incoming ticket velocity and allocate backup staff.",
     });
   }
 
   predictions.sort((a, b) => b.riskScore - a.riskScore);
   const maxScore = predictions[0]?.riskScore || 0;
-  const overallRiskLevel =
+  const overallRiskLevel: CampusPredictionReport["overallRiskLevel"] =
     maxScore >= 65 ? "High" : maxScore >= 38 ? "Moderate" : "Low";
 
   const zoneHotspots = Array.from(byZone.values()).sort(
@@ -516,36 +660,21 @@ function predictCampusIssues(complaints = []) {
   };
 }
 
-const {
-  analyzeSentiment,
-  inspectMediaEvidence,
-  summarizeComplaintThread,
-  detectRecurringIssues,
-  forecastDepartmentWorkload,
-  translateTextPhrase,
-  generateChatbotReply,
-} = require("./aiAdvancedEngine");
-
-function predictCampusIssuesWithAnalytics(complaints = []) {
-  const base = predictCampusIssues(complaints);
+export function predictCampusIssues(
+  complaints: ComplaintRecordLike[] = []
+): CampusPredictionReport {
+  const base = predictCampusIssuesBase(complaints);
   return {
     ...base,
-    recurringIssues: detectRecurringIssues(complaints),
-    departmentForecast: forecastDepartmentWorkload(complaints),
+    recurringIssues: aiAdvanced.detectRecurringIssues(complaints),
+    departmentForecast: aiAdvanced.forecastDepartmentWorkload(complaints),
   };
 }
 
-module.exports = {
-  CATEGORY_KEYWORDS,
-  computePriorityTier,
-  classifyComplaint,
-  findSimilarComplaints,
-  predictCampusIssues: predictCampusIssuesWithAnalytics,
-  analyzeSentiment,
-  inspectMediaEvidence,
-  summarizeComplaintThread,
-  detectRecurringIssues,
-  forecastDepartmentWorkload,
-  translateTextPhrase,
-  generateChatbotReply,
-};
+export const analyzeSentiment = aiAdvanced.analyzeSentiment;
+export const inspectMediaEvidence = aiAdvanced.inspectMediaEvidence;
+export const summarizeComplaintThread = aiAdvanced.summarizeComplaintThread;
+export const detectRecurringIssues = aiAdvanced.detectRecurringIssues;
+export const forecastDepartmentWorkload = aiAdvanced.forecastDepartmentWorkload;
+export const translateTextPhrase = aiAdvanced.translateTextPhrase;
+export const generateChatbotReply = aiAdvanced.generateChatbotReply;

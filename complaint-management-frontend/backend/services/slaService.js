@@ -2,11 +2,19 @@ const mongoose = require("mongoose");
 const { Complaint, NotificationLog, SystemConfig } = require("../models");
 const { getSystemConfig } = require("../config/db");
 const { nowIso } = require("./complaintHelpers");
+const { logger } = require("../utils/logger");
 const { broadcastEvent, dispatchMultiChannelNotification } = require("../utils/notifications");
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-function computeWorkingSlaDueDate(startMs, slaHours, workingDays = ["Mon", "Tue", "Wed", "Thu", "Fri"], holidays = []) {
+let activeTimer = null;
+
+function computeWorkingSlaDueDate(
+  startMs,
+  slaHours,
+  workingDays = ["Mon", "Tue", "Wed", "Thu", "Fri"],
+  holidays = []
+) {
   const holidaySet = new Set(Array.isArray(holidays) ? holidays : []);
   const activeDaySet = new Set(
     Array.isArray(workingDays) && workingDays.length > 0
@@ -34,13 +42,14 @@ async function runSlaSweep() {
   try {
     const now = Date.now();
     const cfg = await getSystemConfig().catch(() => null);
-    const policies = Array.isArray(cfg?.slaEscalationPolicies) && cfg.slaEscalationPolicies.length > 0
-      ? cfg.slaEscalationPolicies
-      : [
-          { level: 1, afterHoursOverdue: 0, notifyRole: "Department Coordinator", autoEscalateStatus: false },
-          { level: 2, afterHoursOverdue: 12, notifyRole: "HOD", autoEscalateStatus: true },
-          { level: 3, afterHoursOverdue: 36, notifyRole: "Administrator", autoEscalateStatus: true },
-        ];
+    const policies =
+      Array.isArray(cfg?.slaEscalationPolicies) && cfg.slaEscalationPolicies.length > 0
+        ? cfg.slaEscalationPolicies
+        : [
+            { level: 1, afterHoursOverdue: 0, notifyRole: "Department Coordinator", autoEscalateStatus: false },
+            { level: 2, afterHoursOverdue: 12, notifyRole: "HOD", autoEscalateStatus: true },
+            { level: 3, afterHoursOverdue: 36, notifyRole: "Administrator", autoEscalateStatus: true },
+          ];
 
     const openTickets = await Complaint.find({
       status: { $ne: "Resolved" },
@@ -83,7 +92,6 @@ async function runSlaSweep() {
         });
       }
 
-      // Multi-tier Smart Escalation based on configurable overdue hour thresholds
       const matchingTier = [...policies]
         .filter((p) => hoursOverdue >= Number(p.afterHoursOverdue || 0))
         .sort((a, b) => Number(b.afterHoursOverdue || 0) - Number(a.afterHoursOverdue || 0))[0];
@@ -105,7 +113,8 @@ async function runSlaSweep() {
           ticketId: ticket.complaint_id,
           subject: `Level ${matchingTier.level} Auto-Escalation: ${ticket.complaint_id}`,
           message: `Ticket ${ticket.complaint_id} auto-escalated to ${matchingTier.notifyRole}.`,
-          recipientEmail: matchingTier.notifyRole === "Administrator" ? "admin@campus.edu" : "hod@campus.edu",
+          recipientEmail:
+            matchingTier.notifyRole === "Administrator" ? "admin@campus.edu" : "hod@campus.edu",
           recipientRole: matchingTier.notifyRole,
         });
       }
@@ -120,20 +129,31 @@ async function runSlaSweep() {
       }
     }
   } catch (err) {
-    console.error("SLA sweep error:", err.message);
+    logger.error({ err }, "SLA sweep error");
   }
 }
 
 function startSlaScheduler() {
-  const timer = setInterval(() => {
+  if (activeTimer) {
+    clearInterval(activeTimer);
+  }
+  activeTimer = setInterval(() => {
     void runSlaSweep();
   }, 60_000);
-  if (typeof timer.unref === "function") timer.unref();
-  return timer;
+  if (typeof activeTimer.unref === "function") activeTimer.unref();
+  return activeTimer;
+}
+
+function stopSlaScheduler() {
+  if (activeTimer) {
+    clearInterval(activeTimer);
+    activeTimer = null;
+  }
 }
 
 module.exports = {
   computeWorkingSlaDueDate,
   runSlaSweep,
   startSlaScheduler,
+  stopSlaScheduler,
 };
