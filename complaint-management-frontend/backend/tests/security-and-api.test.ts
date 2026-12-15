@@ -1,11 +1,13 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const os = require("node:os");
-const path = require("node:path");
-const http = require("node:http");
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import mongoose from "mongoose";
 
-const {
+import {
   hashPassword,
   verifyPassword,
   signAccessToken,
@@ -13,13 +15,13 @@ const {
   sanitizeValue,
   isSafeExternalUrl,
   validateUploadMagicBytes,
-} = require("../utils/security");
-const {
+} from "../utils/security";
+import {
   classifyComplaint,
   computePriorityTier,
   findSimilarComplaints,
   predictCampusIssues,
-} = require("../utils/nlpEngine");
+} from "../utils/nlpEngine";
 
 // ===============================
 // 1. SECURITY UTILITY UNIT TESTS
@@ -53,14 +55,14 @@ test("JWT access tokens sign claims and reject tampering", () => {
 test("sanitizeValue strips script tags, NoSQL $ operators, dotted keys, and prototype pollution keys", () => {
   const malicious = JSON.parse(
     '{"name":"<script>alert(1)</script>Alice","$where":"1==1","a.b":"x","__proto__":{"polluted":true},"constructor":{"x":1}}'
-  );
+  ) as Record<string, unknown>;
   const clean = sanitizeValue(malicious);
   assert.equal(clean.name, "Alice");
   assert.equal(Object.hasOwn(clean, "$where"), false);
   assert.equal(Object.hasOwn(clean, "a.b"), false);
   assert.equal(Object.hasOwn(clean, "__proto__"), false);
   assert.equal(Object.hasOwn(clean, "constructor"), false);
-  assert.equal(({}).polluted, undefined);
+  assert.equal(({} as Record<string, unknown>).polluted, undefined);
 });
 
 test("isSafeExternalUrl blocks SSRF targets and non-HTTPS schemes", () => {
@@ -79,7 +81,10 @@ test("validateUploadMagicBytes verifies binary headers and rejects spoofed HTML"
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "cms-magic-"));
   try {
     const validPng = path.join(tmpDir, "ok.png");
-    fs.writeFileSync(validPng, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]));
+    fs.writeFileSync(
+      validPng,
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00])
+    );
     assert.equal(validateUploadMagicBytes(validPng, "image/png"), true);
 
     const spoofedPng = path.join(tmpDir, "xss.png");
@@ -121,8 +126,22 @@ test("NLP engine classifies complaints, calculates priority matrix, duplicates, 
   assert.equal(dups[0].complaint_id, "C002");
 
   const pred = predictCampusIssues([
-    { category: "Hostel", status: "Pending", priority: "High", is_overdue: true, campus_zone: "Hostel Block B", description: "geyser leak" },
-    { category: "Hostel", status: "Escalated", priority: "High", is_overdue: true, campus_zone: "Hostel Block B", description: "water leak" },
+    {
+      category: "Hostel",
+      status: "Pending",
+      priority: "High",
+      is_overdue: true,
+      campus_zone: "Hostel Block B",
+      description: "geyser leak",
+    },
+    {
+      category: "Hostel",
+      status: "Escalated",
+      priority: "High",
+      is_overdue: true,
+      campus_zone: "Hostel Block B",
+      description: "water leak",
+    },
   ]);
   assert.equal(pred.overallRiskLevel, "High");
   assert.equal(pred.predictions[0].category, "Hostel");
@@ -132,25 +151,41 @@ test("NLP engine classifies complaints, calculates priority matrix, duplicates, 
 // 3. LIVE API, RBAC & SECURITY HEADERS TESTS
 // ===============================
 
+interface ApiErrorPayload {
+  success: boolean;
+  code: string;
+  message: string;
+  details: unknown[];
+}
+
+interface AuthResponsePayload {
+  accessToken: string;
+  refreshToken: string;
+  user: { role: string };
+}
+
 test("Live Express API enforces headers, CORS, RBAC, PII redaction, token rotation, SSRF & upload guards", async (t) => {
-  const mongoose = require("mongoose");
-  const app = require("../server");
-  const { User } = require("../models");
+  const { default: app } = await import("../server");
+  const { User } = await import("../models");
 
   // Wait for MongoDB connection up to 5s
   for (let i = 0; i < 25 && mongoose.connection.readyState !== 1; i += 1) {
     await new Promise((r) => setTimeout(r, 200));
   }
-  assert.equal(mongoose.connection.readyState, 1, "MongoDB must be connected for API integration tests");
+  assert.equal(
+    mongoose.connection.readyState,
+    1,
+    "MongoDB must be connected for API integration tests"
+  );
 
   const server = http.createServer(app);
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
   const baseUrl = `http://127.0.0.1:${port}`;
 
   t.after(async () => {
     await User.deleteOne({ email: "locktest@campus.edu" }).catch(() => {});
-    await new Promise((resolve) => server.close(resolve));
+    await new Promise<void>((resolve) => server.close(() => resolve()));
     await mongoose.disconnect();
   });
 
@@ -164,24 +199,24 @@ test("Live Express API enforces headers, CORS, RBAC, PII redaction, token rotati
 
   const liveRes = await fetch(`${baseUrl}/api/health/live`);
   assert.equal(liveRes.status, 200);
-  assert.equal((await liveRes.json()).status, "alive");
+  assert.equal(((await liveRes.json()) as { status: string }).status, "alive");
 
   const readyRes = await fetch(`${baseUrl}/api/health/ready`);
   assert.equal(readyRes.status, 200);
-  assert.equal((await readyRes.json()).status, "ready");
+  assert.equal(((await readyRes.json()) as { status: string }).status, "ready");
 
   const badCorsRes = await fetch(`${baseUrl}/health`, {
     headers: { Origin: "https://evil.example.com" },
   });
   assert.equal(badCorsRes.status, 403);
-  const badCorsBody = await badCorsRes.json();
+  const badCorsBody = (await badCorsRes.json()) as ApiErrorPayload;
   assert.equal(badCorsBody.success, false);
   assert.equal(badCorsBody.code, "CORS_FORBIDDEN");
 
   // 2) Unauthenticated RBAC & PII redaction
   const unauthDelete = await fetch(`${baseUrl}/api/complaints/C001`, { method: "DELETE" });
   assert.equal(unauthDelete.status, 401);
-  const unauthBody = await unauthDelete.json();
+  const unauthBody = (await unauthDelete.json()) as ApiErrorPayload;
   assert.equal(unauthBody.success, false);
   assert.equal(unauthBody.code, "AUTH_ERROR");
   assert.ok(Array.isArray(unauthBody.details));
@@ -191,7 +226,10 @@ test("Live Express API enforces headers, CORS, RBAC, PII redaction, token rotati
 
   const unauthList = await fetch(`${baseUrl}/api/complaints`);
   assert.equal(unauthList.status, 200);
-  const publicTickets = await unauthList.json();
+  const publicTickets = (await unauthList.json()) as Array<{
+    student_email: string;
+    student_phone?: string;
+  }>;
   assert.ok(publicTickets.length > 0);
   for (const ticket of publicTickets) {
     assert.equal(ticket.student_email, "");
@@ -205,7 +243,7 @@ test("Live Express API enforces headers, CORS, RBAC, PII redaction, token rotati
     body: JSON.stringify({ email: "student@campus.edu", password: "Password@123" }),
   });
   assert.equal(stuLogin.status, 200);
-  const stuData = await stuLogin.json();
+  const stuData = (await stuLogin.json()) as AuthResponsePayload;
   assert.equal(stuData.user.role, "Student");
 
   const stuDeleteAttempt = await fetch(`${baseUrl}/api/complaints/C001`, {
@@ -226,7 +264,7 @@ test("Live Express API enforces headers, CORS, RBAC, PII redaction, token rotati
     body: JSON.stringify({ refreshToken: stuData.refreshToken }),
   });
   assert.equal(refreshRes.status, 200);
-  const rotated = await refreshRes.json();
+  const rotated = (await refreshRes.json()) as { accessToken: string; refreshToken: string };
   assert.ok(rotated.accessToken);
   assert.ok(rotated.refreshToken);
 
@@ -244,7 +282,7 @@ test("Live Express API enforces headers, CORS, RBAC, PII redaction, token rotati
     body: JSON.stringify({ email: "admin@campus.edu", password: "Password@123" }),
   });
   assert.equal(admLogin.status, 200);
-  const admData = await admLogin.json();
+  const admData = (await admLogin.json()) as AuthResponsePayload;
   const admHeaders = {
     "Content-Type": "application/json",
     Authorization: `Bearer ${admData.accessToken}`,
@@ -262,14 +300,18 @@ test("Live Express API enforces headers, CORS, RBAC, PII redaction, token rotati
     }),
   });
   assert.equal(ssrfConfigRes.status, 400);
-  const ssrfBody = await ssrfConfigRes.json();
+  const ssrfBody = (await ssrfConfigRes.json()) as ApiErrorPayload;
   assert.equal(ssrfBody.success, false);
   assert.equal(ssrfBody.code, "VALIDATION_ERROR");
   assert.ok(Array.isArray(ssrfBody.details) && ssrfBody.details.length >= 1);
 
   // Spoofed upload test
   const spoofForm = new FormData();
-  spoofForm.append("files", new Blob(["<script>alert(1)</script>"], { type: "image/png" }), "evil.png");
+  spoofForm.append(
+    "files",
+    new Blob(["<script>alert(1)</script>"], { type: "image/png" }),
+    "evil.png"
+  );
   const spoofUpload = await fetch(`${baseUrl}/api/upload`, {
     method: "POST",
     body: spoofForm,
@@ -285,7 +327,7 @@ test("Live Express API enforces headers, CORS, RBAC, PII redaction, token rotati
     body: validForm,
   });
   assert.equal(validUpload.status, 201);
-  const uploadedJson = await validUpload.json();
+  const uploadedJson = (await validUpload.json()) as { files: Array<{ filename: string }> };
   assert.equal(uploadedJson.files.length, 1);
   const uploadedFilePath = path.join(__dirname, "..", "uploads", uploadedJson.files[0].filename);
   if (fs.existsSync(uploadedFilePath)) fs.unlinkSync(uploadedFilePath);
@@ -303,13 +345,25 @@ test("Live Express API enforces headers, CORS, RBAC, PII redaction, token rotati
       severity: 4,
       impact: 3,
       attachments: [
-        { filename: "evil", originalName: "evil.html", mimeType: "text/html", size: 10, url: "javascript:alert(1)" },
-        { filename: "ok.png", originalName: "ok.png", mimeType: "image/png", size: 100, url: "/uploads/ok.png" },
+        {
+          filename: "evil",
+          originalName: "evil.html",
+          mimeType: "text/html",
+          size: 10,
+          url: "javascript:alert(1)",
+        },
+        {
+          filename: "ok.png",
+          originalName: "ok.png",
+          mimeType: "image/png",
+          size: 100,
+          url: "/uploads/ok.png",
+        },
       ],
     }),
   });
   assert.equal(createRes.status, 201);
-  const createdDoc = await createRes.json();
+  const createdDoc = (await createRes.json()) as { attachments: Array<{ url: string }> };
   assert.equal(createdDoc.attachments.length, 1);
   assert.equal(createdDoc.attachments[0].url, "/uploads/ok.png");
 
@@ -328,16 +382,23 @@ test("Live Express API enforces headers, CORS, RBAC, PII redaction, token rotati
       "Content-Type": "application/json",
       Authorization: `Bearer ${stuData.accessToken}`,
     },
-    body: JSON.stringify({ author: "Fake Admin", role: "Administrator", message: "Legit follow-up" }),
+    body: JSON.stringify({
+      author: "Fake Admin",
+      role: "Administrator",
+      message: "Legit follow-up",
+    }),
   });
   assert.equal(stuComment.status, 201);
-  const commentedDoc = await stuComment.json();
-  assert.equal(commentedDoc.comments.at(-1).role, "Student");
+  const commentedDoc = (await stuComment.json()) as { comments: Array<{ role: string }> };
+  assert.equal(commentedDoc.comments.at(-1)?.role, "Student");
 
   // Unauthenticated config must not expose webhook URLs or ERP endpoints
   const publicCfgRes = await fetch(`${baseUrl}/api/config`);
   assert.equal(publicCfgRes.status, 200);
-  const publicCfg = await publicCfgRes.json();
+  const publicCfg = (await publicCfgRes.json()) as {
+    erpIntegration?: unknown;
+    notificationChannels: { emailWebhookUrl?: unknown };
+  };
   assert.equal(publicCfg.erpIntegration, undefined);
   assert.equal(publicCfg.notificationChannels.emailWebhookUrl, undefined);
 
@@ -365,7 +426,7 @@ test("Live Express API enforces headers, CORS, RBAC, PII redaction, token rotati
     body: JSON.stringify({ reason: "Issue recurred during verification" }),
   });
   assert.equal(reopenRes.status, 200);
-  const reopenedDoc = await reopenRes.json();
+  const reopenedDoc = (await reopenRes.json()) as { reopen_count: number };
   assert.equal(reopenedDoc.reopen_count, 1);
 
   const delRes = await fetch(`${baseUrl}/api/complaints/C999`, {

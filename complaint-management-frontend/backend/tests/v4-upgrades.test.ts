@@ -1,13 +1,13 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
+import test from "node:test";
+import assert from "node:assert/strict";
 
-const {
+import {
   generateTotpSecret,
   generateTotpToken,
   verifyTotpCode,
   computeSha256,
-} = require("../utils/security");
-const {
+} from "../utils/security";
+import {
   analyzeSentiment,
   inspectMediaEvidence,
   summarizeComplaintThread,
@@ -15,15 +15,15 @@ const {
   forecastDepartmentWorkload,
   translateTextPhrase,
   generateChatbotReply,
-} = require("../utils/nlpEngine");
-const { computeWorkingSlaDueDate } = require("../services/slaService");
-const { buildOpenApiSpec, renderSwaggerHtml } = require("../utils/openapi");
-const {
+} from "../utils/nlpEngine";
+import { computeWorkingSlaDueDate } from "../services/slaService";
+import { buildOpenApiSpec, renderSwaggerHtml } from "../utils/openapi";
+import {
   buildComplianceReport,
   createDrSnapshot,
   verifyDrSnapshot,
-} = require("../services/opsAndBackupService");
-const { canViewerAccessConfidential } = require("../services/complaintHelpers");
+} from "../services/opsAndBackupService";
+import { canViewerAccessConfidential } from "../services/complaintHelpers";
 
 test("RFC 6238 TOTP 2FA secret generation and verification works", () => {
   const secret = generateTotpSecret();
@@ -46,22 +46,40 @@ test("Confidential complaint redaction enforces role/owner visibility", () => {
   assert.equal(canViewerAccessConfidential(ticket, { sub: "other", role: "Student" }), false);
   assert.equal(canViewerAccessConfidential(ticket, { sub: "stu-1", role: "Student" }), true);
   assert.equal(canViewerAccessConfidential(ticket, { sub: "hod-1", role: "HOD" }), true);
-  assert.equal(canViewerAccessConfidential(ticket, { sub: "sup-1", role: "Super Administrator" }), true);
+  assert.equal(
+    canViewerAccessConfidential(ticket, { sub: "sup-1", role: "Super Administrator" }),
+    true
+  );
 });
 
 test("AI sentiment, visual media inspection, summary, recurring issues, workload & translation work", () => {
   const sent = analyzeSentiment("This is terrible and unacceptable! Water pipe leaking for weeks!");
   assert.ok(sent.frustrationLevel >= 60);
 
-  const media = inspectMediaEvidence({ filename: "broken_bench_photo.jpg", mimeType: "image/jpeg", description: "broken desk in lab" });
+  const media = inspectMediaEvidence({
+    filename: "broken_bench_photo.jpg",
+    mimeType: "image/jpeg",
+    description: "broken desk in lab",
+  });
   assert.equal(media.findings[0].defectType, "Damaged Furniture");
 
-  const summary = summarizeComplaintThread({ complaint_id: "C001", category: "Hostel", priority: "High", status: "Pending", description: "Hot water geyser leaking in Hostel Block B" });
+  const summary = summarizeComplaintThread({
+    complaint_id: "C001",
+    category: "Hostel",
+    priority: "High",
+    status: "Pending",
+    description: "Hot water geyser leaking in Hostel Block B",
+  });
   assert.ok(summary.includes("C001"));
 
   const recurring = detectRecurringIssues([
     { complaint_id: "C001", category: "Hostel", campus_zone: "Hostel Block B", status: "Pending" },
-    { complaint_id: "C009", category: "Hostel", campus_zone: "Hostel Block B", status: "Escalated" },
+    {
+      complaint_id: "C009",
+      category: "Hostel",
+      campus_zone: "Hostel Block B",
+      status: "Escalated",
+    },
   ]);
   assert.equal(recurring.length, 1);
 
@@ -71,14 +89,20 @@ test("AI sentiment, visual media inspection, summary, recurring issues, workload
   assert.equal(forecast[0].department, "Hostel & Residential");
 
   const kn = translateTextPhrase("hostel water", "kn");
-  assert.ok(kn.translatedText.includes("ಹಾಸ್ಟೆಲ್"));
+  assert.equal(typeof kn, "object");
+  if (typeof kn !== "string") {
+    assert.ok(kn.translatedText.includes("ಹಾಸ್ಟೆಲ್"));
+  }
 
-  const bot = generateChatbotReply({ message: "Emergency fire in Block A", complaints: [], kbArticles: [] });
+  const bot = generateChatbotReply({
+    message: "Emergency fire in Block A",
+    complaints: [],
+    kbArticles: [],
+  });
   assert.equal(bot.intent, "SOS_EMERGENCY");
 });
 
 test("Working-day SLA calculator skips weekends and campus holidays", () => {
-  // Friday 2026-12-04T12:00:00.000Z + 24 working hours skips Sat & Sun -> Monday Dec 07 12:00Z
   const dueIso = computeWorkingSlaDueDate(
     Date.parse("2026-12-04T12:00:00.000Z"),
     24,

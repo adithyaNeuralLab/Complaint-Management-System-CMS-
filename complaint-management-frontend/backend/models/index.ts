@@ -1,6 +1,6 @@
-const mongoose = require("mongoose");
+import mongoose, { type HydratedDocument, type Model, type Types } from "mongoose";
 
-const ROLES = [
+export const ROLES = [
   "Student",
   "Parent",
   "Faculty",
@@ -8,9 +8,347 @@ const ROLES = [
   "HOD",
   "Administrator",
   "Super Administrator",
-];
+] as const;
 
-const sessionEntrySchema = new mongoose.Schema(
+export type Role = (typeof ROLES)[number];
+
+export interface ISessionEntry {
+  sessionId: string;
+  device: string;
+  ip: string;
+  userAgent: string;
+  loginAt: string;
+  lastActiveAt: string;
+  suspicious: boolean;
+}
+
+export interface IUser {
+  name: string;
+  email: string;
+  passwordHash: string;
+  role: Role;
+  department: string;
+  campusId: string;
+  studentOrStaffId: string;
+  phone: string;
+  whatsapp: string;
+  isAvailable: boolean;
+  failedLoginAttempts: number;
+  lockUntil: Date | null;
+  refreshTokens: string[];
+  ssoProvider: "local" | "google" | "microsoft";
+  twoFactorEnabled: boolean;
+  twoFactorSecret: string;
+  twoFactorBackupCodes: string[];
+  activeSessions: ISessionEntry[];
+}
+
+export interface IHistoryEntry {
+  action: string;
+  status: string;
+  note: string;
+  actor: string;
+  timestamp: string;
+}
+
+export interface IComment {
+  _id?: Types.ObjectId;
+  author: string;
+  role: string;
+  message: string;
+  created_at: string;
+}
+
+export interface IAttachment {
+  filename: string;
+  originalName: string;
+  mimeType: string;
+  size: number;
+  url: string;
+  uploadedAt: string;
+  sha256: string;
+  version: number;
+  accessLevel: "public" | "internal" | "restricted";
+  aiMediaTags: string[];
+}
+
+export interface ISubtask {
+  _id?: Types.ObjectId;
+  title: string;
+  assignee: string;
+  status: "Pending" | "In Progress" | "Done";
+  updatedAt: string;
+}
+
+export interface IComplaint {
+  complaint_id: string;
+  tracking_token: string;
+  reporter_user_id: string;
+  reporter_role: string;
+  is_anonymous: boolean;
+  anon_alias: string;
+  is_emergency: boolean;
+  sos_type: string;
+  is_confidential: boolean;
+  campusId: string;
+  parent_consent_enabled: boolean;
+  parent_access_code?: string;
+  asset_id: string;
+  estimated_cost: number;
+  student_name: string;
+  student_id: string;
+  student_email: string;
+  student_phone: string;
+  category: string;
+  department: string;
+  campus_zone: string;
+  location: string;
+  description: string;
+  urgency: number;
+  severity: number;
+  impact: number;
+  priority_score: number;
+  priority: string;
+  status: string;
+  assigned_to: string;
+  assigned_user_email?: string;
+  date_submitted: string;
+  resolution_date: string | null;
+  sla_hours: number;
+  sla_due_at: string;
+  is_overdue: boolean;
+  sla_reminded: boolean;
+  ai_classification?: {
+    suggestedCategory: string;
+    confidence: number;
+    keywords: string[];
+  };
+  sentiment?: {
+    label: string;
+    score: number;
+    frustrationLevel: number;
+    emotionIndicators: string[];
+  };
+  ai_summary: string;
+  ai_media_findings: string[];
+  e_signature?: {
+    signedBy: string;
+    role: string;
+    signedAt: string;
+    signatureHash: string;
+    statement: string;
+  };
+  subtasks: ISubtask[];
+  attachments: IAttachment[];
+  reopen_count: number;
+  upvote_count: number;
+  upvoted_by?: string[];
+  approval?: {
+    required: boolean;
+    status: "None" | "Pending HOD Approval" | "Approved" | "Rejected";
+    requestedBy?: string;
+    reviewedBy?: string;
+    targetDepartment?: string;
+    note?: string;
+    updatedAt?: string;
+  };
+  feedback: string | null;
+  rating: number | null;
+  survey?: {
+    overall: number | null;
+    speed: number | null;
+    quality: number | null;
+    courtesy: number | null;
+    comment: string;
+    submittedAt: string;
+  };
+  is_archived: boolean;
+  archived_at: string | null;
+  history: IHistoryEntry[];
+  comments: IComment[];
+}
+
+export interface IKnowledgeArticle {
+  title: string;
+  title_kn: string;
+  category: string;
+  tags: string[];
+  summary: string;
+  summary_kn: string;
+  steps: string[];
+  helpfulCount: number;
+  createdBy: string;
+}
+
+export interface INotificationLog {
+  recipientRole: string;
+  recipientEmail: string;
+  recipientPhone: string;
+  channel: "In-App" | "Email" | "SMS" | "WhatsApp" | "Push";
+  event: string;
+  ticketId: string;
+  subject: string;
+  message: string;
+  status: string;
+  read: boolean;
+}
+
+export interface IAuditLog {
+  actorId: string;
+  actorEmail: string;
+  actorRole: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  details: string;
+  ip: string;
+}
+
+export interface IDepartmentSpec {
+  name: string;
+  category: string;
+  coordinator: string;
+  hod: string;
+  zone: string;
+}
+
+export interface ISlaEscalationPolicy {
+  level: number;
+  afterHoursOverdue: number;
+  notifyRole: string;
+  autoEscalateStatus: boolean;
+}
+
+export interface ICampusEntry {
+  campusId: string;
+  name: string;
+  code: string;
+  city: string;
+  activeStudents: number;
+  status: string;
+}
+
+export interface ISystemConfig {
+  key: string;
+  categories: string[];
+  priorities: string[];
+  workflowStages: string[];
+  departments: IDepartmentSpec[];
+  slaHoursByPriority: {
+    High: number;
+    Medium: number;
+    Low: number;
+    [key: string]: number;
+  };
+  retentionDays: number;
+  scheduledReports?: {
+    enabled: boolean;
+    frequency: "Daily" | "Weekly" | "Monthly";
+    recipients: string[];
+    lastRunAt?: string;
+  };
+  notificationChannels?: {
+    emailEnabled: boolean;
+    smsEnabled: boolean;
+    whatsappEnabled: boolean;
+    emailWebhookUrl?: string;
+    smsGatewayUrl?: string;
+    whatsappWebhookUrl?: string;
+  };
+  erpIntegration?: {
+    enabled: boolean;
+    providerName: string;
+    endpointUrl: string;
+    emailService: string;
+    lastSyncAt?: string;
+    syncedRecords?: number;
+  };
+  workingDays?: string[];
+  holidays?: string[];
+  slaEscalationPolicies?: ISlaEscalationPolicy[];
+  campuses?: ICampusEntry[];
+  ssoSettings?: {
+    googleEnabled: boolean;
+    microsoftEnabled: boolean;
+    allowedDomain: string;
+  };
+}
+
+export interface IAppointment {
+  ticketId: string;
+  studentName: string;
+  studentEmail: string;
+  officerName: string;
+  officerRole: string;
+  department: string;
+  scheduledDate: string;
+  timeSlot: string;
+  mode: "In-Person" | "Video Call" | "Counselling";
+  status: "Scheduled" | "Completed" | "Cancelled";
+  agenda: string;
+  minutes: string;
+  actionItems: string[];
+  campusId: string;
+}
+
+export interface ICampusAsset {
+  assetCode: string;
+  name: string;
+  category: string;
+  department: string;
+  location: string;
+  zone: string;
+  campusId: string;
+  warrantyUntil: string;
+  status: "Operational" | "Needs Service" | "Under Repair" | "Retired";
+  lastMaintainedAt: string;
+  nextServiceAt: string;
+  repairCostTotal: number;
+  notes: string;
+}
+
+export interface IBudgetEntry {
+  department: string;
+  campusId: string;
+  fiscalYear: string;
+  allocatedAmount: number;
+  spentAmount: number;
+  ticketId: string;
+  description: string;
+  approvedBy: string;
+  eSignatureHash: string;
+}
+
+export interface IPollOption {
+  label: string;
+  votes: number;
+}
+
+export interface IPollSuggestion {
+  type: "poll" | "suggestion";
+  title: string;
+  description: string;
+  category: string;
+  campusId: string;
+  options: IPollOption[];
+  votedBy: string[];
+  upvotes: number;
+  status: "Open" | "Under Review" | "Planned" | "Implemented";
+  authorName: string;
+}
+
+export type UserDocument = HydratedDocument<IUser>;
+export type ComplaintDocument = HydratedDocument<IComplaint>;
+export type KnowledgeArticleDocument = HydratedDocument<IKnowledgeArticle>;
+export type NotificationLogDocument = HydratedDocument<INotificationLog>;
+export type AuditLogDocument = HydratedDocument<IAuditLog>;
+export type SystemConfigDocument = HydratedDocument<ISystemConfig>;
+export type AppointmentDocument = HydratedDocument<IAppointment>;
+export type CampusAssetDocument = HydratedDocument<ICampusAsset>;
+export type BudgetEntryDocument = HydratedDocument<IBudgetEntry>;
+export type PollSuggestionDocument = HydratedDocument<IPollSuggestion>;
+
+const sessionEntrySchema = new mongoose.Schema<ISessionEntry>(
   {
     sessionId: { type: String, required: true },
     device: { type: String, default: "Web Browser" },
@@ -23,7 +361,7 @@ const sessionEntrySchema = new mongoose.Schema(
   { _id: false }
 );
 
-const userSchema = new mongoose.Schema(
+const userSchema = new mongoose.Schema<IUser>(
   {
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
@@ -47,7 +385,7 @@ const userSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-const historyEntrySchema = new mongoose.Schema(
+const historyEntrySchema = new mongoose.Schema<IHistoryEntry>(
   {
     action: { type: String, required: true },
     status: { type: String, default: "" },
@@ -58,7 +396,7 @@ const historyEntrySchema = new mongoose.Schema(
   { _id: false }
 );
 
-const commentSchema = new mongoose.Schema(
+const commentSchema = new mongoose.Schema<IComment>(
   {
     author: { type: String, required: true, trim: true },
     role: { type: String, default: "Staff" },
@@ -68,7 +406,7 @@ const commentSchema = new mongoose.Schema(
   { _id: true }
 );
 
-const attachmentSchema = new mongoose.Schema(
+const attachmentSchema = new mongoose.Schema<IAttachment>(
   {
     filename: { type: String, required: true },
     originalName: { type: String, required: true },
@@ -88,7 +426,7 @@ const attachmentSchema = new mongoose.Schema(
   { _id: false }
 );
 
-const subtaskSchema = new mongoose.Schema(
+const subtaskSchema = new mongoose.Schema<ISubtask>(
   {
     title: { type: String, required: true, trim: true },
     assignee: { type: String, default: "" },
@@ -98,7 +436,7 @@ const subtaskSchema = new mongoose.Schema(
   { _id: true }
 );
 
-const complaintSchema = new mongoose.Schema(
+const complaintSchema = new mongoose.Schema<IComplaint>(
   {
     complaint_id: { type: String, required: true, unique: true, trim: true },
     tracking_token: { type: String, default: "" },
@@ -193,7 +531,7 @@ const complaintSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-const knowledgeArticleSchema = new mongoose.Schema(
+const knowledgeArticleSchema = new mongoose.Schema<IKnowledgeArticle>(
   {
     title: { type: String, required: true, trim: true },
     title_kn: { type: String, default: "" },
@@ -208,7 +546,7 @@ const knowledgeArticleSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-const notificationLogSchema = new mongoose.Schema(
+const notificationLogSchema = new mongoose.Schema<INotificationLog>(
   {
     recipientRole: { type: String, default: "All" },
     recipientEmail: { type: String, default: "" },
@@ -228,7 +566,7 @@ const notificationLogSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-const auditLogSchema = new mongoose.Schema(
+const auditLogSchema = new mongoose.Schema<IAuditLog>(
   {
     actorId: { type: String, default: "anonymous" },
     actorEmail: { type: String, default: "" },
@@ -242,7 +580,7 @@ const auditLogSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-const systemConfigSchema = new mongoose.Schema(
+const systemConfigSchema = new mongoose.Schema<ISystemConfig>(
   {
     key: { type: String, unique: true, default: "default" },
     categories: { type: [String], default: [] },
@@ -309,7 +647,12 @@ const systemConfigSchema = new mongoose.Schema(
         },
       ],
       default: [
-        { level: 1, afterHoursOverdue: 0, notifyRole: "Department Coordinator", autoEscalateStatus: false },
+        {
+          level: 1,
+          afterHoursOverdue: 0,
+          notifyRole: "Department Coordinator",
+          autoEscalateStatus: false,
+        },
         { level: 2, afterHoursOverdue: 12, notifyRole: "HOD", autoEscalateStatus: true },
         { level: 3, afterHoursOverdue: 36, notifyRole: "Administrator", autoEscalateStatus: true },
       ],
@@ -326,9 +669,30 @@ const systemConfigSchema = new mongoose.Schema(
         },
       ],
       default: [
-        { campusId: "MAIN-BLR", name: "Main Engineering Campus", code: "BLR-01", city: "Bengaluru", activeStudents: 4800, status: "Operational" },
-        { campusId: "NORTH-BLR", name: "North Research & Hostel Campus", code: "BLR-02", city: "Bengaluru", activeStudents: 2150, status: "Operational" },
-        { campusId: "MYS-EXT", name: "Mysuru Innovation Extension", code: "MYS-01", city: "Mysuru", activeStudents: 1200, status: "Operational" },
+        {
+          campusId: "MAIN-BLR",
+          name: "Main Engineering Campus",
+          code: "BLR-01",
+          city: "Bengaluru",
+          activeStudents: 4800,
+          status: "Operational",
+        },
+        {
+          campusId: "NORTH-BLR",
+          name: "North Research & Hostel Campus",
+          code: "BLR-02",
+          city: "Bengaluru",
+          activeStudents: 2150,
+          status: "Operational",
+        },
+        {
+          campusId: "MYS-EXT",
+          name: "Mysuru Innovation Extension",
+          code: "MYS-01",
+          city: "Mysuru",
+          activeStudents: 1200,
+          status: "Operational",
+        },
       ],
     },
     ssoSettings: {
@@ -340,7 +704,7 @@ const systemConfigSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-const appointmentSchema = new mongoose.Schema(
+const appointmentSchema = new mongoose.Schema<IAppointment>(
   {
     ticketId: { type: String, default: "" },
     studentName: { type: String, required: true },
@@ -360,7 +724,7 @@ const appointmentSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-const campusAssetSchema = new mongoose.Schema(
+const campusAssetSchema = new mongoose.Schema<ICampusAsset>(
   {
     assetCode: { type: String, required: true, unique: true, trim: true },
     name: { type: String, required: true, trim: true },
@@ -370,7 +734,11 @@ const campusAssetSchema = new mongoose.Schema(
     zone: { type: String, default: "Academic Block A" },
     campusId: { type: String, default: "MAIN-BLR" },
     warrantyUntil: { type: String, default: "" },
-    status: { type: String, enum: ["Operational", "Needs Service", "Under Repair", "Retired"], default: "Operational" },
+    status: {
+      type: String,
+      enum: ["Operational", "Needs Service", "Under Repair", "Retired"],
+      default: "Operational",
+    },
     lastMaintainedAt: { type: String, default: "" },
     nextServiceAt: { type: String, default: "" },
     repairCostTotal: { type: Number, default: 0 },
@@ -379,7 +747,7 @@ const campusAssetSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-const budgetEntrySchema = new mongoose.Schema(
+const budgetEntrySchema = new mongoose.Schema<IBudgetEntry>(
   {
     department: { type: String, required: true },
     campusId: { type: String, default: "MAIN-BLR" },
@@ -394,7 +762,7 @@ const budgetEntrySchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-const pollSuggestionSchema = new mongoose.Schema(
+const pollSuggestionSchema = new mongoose.Schema<IPollSuggestion>(
   {
     type: { type: String, enum: ["poll", "suggestion"], default: "suggestion" },
     title: { type: String, required: true, trim: true },
@@ -412,22 +780,79 @@ const pollSuggestionSchema = new mongoose.Schema(
     },
     votedBy: { type: [String], default: [] },
     upvotes: { type: Number, default: 1 },
-    status: { type: String, enum: ["Open", "Under Review", "Planned", "Implemented"], default: "Open" },
+    status: {
+      type: String,
+      enum: ["Open", "Under Review", "Planned", "Implemented"],
+      default: "Open",
+    },
     authorName: { type: String, default: "Student" },
   },
   { timestamps: true }
 );
 
-module.exports = {
+export const User: Model<IUser> =
+  (mongoose.models.User as Model<IUser> | undefined) || mongoose.model<IUser>("User", userSchema);
+
+export const Complaint: Model<IComplaint> =
+  (mongoose.models.Complaint as Model<IComplaint> | undefined) ||
+  mongoose.model<IComplaint>("Complaint", complaintSchema);
+
+export const KnowledgeArticle: Model<IKnowledgeArticle> =
+  (mongoose.models.KnowledgeArticle as Model<IKnowledgeArticle> | undefined) ||
+  mongoose.model<IKnowledgeArticle>("KnowledgeArticle", knowledgeArticleSchema);
+
+export const NotificationLog: Model<INotificationLog> =
+  (mongoose.models.NotificationLog as Model<INotificationLog> | undefined) ||
+  mongoose.model<INotificationLog>("NotificationLog", notificationLogSchema);
+
+export const AuditLog: Model<IAuditLog> =
+  (mongoose.models.AuditLog as Model<IAuditLog> | undefined) ||
+  mongoose.model<IAuditLog>("AuditLog", auditLogSchema);
+
+export const SystemConfig: Model<ISystemConfig> =
+  (mongoose.models.SystemConfig as Model<ISystemConfig> | undefined) ||
+  mongoose.model<ISystemConfig>("SystemConfig", systemConfigSchema);
+
+export const Appointment: Model<IAppointment> =
+  (mongoose.models.Appointment as Model<IAppointment> | undefined) ||
+  mongoose.model<IAppointment>("Appointment", appointmentSchema);
+
+export const CampusAsset: Model<ICampusAsset> =
+  (mongoose.models.CampusAsset as Model<ICampusAsset> | undefined) ||
+  mongoose.model<ICampusAsset>("CampusAsset", campusAssetSchema);
+
+export const BudgetEntry: Model<IBudgetEntry> =
+  (mongoose.models.BudgetEntry as Model<IBudgetEntry> | undefined) ||
+  mongoose.model<IBudgetEntry>("BudgetEntry", budgetEntrySchema);
+
+export const PollSuggestion: Model<IPollSuggestion> =
+  (mongoose.models.PollSuggestion as Model<IPollSuggestion> | undefined) ||
+  mongoose.model<IPollSuggestion>("PollSuggestion", pollSuggestionSchema);
+
+export interface BackendModels {
+  ROLES: typeof ROLES;
+  User: typeof User;
+  Complaint: typeof Complaint;
+  KnowledgeArticle: typeof KnowledgeArticle;
+  NotificationLog: typeof NotificationLog;
+  AuditLog: typeof AuditLog;
+  SystemConfig: typeof SystemConfig;
+  Appointment: typeof Appointment;
+  CampusAsset: typeof CampusAsset;
+  BudgetEntry: typeof BudgetEntry;
+  PollSuggestion: typeof PollSuggestion;
+}
+
+export const models: BackendModels = {
   ROLES,
-  User: mongoose.model("User", userSchema),
-  Complaint: mongoose.model("Complaint", complaintSchema),
-  KnowledgeArticle: mongoose.model("KnowledgeArticle", knowledgeArticleSchema),
-  NotificationLog: mongoose.model("NotificationLog", notificationLogSchema),
-  AuditLog: mongoose.model("AuditLog", auditLogSchema),
-  SystemConfig: mongoose.model("SystemConfig", systemConfigSchema),
-  Appointment: mongoose.model("Appointment", appointmentSchema),
-  CampusAsset: mongoose.model("CampusAsset", campusAssetSchema),
-  BudgetEntry: mongoose.model("BudgetEntry", budgetEntrySchema),
-  PollSuggestion: mongoose.model("PollSuggestion", pollSuggestionSchema),
+  User,
+  Complaint,
+  KnowledgeArticle,
+  NotificationLog,
+  AuditLog,
+  SystemConfig,
+  Appointment,
+  CampusAsset,
+  BudgetEntry,
+  PollSuggestion,
 };

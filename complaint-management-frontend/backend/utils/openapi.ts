@@ -1,21 +1,55 @@
-function buildOpenApiSpec(baseUrl = "http://localhost:5000") {
+export interface OpenApiSpec {
+  openapi: string;
+  info: {
+    title: string;
+    version: string;
+    description: string;
+  };
+  servers: Array<{ url: string; description: string }>;
+  components: {
+    securitySchemes: Record<string, unknown>;
+    headers: Record<string, unknown>;
+    schemas: Record<string, unknown>;
+  };
+  paths: Record<string, Record<string, unknown>>;
+}
+
+export function buildOpenApiSpec(baseUrl = "http://localhost:5000"): OpenApiSpec {
   const errorResponseRef = { $ref: "#/components/schemas/ErrorResponse" };
   const standardErrors = {
-    400: { description: "Validation error", content: { "application/json": { schema: errorResponseRef } } },
-    401: { description: "Authentication required or invalid token", content: { "application/json": { schema: errorResponseRef } } },
-    403: { description: "Forbidden (RBAC)", content: { "application/json": { schema: errorResponseRef } } },
-    404: { description: "Resource not found", content: { "application/json": { schema: errorResponseRef } } },
-    409: { description: "Conflict", content: { "application/json": { schema: errorResponseRef } } },
-    500: { description: "Internal server error", content: { "application/json": { schema: errorResponseRef } } },
+    400: {
+      description: "Validation error",
+      content: { "application/json": { schema: errorResponseRef } },
+    },
+    401: {
+      description: "Authentication required or invalid token",
+      content: { "application/json": { schema: errorResponseRef } },
+    },
+    403: {
+      description: "Forbidden (RBAC)",
+      content: { "application/json": { schema: errorResponseRef } },
+    },
+    404: {
+      description: "Resource not found",
+      content: { "application/json": { schema: errorResponseRef } },
+    },
+    409: {
+      description: "Conflict",
+      content: { "application/json": { schema: errorResponseRef } },
+    },
+    500: {
+      description: "Internal server error",
+      content: { "application/json": { schema: errorResponseRef } },
+    },
   };
 
   return {
     openapi: "3.0.3",
     info: {
       title: "Smart Campus CMS & Governance Platform API",
-      version: "4.1.0",
+      version: "4.2.0",
       description:
-        "Comprehensive REST & SSE API for AI-driven Grievance Redressal, SOS Emergency Dispatch, SLA Working-Day Escalation, 2FA/SSO Security, Asset/Budget Governance, NBA/NAAC/IQAC Compliance, and Cloud Disaster Recovery. Every response includes an X-Request-Id correlation header and consistent structured errors.",
+        "Comprehensive TypeScript REST & SSE API for AI-driven Grievance Redressal, SOS Emergency Dispatch, SLA Working-Day Escalation, 2FA/SSO Security, Asset/Budget Governance, NBA/NAAC/IQAC Compliance, and Cloud Disaster Recovery. Every response includes an X-Request-Id correlation header and consistent structured errors.",
     },
     servers: [{ url: baseUrl, description: "Campus CMS Server" }],
     components: {
@@ -24,7 +58,8 @@ function buildOpenApiSpec(baseUrl = "http://localhost:5000") {
       },
       headers: {
         XRequestId: {
-          description: "Correlation ID echoed from incoming X-Request-Id header or auto-generated UUIDv4",
+          description:
+            "Correlation ID echoed from incoming X-Request-Id header or auto-generated UUIDv4",
           schema: { type: "string" },
         },
       },
@@ -68,7 +103,7 @@ function buildOpenApiSpec(baseUrl = "http://localhost:5000") {
           properties: {
             status: { type: "string", example: "alive" },
             service: { type: "string", example: "campus-cms-backend" },
-            version: { type: "string", example: "4.1.0" },
+            version: { type: "string", example: "4.2.0" },
             uptimeSeconds: { type: "integer" },
             timestamp: { type: "string", format: "date-time" },
           },
@@ -202,8 +237,11 @@ function buildOpenApiSpec(baseUrl = "http://localhost:5000") {
       },
       "/api/sos": {
         post: {
-          summary: "Trigger Emergency SOS alert",
-          responses: { 201: { description: "Emergency alert dispatched" } },
+          summary: "Trigger Emergency SOS alert (Zod-validated)",
+          responses: {
+            201: { description: "Emergency alert dispatched" },
+            400: standardErrors[400],
+          },
         },
       },
       "/api/public/bulletin": {
@@ -214,8 +252,12 @@ function buildOpenApiSpec(baseUrl = "http://localhost:5000") {
       },
       "/api/parent/track": {
         get: {
-          summary: "Parent/guardian ticket lookup with student consent code",
-          responses: { 200: { description: "Consent-verified status" } },
+          summary: "Parent/guardian ticket lookup with student consent code (Zod-validated)",
+          responses: {
+            200: { description: "Consent-verified status" },
+            400: standardErrors[400],
+            403: standardErrors[403],
+          },
         },
       },
       "/api/ai/chatbot": {
@@ -243,9 +285,13 @@ function buildOpenApiSpec(baseUrl = "http://localhost:5000") {
           responses: { 200: { description: "Appointments" } },
         },
         post: {
-          summary: "Book grievance resolution meeting",
+          summary: "Book grievance resolution meeting (Zod-validated)",
           security: [{ bearerAuth: [] }],
-          responses: { 201: { description: "Booked appointment" } },
+          responses: {
+            201: { description: "Booked appointment" },
+            400: standardErrors[400],
+            401: standardErrors[401],
+          },
         },
       },
       "/api/assets": {
@@ -253,11 +299,29 @@ function buildOpenApiSpec(baseUrl = "http://localhost:5000") {
           summary: "Campus equipment & maintenance asset register",
           responses: { 200: { description: "Assets list" } },
         },
+        post: {
+          summary: "Register new campus asset (Zod-validated)",
+          security: [{ bearerAuth: [] }],
+          responses: {
+            201: { description: "Created asset" },
+            400: standardErrors[400],
+            403: standardErrors[403],
+          },
+        },
       },
       "/api/budgets": {
         get: {
           summary: "Department maintenance budgets & expenditure",
           responses: { 200: { description: "Budget entries" } },
+        },
+        post: {
+          summary: "Log department budget allocation with e-signature (Zod-validated)",
+          security: [{ bearerAuth: [] }],
+          responses: {
+            201: { description: "Budget entry logged" },
+            400: standardErrors[400],
+            403: standardErrors[403],
+          },
         },
       },
       "/api/polls": {
@@ -265,18 +329,34 @@ function buildOpenApiSpec(baseUrl = "http://localhost:5000") {
           summary: "Student campus polls & suggestion portal",
           responses: { 200: { description: "Polls & suggestions" } },
         },
+        post: {
+          summary: "Create a campus poll or student suggestion (Zod-validated)",
+          security: [{ bearerAuth: [] }],
+          responses: {
+            201: { description: "Created poll/suggestion" },
+            400: standardErrors[400],
+          },
+        },
       },
       "/api/campuses": {
         get: {
           summary: "Multi-campus platform summary (Super Admin)",
           responses: { 200: { description: "Campus list & metrics" } },
         },
+        post: {
+          summary: "Register additional campus (Zod-validated)",
+          security: [{ bearerAuth: [] }],
+          responses: {
+            201: { description: "Updated campus list" },
+            400: standardErrors[400],
+          },
+        },
       },
       "/api/compliance/report": {
         get: {
           summary: "Generate NAAC / NBA / IQAC institutional compliance report",
           security: [{ bearerAuth: [] }],
-          responses: { 200: { description: "Compliance report" } },
+          responses: { 200: { description: "Compliance report" }, 400: standardErrors[400] },
         },
       },
       "/api/ops/metrics": {
@@ -295,22 +375,25 @@ function buildOpenApiSpec(baseUrl = "http://localhost:5000") {
       },
       "/api/ops/restore": {
         post: {
-          summary: "Verify & restore Disaster Recovery snapshot",
+          summary: "Verify & restore Disaster Recovery snapshot (Zod-validated)",
           security: [{ bearerAuth: [] }],
-          responses: { 200: { description: "Restore summary" } },
+          responses: {
+            200: { description: "Restore summary" },
+            400: standardErrors[400],
+          },
         },
       },
     },
   };
 }
 
-function renderSwaggerHtml(specUrl = "/api/docs/openapi.json") {
+export function renderSwaggerHtml(specUrl = "/api/docs/openapi.json"): string {
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Campus CMS v4.0 — OpenAPI / Swagger Reference</title>
+  <title>Campus CMS v4.2 — OpenAPI / Swagger Reference</title>
   <style>
     body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; margin: 0; padding: 24px; background: #0f172a; color: #e2e8f0; }
     .wrap { max-width: 980px; margin: 0 auto; }
@@ -363,5 +446,3 @@ function renderSwaggerHtml(specUrl = "/api/docs/openapi.json") {
 </body>
 </html>`;
 }
-
-module.exports = { buildOpenApiSpec, renderSwaggerHtml };

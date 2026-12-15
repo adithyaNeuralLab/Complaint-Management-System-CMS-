@@ -1,9 +1,23 @@
-const crypto = require("crypto");
-const { logger } = require("../utils/logger");
+import crypto from "crypto";
+import type { NextFunction, Request, Response } from "express";
+import type { Logger } from "pino";
+import { logger } from "../utils/logger";
+import type { AccessTokenClaims } from "../utils/security";
+
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace Express {
+    interface Request {
+      id?: string;
+      log?: Logger;
+      user?: AccessTokenClaims | null;
+    }
+  }
+}
 
 const SAFE_REQUEST_ID_RE = /^[a-zA-Z0-9._-]{1,128}$/;
 
-function resolveRequestId(req) {
+export function resolveRequestId(req: Pick<Request, "headers">): string {
   const incoming = req.headers["x-request-id"];
   if (typeof incoming === "string") {
     const trimmed = incoming.trim();
@@ -14,16 +28,17 @@ function resolveRequestId(req) {
   return crypto.randomUUID();
 }
 
-function requestLoggerMiddleware(req, res, next) {
+export function requestLoggerMiddleware(req: Request, res: Response, next: NextFunction): void {
   const requestId = resolveRequestId(req);
   req.id = requestId;
   res.setHeader("X-Request-Id", requestId);
 
-  req.log = logger.child({
+  const reqLog = logger.child({
     requestId,
     method: req.method,
     path: req.originalUrl || req.url,
   });
+  req.log = reqLog;
 
   const startNs = process.hrtime.bigint();
 
@@ -39,18 +54,13 @@ function requestLoggerMiddleware(req, res, next) {
     };
 
     if (res.statusCode >= 500) {
-      req.log.error(logPayload, "HTTP request failed");
+      reqLog.error(logPayload, "HTTP request failed");
     } else if (res.statusCode >= 400) {
-      req.log.warn(logPayload, "HTTP request rejected");
+      reqLog.warn(logPayload, "HTTP request rejected");
     } else {
-      req.log.info(logPayload, "HTTP request completed");
+      reqLog.info(logPayload, "HTTP request completed");
     }
   });
 
   next();
 }
-
-module.exports = {
-  requestLoggerMiddleware,
-  resolveRequestId,
-};

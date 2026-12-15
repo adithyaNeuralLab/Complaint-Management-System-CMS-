@@ -1,18 +1,57 @@
 // Real-time Server-Sent Events hub + Multi-channel (Email / SMS / WhatsApp) dispatcher
-const { isSafeExternalUrl } = require("./security");
-const { logger } = require("./logger");
+import type { Request, Response } from "express";
+import type { Model } from "mongoose";
+import type { INotificationLog, ISystemConfig } from "../models";
+import { isSafeExternalUrl } from "./security";
+import { logger } from "./logger";
+
+export interface SseClientResponse {
+  writeHead: (statusCode: number, headers: Record<string, string>) => void;
+  write: (chunk: string) => unknown;
+  end: () => unknown;
+}
+
+export interface SseClientRequest {
+  on: (event: string, listener: () => void) => unknown;
+}
+
+export interface NotificationChannelConfig {
+  emailEnabled?: boolean;
+  smsEnabled?: boolean;
+  whatsappEnabled?: boolean;
+  emailWebhookUrl?: string;
+  smsGatewayUrl?: string;
+  whatsappWebhookUrl?: string;
+}
+
+export interface DispatchNotificationParams {
+  NotificationLog: Model<INotificationLog>;
+  SystemConfig: Model<ISystemConfig>;
+  event: string;
+  ticketId: string;
+  subject: string;
+  message: string;
+  recipientEmail?: string;
+  recipientPhone?: string;
+  recipientRole?: string;
+}
 
 // Maps response stream -> heartbeat interval handle for clean shutdown
-const sseClients = new Map();
+const sseClients = new Map<SseClientResponse, ReturnType<typeof setInterval>>();
 
-function registerSseClient(req, res) {
+export function registerSseClient(
+  req: Request | SseClientRequest,
+  res: Response | SseClientResponse
+): void {
   res.writeHead(200, {
     "Content-Type": "text/event-stream",
     "Cache-Control": "no-cache",
     Connection: "keep-alive",
   });
 
-  res.write(`event: connected\ndata: ${JSON.stringify({ ok: true, ts: new Date().toISOString() })}\n\n`);
+  res.write(
+    `event: connected\ndata: ${JSON.stringify({ ok: true, ts: new Date().toISOString() })}\n\n`
+  );
 
   const heartbeat = setInterval(() => {
     try {
@@ -32,7 +71,7 @@ function registerSseClient(req, res) {
   });
 }
 
-function broadcastEvent(eventName, payload) {
+export function broadcastEvent(eventName: string, payload: unknown): void {
   const message = `event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`;
   for (const [client, heartbeat] of sseClients.entries()) {
     try {
@@ -44,7 +83,7 @@ function broadcastEvent(eventName, payload) {
   }
 }
 
-function closeAllSseClients() {
+export function closeAllSseClients(): number {
   let closed = 0;
   for (const [client, heartbeat] of sseClients.entries()) {
     clearInterval(heartbeat);
@@ -62,11 +101,11 @@ function closeAllSseClients() {
   return closed;
 }
 
-function getActiveSseClientCount() {
+export function getActiveSseClientCount(): number {
   return sseClients.size;
 }
 
-async function dispatchMultiChannelNotification({
+export async function dispatchMultiChannelNotification({
   NotificationLog,
   SystemConfig,
   event,
@@ -76,30 +115,31 @@ async function dispatchMultiChannelNotification({
   recipientEmail = "",
   recipientPhone = "",
   recipientRole = "All",
-}) {
-  let config = null;
+}: DispatchNotificationParams): Promise<unknown[]> {
+  let config: { notificationChannels?: NotificationChannelConfig } | null = null;
   try {
-    config = await SystemConfig.findOne({ key: "default" }).lean();
+    config = (await SystemConfig.findOne({ key: "default" }).lean()) as {
+      notificationChannels?: NotificationChannelConfig;
+    } | null;
   } catch {
     config = null;
   }
 
-  const channelsConfig = config?.notificationChannels || {
+  const channelsConfig: NotificationChannelConfig = config?.notificationChannels || {
     emailEnabled: true,
     smsEnabled: true,
     whatsappEnabled: true,
   };
 
-  const channels = ["In-App"];
+  const channels: Array<"In-App" | "Email" | "SMS" | "WhatsApp"> = ["In-App"];
   if (channelsConfig.emailEnabled) channels.push("Email");
   if (channelsConfig.smsEnabled) channels.push("SMS");
   if (channelsConfig.whatsappEnabled) channels.push("WhatsApp");
 
-  const createdLogs = [];
+  const createdLogs: unknown[] = [];
   for (const channel of channels) {
     let status = channel === "In-App" ? "Delivered" : "Queued (Sandbox)";
 
-    // Optional real webhook delivery if configured by administrator
     const webhookUrl =
       channel === "Email"
         ? channelsConfig.emailWebhookUrl || process.env.EMAIL_WEBHOOK_URL
@@ -160,11 +200,3 @@ async function dispatchMultiChannelNotification({
 
   return createdLogs;
 }
-
-module.exports = {
-  registerSseClient,
-  broadcastEvent,
-  closeAllSseClients,
-  getActiveSseClientCount,
-  dispatchMultiChannelNotification,
-};

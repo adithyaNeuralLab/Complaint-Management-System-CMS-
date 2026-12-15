@@ -1,9 +1,33 @@
-const { ZodError } = require("zod");
-const { AppError, NotFoundError } = require("../utils/errors");
-const { logger } = require("../utils/logger");
-const { formatZodIssues } = require("./validate");
+import type { NextFunction, Request, Response } from "express";
+import { ZodError } from "zod";
+import { AppError, NotFoundError, type ErrorCode, type ErrorDetail } from "../utils/errors";
+import { logger } from "../utils/logger";
+import { formatZodIssues } from "./validate";
 
-function normalizeError(err) {
+export interface NormalizedError {
+  statusCode: number;
+  code: ErrorCode;
+  message: string;
+  details: ErrorDetail[];
+  extraHeaders: Record<string, string>;
+}
+
+interface UnknownErrorShape {
+  name?: string;
+  message?: string;
+  code?: string | number;
+  status?: number;
+  statusCode?: number;
+  type?: string;
+  field?: string;
+  path?: string;
+  retryAfterSeconds?: number;
+  keyPattern?: Record<string, unknown>;
+  keyValue?: Record<string, unknown>;
+  errors?: Record<string, { message?: string; kind?: string }>;
+}
+
+export function normalizeError(err: unknown): NormalizedError {
   if (err instanceof AppError) {
     return {
       statusCode: err.statusCode,
@@ -27,7 +51,9 @@ function normalizeError(err) {
     };
   }
 
-  if (err?.message === "CORS origin not allowed") {
+  const e = (err && typeof err === "object" ? err : {}) as UnknownErrorShape;
+
+  if (e.message === "CORS origin not allowed") {
     return {
       statusCode: 403,
       code: "CORS_FORBIDDEN",
@@ -37,18 +63,19 @@ function normalizeError(err) {
     };
   }
 
-  if (err?.name === "MulterError") {
-    const statusCode = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+  if (e.name === "MulterError") {
+    const statusCode = e.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+    const uploadCode = `UPLOAD_${String(e.code || "ERROR")}` as ErrorCode;
     return {
       statusCode,
-      code: `UPLOAD_${err.code || "ERROR"}`,
-      message: err.message || "File upload rejected",
-      details: err.field ? [{ field: err.field, message: err.message }] : [],
+      code: uploadCode,
+      message: e.message || "File upload rejected",
+      details: e.field ? [{ field: e.field, message: e.message || "Upload error" }] : [],
       extraHeaders: {},
     };
   }
 
-  if (err?.type === "entity.parse.failed" || (err instanceof SyntaxError && err.status === 400)) {
+  if (e.type === "entity.parse.failed" || (err instanceof SyntaxError && e.status === 400)) {
     return {
       statusCode: 400,
       code: "INVALID_JSON",
@@ -58,8 +85,8 @@ function normalizeError(err) {
     };
   }
 
-  if (err?.name === "ValidationError" && err.errors && typeof err.errors === "object") {
-    const details = Object.entries(err.errors).map(([field, val]) => ({
+  if (e.name === "ValidationError" && e.errors && typeof e.errors === "object") {
+    const details: ErrorDetail[] = Object.entries(e.errors).map(([field, val]) => ({
       field,
       message: val?.message || "Invalid value",
       code: val?.kind || "invalid",
@@ -73,18 +100,18 @@ function normalizeError(err) {
     };
   }
 
-  if (err?.name === "CastError") {
+  if (e.name === "CastError") {
     return {
       statusCode: 400,
       code: "INVALID_IDENTIFIER",
-      message: `Invalid identifier for field "${err.path || "id"}"`,
-      details: [{ field: err.path || "id", message: err.message }],
+      message: `Invalid identifier for field "${e.path || "id"}"`,
+      details: [{ field: e.path || "id", message: e.message || "Invalid identifier" }],
       extraHeaders: {},
     };
   }
 
-  if (err?.code === 11000) {
-    const fields = Object.keys(err.keyPattern || err.keyValue || {});
+  if (e.code === 11000) {
+    const fields = Object.keys(e.keyPattern || e.keyValue || {});
     return {
       statusCode: 409,
       code: "CONFLICT",
@@ -100,7 +127,7 @@ function normalizeError(err) {
     };
   }
 
-  if (err?.name === "JsonWebTokenError" || err?.name === "TokenExpiredError") {
+  if (e.name === "JsonWebTokenError" || e.name === "TokenExpiredError") {
     return {
       statusCode: 401,
       code: "AUTH_ERROR",
@@ -112,10 +139,10 @@ function normalizeError(err) {
 
   const isProd = process.env.NODE_ENV === "production";
   const statusCode =
-    Number.isInteger(err?.statusCode) && err.statusCode >= 400 && err.statusCode < 600
-      ? err.statusCode
-      : Number.isInteger(err?.status) && err.status >= 400 && err.status < 600
-        ? err.status
+    typeof e.statusCode === "number" && Number.isInteger(e.statusCode) && e.statusCode >= 400 && e.statusCode < 600
+      ? e.statusCode
+      : typeof e.status === "number" && Number.isInteger(e.status) && e.status >= 400 && e.status < 600
+        ? e.status
         : 500;
 
   return {
@@ -124,22 +151,30 @@ function normalizeError(err) {
     message:
       statusCode >= 500 && isProd
         ? "Internal server error"
-        : err?.message || "Internal server error",
+        : e.message || "Internal server error",
     details: [],
     extraHeaders: {},
   };
 }
 
-function notFoundHandler(req, _res, next) {
+export function notFoundHandler(req: Request, _res: Response, next: NextFunction): void {
   next(new NotFoundError(`Route not found: ${req.method} ${req.originalUrl}`));
 }
 
-function errorHandler(err, req, res, _next) {
+export function errorHandler(
+  err: unknown,
+  req: Request,
+  res: Response,
+  _next: NextFunction
+): void {
   const normalized = normalizeError(err);
   const log = req.log || logger;
 
   if (normalized.statusCode >= 500) {
-    log.error({ err, code: normalized.code, statusCode: normalized.statusCode }, normalized.message);
+    log.error(
+      { err, code: normalized.code, statusCode: normalized.statusCode },
+      normalized.message
+    );
   } else {
     log.warn(
       { code: normalized.code, statusCode: normalized.statusCode, details: normalized.details },
@@ -155,22 +190,22 @@ function errorHandler(err, req, res, _next) {
     return;
   }
 
-  const responseBody = {
+  const responseBody: {
+    success: false;
+    code: ErrorCode;
+    message: string;
+    details: ErrorDetail[];
+    retryAfterSeconds?: number;
+  } = {
     success: false,
     code: normalized.code,
     message: normalized.message,
     details: normalized.details,
   };
 
-  if (err?.retryAfterSeconds) {
+  if (err instanceof AppError && err.retryAfterSeconds) {
     responseBody.retryAfterSeconds = err.retryAfterSeconds;
   }
 
   res.status(normalized.statusCode).json(responseBody);
 }
-
-module.exports = {
-  normalizeError,
-  notFoundHandler,
-  errorHandler,
-};

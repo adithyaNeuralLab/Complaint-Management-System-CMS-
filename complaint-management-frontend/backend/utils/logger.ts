@@ -1,6 +1,6 @@
-const pino = require("pino");
+import pino, { type DestinationStream, type Logger, type LoggerOptions } from "pino";
 
-const REDACT_PATHS = [
+export const REDACT_PATHS: string[] = [
   "password",
   "passwordHash",
   "newPassword",
@@ -38,12 +38,14 @@ const REDACT_PATHS = [
   "headers.cookie",
 ];
 
-function createLogger(overrides = {}) {
+export function createLogger(
+  overrides: LoggerOptions = {},
+  destination?: DestinationStream
+): Logger {
   const defaultLevel =
-    process.env.LOG_LEVEL ||
-    (process.env.NODE_ENV === "test" ? "silent" : "info");
+    process.env.LOG_LEVEL || (process.env.NODE_ENV === "test" ? "silent" : "info");
 
-  return pino({
+  const options: LoggerOptions = {
     name: "campus-cms-api",
     level: defaultLevel,
     timestamp: pino.stdTimeFunctions.isoTime,
@@ -59,13 +61,9 @@ function createLogger(overrides = {}) {
       err: pino.stdSerializers.err,
     },
     ...overrides,
-  });
+  };
+
+  return destination ? pino(options, destination) : pino(options);
 }
 
-const logger = createLogger();
-
-module.exports = {
-  logger,
-  createLogger,
-  REDACT_PATHS,
-};
+export const logger: Logger = createLogger();

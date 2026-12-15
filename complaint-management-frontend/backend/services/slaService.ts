@@ -1,20 +1,20 @@
-const mongoose = require("mongoose");
-const { Complaint, NotificationLog, SystemConfig } = require("../models");
-const { getSystemConfig } = require("../config/db");
-const { nowIso } = require("./complaintHelpers");
-const { logger } = require("../utils/logger");
-const { broadcastEvent, dispatchMultiChannelNotification } = require("../utils/notifications");
+import mongoose from "mongoose";
+import { Complaint, NotificationLog, SystemConfig } from "../models";
+import { getSystemConfig } from "../config/db";
+import { nowIso } from "./complaintHelpers";
+import { logger } from "../utils/logger";
+import { broadcastEvent, dispatchMultiChannelNotification } from "../utils/notifications";
 
-const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
-let activeTimer = null;
+let activeTimer: ReturnType<typeof setInterval> | null = null;
 
-function computeWorkingSlaDueDate(
-  startMs,
-  slaHours,
-  workingDays = ["Mon", "Tue", "Wed", "Thu", "Fri"],
-  holidays = []
-) {
+export function computeWorkingSlaDueDate(
+  startMs: number,
+  slaHours: number,
+  workingDays: string[] = ["Mon", "Tue", "Wed", "Thu", "Fri"],
+  holidays: string[] = []
+): string {
   const holidaySet = new Set(Array.isArray(holidays) ? holidays : []);
   const activeDaySet = new Set(
     Array.isArray(workingDays) && workingDays.length > 0
@@ -37,7 +37,7 @@ function computeWorkingSlaDueDate(
   return cursor.toISOString();
 }
 
-async function runSlaSweep() {
+export async function runSlaSweep(): Promise<void> {
   if (mongoose.connection.readyState !== 1) return;
   try {
     const now = Date.now();
@@ -46,9 +46,19 @@ async function runSlaSweep() {
       Array.isArray(cfg?.slaEscalationPolicies) && cfg.slaEscalationPolicies.length > 0
         ? cfg.slaEscalationPolicies
         : [
-            { level: 1, afterHoursOverdue: 0, notifyRole: "Department Coordinator", autoEscalateStatus: false },
+            {
+              level: 1,
+              afterHoursOverdue: 0,
+              notifyRole: "Department Coordinator",
+              autoEscalateStatus: false,
+            },
             { level: 2, afterHoursOverdue: 12, notifyRole: "HOD", autoEscalateStatus: true },
-            { level: 3, afterHoursOverdue: 36, notifyRole: "Administrator", autoEscalateStatus: true },
+            {
+              level: 3,
+              afterHoursOverdue: 36,
+              notifyRole: "Administrator",
+              autoEscalateStatus: true,
+            },
           ];
 
     const openTickets = await Complaint.find({
@@ -133,7 +143,7 @@ async function runSlaSweep() {
   }
 }
 
-function startSlaScheduler() {
+export function startSlaScheduler(): ReturnType<typeof setInterval> {
   if (activeTimer) {
     clearInterval(activeTimer);
   }
@@ -144,16 +154,9 @@ function startSlaScheduler() {
   return activeTimer;
 }
 
-function stopSlaScheduler() {
+export function stopSlaScheduler(): void {
   if (activeTimer) {
     clearInterval(activeTimer);
     activeTimer = null;
   }
 }
-
-module.exports = {
-  computeWorkingSlaDueDate,
-  runSlaSweep,
-  startSlaScheduler,
-  stopSlaScheduler,
-};

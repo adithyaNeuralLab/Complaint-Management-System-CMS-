@@ -1,31 +1,46 @@
-const fs = require("fs");
-const path = require("path");
-const express = require("express");
-const cors = require("cors");
+import fs from "fs";
+import path from "path";
+import type { Server } from "http";
+import express, { type Express, type NextFunction, type Request, type Response } from "express";
+import cors from "cors";
 
-const { connectDatabase, disconnectDatabase, getDbStatus } = require("./config/db");
-const { runSlaSweep, startSlaScheduler, stopSlaScheduler } = require("./services/slaService");
-const { opsMetricsMiddleware } = require("./services/opsAndBackupService");
-const { buildOpenApiSpec, renderSwaggerHtml } = require("./utils/openapi");
-const { sanitizeMiddleware, createRateLimiter } = require("./utils/security");
-const { logger } = require("./utils/logger");
-const { closeAllSseClients, getActiveSseClientCount } = require("./utils/notifications");
-const { requestLoggerMiddleware } = require("./middleware/requestLogger");
-const { notFoundHandler, errorHandler } = require("./middleware/errorHandler");
+import { connectDatabase, disconnectDatabase, getDbStatus } from "./config/db";
+import { runSlaSweep, startSlaScheduler, stopSlaScheduler } from "./services/slaService";
+import { opsMetricsMiddleware } from "./services/opsAndBackupService";
+import { buildOpenApiSpec, renderSwaggerHtml } from "./utils/openapi";
+import { sanitizeMiddleware, createRateLimiter } from "./utils/security";
+import { logger } from "./utils/logger";
+import { closeAllSseClients, getActiveSseClientCount } from "./utils/notifications";
+import { requestLoggerMiddleware } from "./middleware/requestLogger";
+import { notFoundHandler, errorHandler } from "./middleware/errorHandler";
 
-const authRoutes = require("./routes/authRoutes");
-const complaintRoutes = require("./routes/complaintRoutes");
-const { router: aiAndUploadRoutes, UPLOAD_DIR } = require("./routes/aiAndUploadRoutes");
-const kbAndNotificationRoutes = require("./routes/kbAndNotificationRoutes");
-const adminRoutes = require("./routes/adminRoutes");
-const governanceRoutes = require("./routes/governanceRoutes");
+import authRoutes from "./routes/authRoutes";
+import complaintRoutes from "./routes/complaintRoutes";
+import { router as aiAndUploadRoutes, UPLOAD_DIR } from "./routes/aiAndUploadRoutes";
+import kbAndNotificationRoutes from "./routes/kbAndNotificationRoutes";
+import adminRoutes from "./routes/adminRoutes";
+import governanceRoutes from "./routes/governanceRoutes";
 
-const app = express();
+export interface ShutdownHandlerOptions {
+  server?: Pick<Server, "close"> | null;
+  closeDb?: () => Promise<void>;
+  closeSse?: () => number;
+  stopScheduler?: () => void;
+  timeoutMs?: number;
+  exitFn?: (code: number) => void;
+}
+
+export interface HardenedExpressApp extends Express {
+  createShutdownHandler: (opts?: ShutdownHandlerOptions) => (signal?: string) => Promise<void>;
+  setShuttingDown: (value: boolean) => void;
+}
+
+const app = express() as HardenedExpressApp;
 const PORT = Number(process.env.PORT) || 5000;
 const SHUTDOWN_TIMEOUT_MS = Number(process.env.SHUTDOWN_TIMEOUT_MS) || 10_000;
 
 let isShuttingDown = false;
-let httpServer = null;
+let httpServer: Server | null = null;
 
 // ===============================
 // GLOBAL MIDDLEWARE & SECURITY HEADERS
@@ -33,7 +48,7 @@ let httpServer = null;
 
 app.disable("x-powered-by");
 
-app.use((_req, res, next) => {
+app.use((_req: Request, res: Response, next: NextFunction) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -73,7 +88,7 @@ app.use(createRateLimiter({ windowMs: 60_000, max: 300 }));
 
 app.use(
   "/uploads",
-  (_req, res, next) => {
+  (_req: Request, res: Response, next: NextFunction) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
     res.setHeader("Content-Disposition", "attachment");
@@ -102,7 +117,7 @@ const CLIENT_DIR = [
   process.env.CLIENT_DIST_DIR,
   path.join(backendRoot, "..", "client"),
   path.join(backendRoot, "..", "dist"),
-].find((dir) => dir && fs.existsSync(path.join(dir, "index.html")));
+].find((dir): dir is string => Boolean(dir) && fs.existsSync(path.join(dir, "index.html")));
 
 if (CLIENT_DIR) {
   app.use(express.static(CLIENT_DIR));
@@ -112,36 +127,37 @@ if (CLIENT_DIR) {
 // HEALTH PROBES & MODULAR ROUTE MOUNTS
 // ===============================
 
-app.get("/api/info", (_req, res) => {
+app.get("/api/info", (_req: Request, res: Response) => {
   const { connected } = getDbStatus();
   res.json({
     service: "Smart Complaint Management System & Grievance Platform",
-    version: "4.1.0",
+    version: "4.2.0",
     status: isShuttingDown ? "draining" : "running",
     database: connected ? "connected" : "disconnected",
   });
 });
 
-app.get("/", (req, res) => {
+app.get("/", (req: Request, res: Response) => {
   if (CLIENT_DIR && !req.headers.accept?.includes("application/json")) {
-    return res.sendFile(path.join(CLIENT_DIR, "index.html"));
+    res.sendFile(path.join(CLIENT_DIR, "index.html"));
+    return;
   }
   const { connected } = getDbStatus();
-  return res.json({
+  res.json({
     service: "Smart Complaint Management System & Grievance Platform",
-    version: "4.1.0",
+    version: "4.2.0",
     status: isShuttingDown ? "draining" : "running",
     database: connected ? "connected" : "disconnected",
   });
 });
 
 // Kubernetes / Docker Liveness Probe — confirms the Node process & event loop are alive
-app.get("/api/health/live", (_req, res) => {
+app.get("/api/health/live", (_req: Request, res: Response) => {
   const mem = process.memoryUsage();
   res.status(200).json({
     status: "alive",
     service: "campus-cms-backend",
-    version: "4.1.0",
+    version: "4.2.0",
     uptimeSeconds: Math.round(process.uptime()),
     timestamp: new Date().toISOString(),
     memoryMb: {
@@ -152,7 +168,7 @@ app.get("/api/health/live", (_req, res) => {
 });
 
 // Kubernetes / Docker Readiness Probe — verifies MongoDB connectivity and non-draining state
-app.get("/api/health/ready", (_req, res) => {
+app.get("/api/health/ready", (_req: Request, res: Response) => {
   const { connected, error } = getDbStatus();
   const ready = connected && !isShuttingDown;
   res.status(ready ? 200 : 503).json({
@@ -164,12 +180,16 @@ app.get("/api/health/ready", (_req, res) => {
     },
     uptimeSeconds: Math.round(process.uptime()),
     timestamp: new Date().toISOString(),
-    error: ready ? null : isShuttingDown ? "Server is shutting down" : error || "MongoDB not connected",
+    error: ready
+      ? null
+      : isShuttingDown
+        ? "Server is shutting down"
+        : error || "MongoDB not connected",
   });
 });
 
 // Legacy combined health endpoint kept for backwards compatibility
-app.get("/health", (_req, res) => {
+app.get("/health", (_req: Request, res: Response) => {
   const { connected, error } = getDbStatus();
   const ok = connected && !isShuttingDown;
   res.status(ok ? 200 : 503).json({
@@ -180,12 +200,12 @@ app.get("/health", (_req, res) => {
   });
 });
 
-app.get("/api/docs/openapi.json", (req, res) => {
+app.get("/api/docs/openapi.json", (req: Request, res: Response) => {
   const baseUrl = `${req.protocol}://${req.get("host")}`;
   res.json(buildOpenApiSpec(baseUrl));
 });
 
-app.get("/api/docs", (_req, res) => {
+app.get("/api/docs", (_req: Request, res: Response) => {
   res.setHeader("Content-Security-Policy", "default-src 'self' 'unsafe-inline'");
   res.type("html").send(renderSwaggerHtml("/api/docs/openapi.json"));
 });
@@ -200,7 +220,7 @@ app.use("/api", governanceRoutes);
 
 // SPA fallback for standalone client bundle
 if (CLIENT_DIR) {
-  app.use((req, res, next) => {
+  app.use((req: Request, res: Response, next: NextFunction) => {
     if (
       req.method === "GET" &&
       !req.path.startsWith("/api/") &&
@@ -208,9 +228,10 @@ if (CLIENT_DIR) {
       !req.path.startsWith("/uploads") &&
       !req.path.startsWith("/health")
     ) {
-      return res.sendFile(path.join(CLIENT_DIR, "index.html"));
+      res.sendFile(path.join(CLIENT_DIR, "index.html"));
+      return;
     }
-    return next();
+    next();
   });
 }
 
@@ -221,17 +242,17 @@ app.use(errorHandler);
 // GRACEFUL SHUTDOWN (SIGTERM / SIGINT)
 // ===============================
 
-function createShutdownHandler({
+export function createShutdownHandler({
   server = httpServer,
   closeDb = disconnectDatabase,
   closeSse = closeAllSseClients,
   stopScheduler = stopSlaScheduler,
   timeoutMs = SHUTDOWN_TIMEOUT_MS,
-  exitFn = (code) => process.exit(code),
-} = {}) {
-  let shutdownPromise = null;
+  exitFn = (code: number) => process.exit(code),
+}: ShutdownHandlerOptions = {}): (signal?: string) => Promise<void> {
+  let shutdownPromise: Promise<void> | null = null;
 
-  return async function handleShutdown(signal = "SIGTERM") {
+  return async function handleShutdown(signal = "SIGTERM"): Promise<void> {
     if (shutdownPromise) {
       logger.warn({ signal }, "Shutdown already in progress; ignoring duplicate signal");
       return shutdownPromise;
@@ -253,8 +274,8 @@ function createShutdownHandler({
         logger.info({ closedSse }, "Closed active SSE clients");
 
         if (server && typeof server.close === "function") {
-          await new Promise((resolve, reject) => {
-            server.close((err) => (err ? reject(err) : resolve()));
+          await new Promise<void>((resolve, reject) => {
+            server.close((err?: Error) => (err ? reject(err) : resolve()));
           });
           logger.info("HTTP server stopped accepting new connections");
         }
@@ -289,8 +310,8 @@ if (require.main === module) {
 }
 
 app.createShutdownHandler = createShutdownHandler;
-app.setShuttingDown = (value) => {
+app.setShuttingDown = (value: boolean) => {
   isShuttingDown = Boolean(value);
 };
 
-module.exports = app;
+export default app;

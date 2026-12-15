@@ -4,13 +4,7 @@ import path from "path";
 import jwt, { type JwtPayload, type SignOptions } from "jsonwebtoken";
 import type { NextFunction, Request, Response } from "express";
 
-// CommonJS interop for error classes not yet migrated to TypeScript
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { AuthError, ForbiddenError, RateLimitError } = require("./errors") as {
-  AuthError: new (message?: string) => Error;
-  ForbiddenError: new (message?: string) => Error;
-  RateLimitError: new (message?: string, retryAfterSeconds?: number) => Error;
-};
+import { AuthError, ForbiddenError, RateLimitError } from "./errors";
 
 export interface JwtSecretPair {
   accessSecret: string;
