@@ -201,10 +201,10 @@ export function isPrivateOrLocalHost(hostname: string): boolean {
     return true;
   }
   if (
-    /^127\./.test(h) ||
-    /^10\./.test(h) ||
-    /^192\.168\./.test(h) ||
-    /^169\.254\./.test(h) ||
+    h.startsWith("127.") ||
+    h.startsWith("10.") ||
+    h.startsWith("192.168.") ||
+    h.startsWith("169.254.") ||
     h === "0.0.0.0"
   ) {
     return true;
