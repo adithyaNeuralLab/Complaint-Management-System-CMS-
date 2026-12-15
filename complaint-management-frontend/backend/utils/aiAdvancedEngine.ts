@@ -48,7 +48,12 @@ export interface ComplaintSummaryInput {
   sla_hours?: number;
   reopen_count?: number;
   assigned_to?: string;
-  sentiment?: Partial<SentimentResult> | null;
+  sentiment?: {
+    label?: string;
+    score?: number;
+    frustrationLevel?: number;
+    emotionIndicators?: string[];
+  } | null;
   comments?: Array<{ author?: string; message?: string }>;
 }
 
