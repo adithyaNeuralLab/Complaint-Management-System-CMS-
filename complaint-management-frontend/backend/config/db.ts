@@ -15,10 +15,11 @@ export interface DbStatus {
 }
 
 let dbError: string | null = null;
+let readyPromise: Promise<void> = Promise.resolve();
 mongoose.set("bufferCommands", false);
 
-export function connectDatabase(onReady?: () => void | Promise<void>): void {
-  mongoose
+export function connectDatabase(onReady?: () => void | Promise<void>): Promise<void> {
+  readyPromise = mongoose
     .connect(MONGODB_URI, { serverSelectionTimeoutMS: 5000 })
     .then(async () => {
       dbError = null;
@@ -40,6 +41,12 @@ export function connectDatabase(onReady?: () => void | Promise<void>): void {
   mongoose.connection.on("disconnected", () => {
     logger.warn("MongoDB connection disconnected");
   });
+
+  return readyPromise;
+}
+
+export function waitForDatabaseReady(): Promise<void> {
+  return readyPromise;
 }
 
 export async function disconnectDatabase(): Promise<void> {

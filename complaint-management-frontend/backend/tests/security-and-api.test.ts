@@ -166,12 +166,11 @@ interface AuthResponsePayload {
 
 test("Live Express API enforces headers, CORS, RBAC, PII redaction, token rotation, SSRF & upload guards", async (t) => {
   const { default: app } = await import("../server");
+  const { waitForDatabaseReady } = await import("../config/db");
   const { User } = await import("../models");
 
-  // Wait for MongoDB connection up to 5s
-  for (let i = 0; i < 25 && mongoose.connection.readyState !== 1; i += 1) {
-    await new Promise((r) => setTimeout(r, 200));
-  }
+  // Wait for MongoDB connection AND initial seed data completion
+  await waitForDatabaseReady();
   assert.equal(
     mongoose.connection.readyState,
     1,
