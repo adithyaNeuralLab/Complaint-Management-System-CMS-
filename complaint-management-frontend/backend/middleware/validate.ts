@@ -1,6 +1,27 @@
-const { ValidationError } = require("../utils/errors");
+import type { NextFunction, Request, Response } from "express";
+import type { ZodIssue, ZodTypeAny, z } from "zod";
+import { ValidationError, type ErrorDetail } from "../utils/errors";
 
-function formatZodIssues(issues, source) {
+export interface ValidationSchemaSet<
+  TParams extends ZodTypeAny = ZodTypeAny,
+  TQuery extends ZodTypeAny = ZodTypeAny,
+  TBody extends ZodTypeAny = ZodTypeAny,
+> {
+  params?: TParams;
+  query?: TQuery;
+  body?: TBody;
+}
+
+export type InferSchemaBody<T extends { body?: ZodTypeAny }> =
+  T["body"] extends ZodTypeAny ? z.infer<T["body"]> : unknown;
+
+export type InferSchemaQuery<T extends { query?: ZodTypeAny }> =
+  T["query"] extends ZodTypeAny ? z.infer<T["query"]> : unknown;
+
+export type InferSchemaParams<T extends { params?: ZodTypeAny }> =
+  T["params"] extends ZodTypeAny ? z.infer<T["params"]> : unknown;
+
+export function formatZodIssues(issues: ZodIssue[], source: string): ErrorDetail[] {
   return issues.map((issue) => ({
     field: [source, ...issue.path.map(String)].filter(Boolean).join("."),
     message: issue.message,
@@ -12,16 +33,20 @@ function formatZodIssues(issues, source) {
  * Express middleware validating req.params, req.query, and/or req.body with Zod schemas.
  * Express 5 safe: defines req.query on the request instance instead of mutating the read-only prototype getter.
  */
-function validate({ body, query, params } = {}) {
-  return (req, _res, next) => {
-    const details = [];
+export function validate<
+  TParams extends ZodTypeAny = ZodTypeAny,
+  TQuery extends ZodTypeAny = ZodTypeAny,
+  TBody extends ZodTypeAny = ZodTypeAny,
+>({ body, query, params }: ValidationSchemaSet<TParams, TQuery, TBody> = {}) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    const details: ErrorDetail[] = [];
 
     if (params) {
       const parsed = params.safeParse(req.params || {});
       if (!parsed.success) {
         details.push(...formatZodIssues(parsed.error.issues, "params"));
       } else {
-        Object.assign(req.params, parsed.data);
+        Object.assign(req.params, parsed.data as Record<string, string>);
       }
     }
 
@@ -56,8 +81,3 @@ function validate({ body, query, params } = {}) {
     return next();
   };
 }
-
-module.exports = {
-  validate,
-  formatZodIssues,
-};

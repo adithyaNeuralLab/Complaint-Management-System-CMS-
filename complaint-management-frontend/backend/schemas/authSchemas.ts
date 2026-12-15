@@ -1,4 +1,4 @@
-const { z } = require("zod");
+import { z } from "zod";
 
 const emailField = z
   .string({ required_error: "Email is required" })
@@ -7,7 +7,7 @@ const emailField = z
   .email("Please provide a valid email address")
   .max(254);
 
-const registerSchema = {
+export const registerSchema = {
   body: z.object({
     name: z
       .string({ required_error: "Name, email, and password are required" })
@@ -27,7 +27,7 @@ const registerSchema = {
   }),
 };
 
-const loginSchema = {
+export const loginSchema = {
   body: z.object({
     email: emailField,
     password: z
@@ -38,7 +38,7 @@ const loginSchema = {
   }),
 };
 
-const ssoSchema = {
+export const ssoSchema = {
   body: z.object({
     provider: z.enum(["google", "microsoft"], {
       errorMap: () => ({ message: "Unsupported SSO provider (use google or microsoft)" }),
@@ -48,7 +48,7 @@ const ssoSchema = {
   }),
 };
 
-const verify2faSchema = {
+export const verify2faSchema = {
   body: z.object({
     code: z
       .string({ required_error: "6-digit verification code is required" })
@@ -57,17 +57,13 @@ const verify2faSchema = {
   }),
 };
 
-const sessionParamsSchema = {
+export const sessionParamsSchema = {
   params: z.object({
-    sessionId: z
-      .string()
-      .trim()
-      .min(1, "Session ID is required")
-      .max(64),
+    sessionId: z.string().trim().min(1, "Session ID is required").max(64),
   }),
 };
 
-const refreshSchema = {
+export const refreshSchema = {
   body: z.object({
     refreshToken: z
       .string({ required_error: "Refresh token required" })
@@ -77,18 +73,15 @@ const refreshSchema = {
   }),
 };
 
-const logoutSchema = {
+export const logoutSchema = {
   body: z.object({
     refreshToken: z.string().trim().max(2048).optional(),
   }),
 };
 
-module.exports = {
-  registerSchema,
-  loginSchema,
-  ssoSchema,
-  verify2faSchema,
-  sessionParamsSchema,
-  refreshSchema,
-  logoutSchema,
-};
+export type RegisterDto = z.infer<typeof registerSchema.body>;
+export type LoginDto = z.infer<typeof loginSchema.body>;
+export type SsoDto = z.infer<typeof ssoSchema.body>;
+export type Verify2faDto = z.infer<typeof verify2faSchema.body>;
+export type RefreshDto = z.infer<typeof refreshSchema.body>;
+export type LogoutDto = z.infer<typeof logoutSchema.body>;

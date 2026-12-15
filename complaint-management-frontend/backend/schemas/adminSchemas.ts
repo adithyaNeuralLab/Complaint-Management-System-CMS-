@@ -1,6 +1,6 @@
-const { z } = require("zod");
-const { ROLES } = require("../models");
-const { isSafeExternalUrl } = require("../utils/security");
+import { z } from "zod";
+import { ROLES } from "../models";
+import { isSafeExternalUrl } from "../utils/security";
 
 const objectIdRegex = /^[a-fA-F0-9]{24}$/;
 
@@ -13,7 +13,7 @@ const safeWebhookUrlSchema = z
   })
   .optional();
 
-const updateConfigSchema = {
+export const updateConfigSchema = {
   body: z.object({
     slaHoursByPriority: z
       .object({
@@ -79,7 +79,7 @@ const updateConfigSchema = {
   }),
 };
 
-const updateUserSchema = {
+export const updateUserSchema = {
   params: z.object({
     id: z.string().trim().regex(objectIdRegex, "Invalid user ID"),
   }),
@@ -90,13 +90,13 @@ const updateUserSchema = {
   }),
 };
 
-const archiveSchema = {
+export const archiveSchema = {
   body: z.object({
     retentionDays: z.coerce.number().int().min(1).max(3650).optional(),
   }),
 };
 
-const restoreSchema = {
+export const restoreSchema = {
   body: z.object({
     complaints: z.array(z.record(z.unknown())).max(5000).optional(),
     knowledgeBase: z.array(z.record(z.unknown())).max(1000).optional(),
@@ -104,9 +104,7 @@ const restoreSchema = {
   }),
 };
 
-module.exports = {
-  updateConfigSchema,
-  updateUserSchema,
-  archiveSchema,
-  restoreSchema,
-};
+export type UpdateConfigDto = z.infer<typeof updateConfigSchema.body>;
+export type UpdateUserDto = z.infer<typeof updateUserSchema.body>;
+export type ArchiveDto = z.infer<typeof archiveSchema.body>;
+export type RestoreDto = z.infer<typeof restoreSchema.body>;

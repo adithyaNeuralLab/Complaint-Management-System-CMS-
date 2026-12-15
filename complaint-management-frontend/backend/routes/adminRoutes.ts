@@ -1,5 +1,5 @@
-const express = require("express");
-const {
+import express, { type Request, type Response } from "express";
+import {
   ROLES,
   User,
   Complaint,
@@ -7,34 +7,42 @@ const {
   NotificationLog,
   AuditLog,
   SystemConfig,
-} = require("../models");
-const { requireDatabase, getSystemConfig } = require("../config/db");
-const { validate } = require("../middleware/validate");
-const {
+  type Role,
+} from "../models";
+import { requireDatabase, getSystemConfig } from "../config/db";
+import { validate } from "../middleware/validate";
+import {
   updateConfigSchema,
   updateUserSchema,
   archiveSchema,
   restoreSchema,
-} = require("../schemas/adminSchemas");
-const { nowIso, writeAuditLog } = require("../services/complaintHelpers");
-const { NotFoundError, ValidationError } = require("../utils/errors");
-const {
+  type UpdateConfigDto,
+  type UpdateUserDto,
+  type ArchiveDto,
+  type RestoreDto,
+} from "../schemas/adminSchemas";
+import { nowIso, writeAuditLog } from "../services/complaintHelpers";
+import { AuthError, NotFoundError, ValidationError } from "../utils/errors";
+import {
   isSafeExternalUrl,
   authenticateOptional,
   requireAuth,
   requireRoles,
-} = require("../utils/security");
-const { broadcastEvent, dispatchMultiChannelNotification } = require("../utils/notifications");
+} from "../utils/security";
+import { broadcastEvent, dispatchMultiChannelNotification } from "../utils/notifications";
 
 const router = express.Router();
 
-router.get("/config", requireDatabase, authenticateOptional, async (req, res) => {
+router.get("/config", requireDatabase, authenticateOptional, async (req: Request, res: Response) => {
   const cfg = await getSystemConfig();
-  const isAdminOrHod = ["Administrator", "Super Administrator", "HOD"].includes(req.user?.role);
+  const isAdminOrHod = ["Administrator", "Super Administrator", "HOD"].includes(
+    req.user?.role || ""
+  );
   if (isAdminOrHod) {
-    return res.json(cfg);
+    res.json(cfg);
+    return;
   }
-  return res.json({
+  res.json({
     categories: cfg.categories,
     priorities: cfg.priorities,
     workflowStages: cfg.workflowStages,
@@ -63,9 +71,9 @@ router.put(
   requireAuth,
   requireRoles("Administrator", "HOD"),
   validate(updateConfigSchema),
-  async (req, res) => {
-    const body = req.body;
-    const configUpdates = {};
+  async (req: Request, res: Response) => {
+    const body = req.body as UpdateConfigDto;
+    const configUpdates: Record<string, unknown> = {};
 
     if (body.slaHoursByPriority && typeof body.slaHoursByPriority === "object") {
       configUpdates.slaHoursByPriority = {
@@ -74,7 +82,7 @@ router.put(
         Low: Math.max(1, Number(body.slaHoursByPriority.Low) || 120),
       };
     }
-    if (Object.hasOwn(body, "retentionDays")) {
+    if (Object.hasOwn(body, "retentionDays") && body.retentionDays !== undefined) {
       configUpdates.retentionDays = Math.max(7, Number(body.retentionDays) || 180);
     }
     if (Array.isArray(body.categories)) configUpdates.categories = body.categories.map(String);
@@ -98,20 +106,17 @@ router.put(
     if (body.scheduledReports && typeof body.scheduledReports === "object") {
       configUpdates.scheduledReports = {
         enabled: Boolean(body.scheduledReports.enabled),
-        frequency: ["Daily", "Weekly", "Monthly"].includes(body.scheduledReports.frequency)
-          ? body.scheduledReports.frequency
-          : "Weekly",
+        frequency: body.scheduledReports.frequency || "Weekly",
         recipients: Array.isArray(body.scheduledReports.recipients)
           ? body.scheduledReports.recipients.map(String)
           : ["admin@campus.edu"],
       };
     }
     if (body.notificationChannels && typeof body.notificationChannels === "object") {
-      for (const urlField of ["emailWebhookUrl", "smsGatewayUrl", "whatsappWebhookUrl"]) {
-        if (
-          body.notificationChannels[urlField] &&
-          !isSafeExternalUrl(body.notificationChannels[urlField])
-        ) {
+      const urlFields = ["emailWebhookUrl", "smsGatewayUrl", "whatsappWebhookUrl"] as const;
+      for (const urlField of urlFields) {
+        const val = body.notificationChannels[urlField];
+        if (val && !isSafeExternalUrl(val)) {
           throw new ValidationError(
             `Invalid ${urlField}: must be an https:// public URL (private/loopback hosts blocked).`
           );
@@ -159,7 +164,7 @@ router.get(
   requireDatabase,
   requireAuth,
   requireRoles("Administrator", "HOD", "Department Coordinator"),
-  async (_req, res) => {
+  async (_req: Request, res: Response) => {
     const users = await User.find({}, { passwordHash: 0, refreshTokens: 0 })
       .sort({ role: 1, name: 1 })
       .lean();
@@ -173,22 +178,25 @@ router.patch(
   requireAuth,
   requireRoles("Administrator", "HOD"),
   validate(updateUserSchema),
-  async (req, res) => {
-    const allowed = {};
+  async (req: Request, res: Response) => {
+    if (!req.user) throw new AuthError();
+    const id = String(req.params.id);
+    const body = req.body as UpdateUserDto;
+    const allowed: Partial<{ role: Role; department: string; isAvailable: boolean }> = {};
     const canAssignRole = ["Administrator", "Super Administrator"].includes(req.user.role);
-    if (Object.hasOwn(req.body, "role") && ROLES.includes(req.body.role) && canAssignRole) {
-      allowed.role = req.body.role;
+    if (body.role && ROLES.includes(body.role) && canAssignRole) {
+      allowed.role = body.role;
     }
-    if (Object.hasOwn(req.body, "department")) allowed.department = req.body.department;
-    if (Object.hasOwn(req.body, "isAvailable")) allowed.isAvailable = Boolean(req.body.isAvailable);
+    if (body.department !== undefined) allowed.department = body.department;
+    if (body.isAvailable !== undefined) allowed.isAvailable = Boolean(body.isAvailable);
 
     const updated = await User.findByIdAndUpdate(
-      req.params.id,
+      id,
       { $set: allowed },
       { returnDocument: "after", projection: { passwordHash: 0, refreshTokens: 0 } }
     );
     if (!updated) throw new NotFoundError("User not found");
-    await writeAuditLog(req, "USER_UPDATED", "User", req.params.id, JSON.stringify(allowed));
+    await writeAuditLog(req, "USER_UPDATED", "User", id, JSON.stringify(allowed));
     res.json({ ...updated.toObject(), id: String(updated._id) });
   }
 );
@@ -198,7 +206,7 @@ router.get(
   requireDatabase,
   requireAuth,
   requireRoles("Administrator", "HOD"),
-  async (_req, res) => {
+  async (_req: Request, res: Response) => {
     const logs = await AuditLog.find().sort({ createdAt: -1 }).limit(100).lean();
     res.json(logs);
   }
@@ -209,7 +217,7 @@ router.post(
   requireDatabase,
   requireAuth,
   requireRoles("Administrator", "HOD"),
-  async (req, res) => {
+  async (req: Request, res: Response) => {
     const cfg = await getSystemConfig();
     const recipients = cfg.scheduledReports?.recipients || ["admin@campus.edu"];
     const total = await Complaint.countDocuments({ is_archived: { $ne: true } });
@@ -256,9 +264,10 @@ router.post(
   requireAuth,
   requireRoles("Administrator"),
   validate(archiveSchema),
-  async (req, res) => {
+  async (req: Request, res: Response) => {
+    const body = req.body as ArchiveDto;
     const cfg = await getSystemConfig();
-    const days = Number(req.body.retentionDays) || cfg.retentionDays || 180;
+    const days = Number(body.retentionDays) || cfg.retentionDays || 180;
     const cutoffDate = new Date(Date.now() - days * 86400 * 1000).toISOString().split("T")[0];
 
     const result = await Complaint.updateMany(
@@ -291,7 +300,7 @@ router.get(
   requireDatabase,
   requireAuth,
   requireRoles("Administrator"),
-  async (req, res) => {
+  async (req: Request, res: Response) => {
     const [complaints, kb, config, users] = await Promise.all([
       Complaint.find().lean(),
       KnowledgeArticle.find().lean(),
@@ -308,7 +317,7 @@ router.get(
     );
     res.json({
       exportedAt: nowIso(),
-      version: "4.0.0",
+      version: "4.2.0",
       complaints,
       knowledgeBase: kb,
       config,
@@ -323,8 +332,8 @@ router.post(
   requireAuth,
   requireRoles("Administrator"),
   validate(restoreSchema),
-  async (req, res) => {
-    const { complaints, knowledgeBase, config } = req.body;
+  async (req: Request, res: Response) => {
+    const { complaints, knowledgeBase, config } = req.body as RestoreDto;
     let restoredComplaints = 0;
 
     if (Array.isArray(complaints)) {
@@ -363,7 +372,7 @@ router.post(
       ];
       for (const item of complaints) {
         if (!item || typeof item !== "object" || !item.complaint_id) continue;
-        const clean = {};
+        const clean: Record<string, unknown> = {};
         for (const k of allowedComplaintRestoreKeys) {
           if (Object.hasOwn(item, k)) clean[k] = item[k];
         }
@@ -398,7 +407,7 @@ router.post(
     }
 
     if (config && typeof config === "object") {
-      const cleanCfg = {};
+      const cleanCfg: Record<string, unknown> = {};
       if (config.slaHoursByPriority) cleanCfg.slaHoursByPriority = config.slaHoursByPriority;
       if (config.retentionDays) cleanCfg.retentionDays = Number(config.retentionDays);
       if (Array.isArray(config.categories)) cleanCfg.categories = config.categories.map(String);
@@ -428,7 +437,7 @@ router.post(
   requireDatabase,
   requireAuth,
   requireRoles("Administrator", "HOD"),
-  async (req, res) => {
+  async (req: Request, res: Response) => {
     const cfg = await getSystemConfig();
     const userCount = await User.countDocuments();
     const updated = await SystemConfig.findOneAndUpdate(
@@ -450,9 +459,9 @@ router.post(
     );
     res.json({
       message: `Synchronized directory with ${cfg.erpIntegration?.providerName || "Campus ERP"} (${1420 + userCount} records).`,
-      erpIntegration: updated.erpIntegration,
+      erpIntegration: updated?.erpIntegration,
     });
   }
 );
 
-module.exports = router;
+export default router;

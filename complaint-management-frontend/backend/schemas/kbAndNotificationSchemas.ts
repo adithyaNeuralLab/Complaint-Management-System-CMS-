@@ -1,15 +1,15 @@
-const { z } = require("zod");
+import { z } from "zod";
 
 const objectIdRegex = /^[a-fA-F0-9]{24}$/;
 
-const listKbQuerySchema = {
+export const listKbQuerySchema = {
   query: z.object({
     category: z.string().trim().max(80).optional(),
     q: z.string().trim().max(200).optional(),
   }),
 };
 
-const createKbSchema = {
+export const createKbSchema = {
   body: z.object({
     title: z
       .string({ required_error: "Title and summary are required" })
@@ -29,22 +29,19 @@ const createKbSchema = {
   }),
 };
 
-const kbIdParamsSchema = {
+export const kbIdParamsSchema = {
   params: z.object({
     id: z.string().trim().regex(objectIdRegex, "Invalid article ID"),
   }),
 };
 
-const testNotificationSchema = {
+export const testNotificationSchema = {
   body: z.object({
     channel: z.string().trim().max(40).optional(),
     recipient: z.string().trim().max(254).optional(),
   }),
 };
 
-module.exports = {
-  listKbQuerySchema,
-  createKbSchema,
-  kbIdParamsSchema,
-  testNotificationSchema,
-};
+export type ListKbQueryDto = z.infer<typeof listKbQuerySchema.query>;
+export type CreateKbDto = z.infer<typeof createKbSchema.body>;
+export type TestNotificationDto = z.infer<typeof testNotificationSchema.body>;

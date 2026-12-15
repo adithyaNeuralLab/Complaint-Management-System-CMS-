@@ -1,9 +1,9 @@
-const crypto = require("crypto");
-const express = require("express");
-const { AuditLog, User } = require("../models");
-const { requireDatabase, getSystemConfig } = require("../config/db");
-const { validate } = require("../middleware/validate");
-const {
+import crypto from "crypto";
+import express, { type Request, type Response } from "express";
+import { AuditLog, User, type IUser, type Role, type UserDocument } from "../models";
+import { requireDatabase, getSystemConfig } from "../config/db";
+import { validate } from "../middleware/validate";
+import {
   registerSchema,
   loginSchema,
   ssoSchema,
@@ -11,16 +11,22 @@ const {
   sessionParamsSchema,
   refreshSchema,
   logoutSchema,
-} = require("../schemas/authSchemas");
-const {
+  type RegisterDto,
+  type LoginDto,
+  type SsoDto,
+  type Verify2faDto,
+  type RefreshDto,
+  type LogoutDto,
+} from "../schemas/authSchemas";
+import {
   ValidationError,
   AuthError,
   ForbiddenError,
   NotFoundError,
   ConflictError,
   AccountLockedError,
-} = require("../utils/errors");
-const {
+} from "../utils/errors";
+import {
   hashPassword,
   verifyPassword,
   signAccessToken,
@@ -31,9 +37,10 @@ const {
   requireAuth,
   generateTotpSecret,
   verifyTotpCode,
-} = require("../utils/security");
+  type RefreshTokenClaims,
+} from "../utils/security";
 
-function recordUserSession(user, req) {
+function recordUserSession(user: UserDocument, req: Request): { sessionId: string; suspicious: boolean } {
   const ua = String(req.headers["user-agent"] || "Unknown Client").slice(0, 140);
   const ip = req.ip || "127.0.0.1";
   const isNewDevice = !(user.activeSessions || []).some((s) => s.userAgent === ua);
@@ -57,7 +64,7 @@ function recordUserSession(user, req) {
   return { sessionId, suspicious };
 }
 
-function serializeUserSummary(user) {
+function serializeUserSummary(user: UserDocument | (IUser & { _id: unknown })) {
   return {
     id: String(user._id),
     name: user.name,
@@ -81,7 +88,7 @@ const authRateLimiter = createRateLimiter({
   message: "Too many login attempts. Please wait a minute and try again.",
 });
 
-router.get("/demo-accounts", requireDatabase, async (_req, res) => {
+router.get("/demo-accounts", requireDatabase, async (_req: Request, res: Response) => {
   const users = await User.find(
     {
       email: {
@@ -104,8 +111,9 @@ router.post(
   authRateLimiter,
   requireDatabase,
   validate(registerSchema),
-  async (req, res) => {
-    const { name, email, password, role, department, studentOrStaffId, phone, whatsapp } = req.body;
+  async (req: Request, res: Response) => {
+    const { name, email, password, role, department, studentOrStaffId, phone, whatsapp } =
+      req.body as RegisterDto;
 
     const existing = await User.findOne({ email }).lean();
     if (existing) {
@@ -114,7 +122,7 @@ router.post(
       ]);
     }
 
-    const safeRole = ["Student", "Faculty"].includes(role) ? role : "Student";
+    const safeRole: Role = role === "Faculty" ? "Faculty" : "Student";
     const user = await User.create({
       name,
       email,
@@ -164,8 +172,8 @@ router.post(
   authRateLimiter,
   requireDatabase,
   validate(loginSchema),
-  async (req, res) => {
-    const { email, password, otpCode } = req.body;
+  async (req: Request, res: Response) => {
+    const { email, password, otpCode } = req.body as LoginDto;
 
     const user = await User.findOne({ email });
     if (!user) {
@@ -202,10 +210,11 @@ router.post(
     if (user.twoFactorEnabled) {
       const code = String(otpCode || "").trim();
       if (!code) {
-        return res.status(200).json({
+        res.status(200).json({
           requires2fa: true,
           message: "2FA verification code required.",
         });
+        return;
       }
       const backupIdx = (user.twoFactorBackupCodes || []).indexOf(code.toUpperCase());
       const totpOk = verifyTotpCode(user.twoFactorSecret, code);
@@ -236,7 +245,7 @@ router.post(
       ip: req.ip || "",
     });
 
-    return res.json({
+    res.json({
       accessToken,
       refreshToken,
       sessionId: sessionMeta.sessionId,
@@ -251,8 +260,8 @@ router.post(
   authRateLimiter,
   requireDatabase,
   validate(ssoSchema),
-  async (req, res) => {
-    const { provider, email: cleanEmail, name } = req.body;
+  async (req: Request, res: Response) => {
+    const { provider, email: cleanEmail, name } = req.body as SsoDto;
 
     const cfg = await getSystemConfig().catch(() => null);
     const allowedDomain = String(cfg?.ssoSettings?.allowedDomain || "campus.edu").toLowerCase();
@@ -301,7 +310,8 @@ router.post(
   }
 );
 
-router.post("/2fa/setup", requireAuth, requireDatabase, async (req, res) => {
+router.post("/2fa/setup", requireAuth, requireDatabase, async (req: Request, res: Response) => {
+  if (!req.user) throw new AuthError();
   const user = await User.findById(req.user.sub);
   if (!user) throw new NotFoundError("User not found");
 
@@ -322,8 +332,9 @@ router.post(
   requireAuth,
   requireDatabase,
   validate(verify2faSchema),
-  async (req, res) => {
-    const { code } = req.body;
+  async (req: Request, res: Response) => {
+    if (!req.user) throw new AuthError();
+    const { code } = req.body as Verify2faDto;
     const user = await User.findById(req.user.sub);
     if (!user || !user.twoFactorSecret) {
       throw new ValidationError("Run 2FA setup first");
@@ -351,7 +362,8 @@ router.post(
   }
 );
 
-router.post("/2fa/disable", requireAuth, requireDatabase, async (req, res) => {
+router.post("/2fa/disable", requireAuth, requireDatabase, async (req: Request, res: Response) => {
+  if (!req.user) throw new AuthError();
   const user = await User.findById(req.user.sub);
   if (!user) throw new NotFoundError("User not found");
   user.twoFactorEnabled = false;
@@ -361,7 +373,8 @@ router.post("/2fa/disable", requireAuth, requireDatabase, async (req, res) => {
   res.json({ twoFactorEnabled: false, user: serializeUserSummary(user) });
 });
 
-router.get("/sessions", requireAuth, requireDatabase, async (req, res) => {
+router.get("/sessions", requireAuth, requireDatabase, async (req: Request, res: Response) => {
+  if (!req.user) throw new AuthError();
   const user = await User.findById(req.user.sub, { activeSessions: 1 }).lean();
   if (!user) throw new NotFoundError("User not found");
   res.json(user.activeSessions || []);
@@ -372,10 +385,12 @@ router.delete(
   requireAuth,
   requireDatabase,
   validate(sessionParamsSchema),
-  async (req, res) => {
+  async (req: Request, res: Response) => {
+    if (!req.user) throw new AuthError();
+    const sessionId = String(req.params.sessionId);
     const user = await User.findByIdAndUpdate(
       req.user.sub,
-      { $pull: { activeSessions: { sessionId: req.params.sessionId } } },
+      { $pull: { activeSessions: { sessionId } } },
       { returnDocument: "after", projection: { activeSessions: 1 } }
     );
     if (!user) throw new NotFoundError("User not found");
@@ -388,9 +403,9 @@ router.post(
   authRateLimiter,
   requireDatabase,
   validate(refreshSchema),
-  async (req, res) => {
-    const { refreshToken } = req.body;
-    let decoded;
+  async (req: Request, res: Response) => {
+    const { refreshToken } = req.body as RefreshDto;
+    let decoded: RefreshTokenClaims;
     try {
       decoded = verifyRefreshToken(refreshToken);
     } catch {
@@ -418,9 +433,9 @@ router.post(
   requireDatabase,
   authenticateOptional,
   validate(logoutSchema),
-  async (req, res) => {
+  async (req: Request, res: Response) => {
     try {
-      const { refreshToken } = req.body;
+      const { refreshToken } = req.body as LogoutDto;
       if (req.user?.sub && refreshToken) {
         await User.findByIdAndUpdate(req.user.sub, {
           $pull: { refreshTokens: refreshToken },
@@ -433,10 +448,11 @@ router.post(
   }
 );
 
-router.get("/me", requireAuth, requireDatabase, async (req, res) => {
+router.get("/me", requireAuth, requireDatabase, async (req: Request, res: Response) => {
+  if (!req.user) throw new AuthError();
   const user = await User.findById(req.user.sub, { passwordHash: 0, refreshTokens: 0 }).lean();
   if (!user) throw new NotFoundError("User not found");
   res.json({ ...user, id: String(user._id) });
 });
 
-module.exports = router;
+export default router;

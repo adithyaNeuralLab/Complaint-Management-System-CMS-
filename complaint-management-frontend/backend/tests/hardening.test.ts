@@ -1,39 +1,58 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const http = require("node:http");
-const { Writable } = require("node:stream");
-const express = require("express");
+import test from "node:test";
+import assert from "node:assert/strict";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import { Writable } from "node:stream";
+import express from "express";
 
-const {
+import {
   ValidationError,
   AuthError,
   ForbiddenError,
   NotFoundError,
   ConflictError,
-} = require("../utils/errors");
-const { createLogger } = require("../utils/logger");
-const { requestLoggerMiddleware, resolveRequestId } = require("../middleware/requestLogger");
-const { validate } = require("../middleware/validate");
-const { errorHandler, notFoundHandler, normalizeError } = require("../middleware/errorHandler");
-const { loginSchema, registerSchema, ssoSchema } = require("../schemas/authSchemas");
-const { createComplaintSchema, listComplaintsQuerySchema, bulkStatusSchema } = require("../schemas/complaintSchemas");
-const { translateSchema } = require("../schemas/aiAndUploadSchemas");
-const { createKbSchema, kbIdParamsSchema } = require("../schemas/kbAndNotificationSchemas");
-const { updateConfigSchema } = require("../schemas/adminSchemas");
-const {
+  type AppError,
+} from "../utils/errors";
+import { createLogger } from "../utils/logger";
+import { requestLoggerMiddleware, resolveRequestId } from "../middleware/requestLogger";
+import { validate } from "../middleware/validate";
+import { errorHandler, notFoundHandler, normalizeError } from "../middleware/errorHandler";
+import { loginSchema, registerSchema, ssoSchema } from "../schemas/authSchemas";
+import {
+  createComplaintSchema,
+  listComplaintsQuerySchema,
+  bulkStatusSchema,
+} from "../schemas/complaintSchemas";
+import { translateSchema } from "../schemas/aiAndUploadSchemas";
+import { createKbSchema, kbIdParamsSchema } from "../schemas/kbAndNotificationSchemas";
+import { updateConfigSchema } from "../schemas/adminSchemas";
+import {
+  triggerSosSchema,
+  parentTrackQuerySchema,
+  createAppointmentSchema,
+  createAssetSchema,
+  createBudgetSchema,
+  createCampusSchema,
+  drRestoreSchema,
+} from "../schemas/governanceSchemas";
+import {
   registerSseClient,
   closeAllSseClients,
   getActiveSseClientCount,
-} = require("../utils/notifications");
-const { buildOpenApiSpec } = require("../utils/openapi");
+} from "../utils/notifications";
+import { buildOpenApiSpec } from "../utils/openapi";
 
 // ===============================
 // 1. CUSTOM ERROR CLASSES & CENTRALIZED ERROR HANDLER
 // ===============================
 
 test("Custom error classes map to expected HTTP status codes and structured JSON format", () => {
-  const cases = [
-    [new ValidationError("Bad input", [{ field: "body.email", message: "Invalid" }]), 400, "VALIDATION_ERROR"],
+  const cases: Array<[AppError, number, string]> = [
+    [
+      new ValidationError("Bad input", [{ field: "body.email", message: "Invalid" }]),
+      400,
+      "VALIDATION_ERROR",
+    ],
     [new AuthError("Token expired"), 401, "AUTH_ERROR"],
     [new ForbiddenError("Admin only"), 403, "FORBIDDEN"],
     [new NotFoundError("Ticket C999 missing"), 404, "NOT_FOUND"],
@@ -57,7 +76,9 @@ test("Centralized errorHandler emits {success:false, code, message, details[]} a
     res.status(201).json({ ok: true });
   });
   miniApp.get("/conflict-test", () => {
-    throw new ConflictError("Email already taken", [{ field: "body.email", message: "Duplicate" }]);
+    throw new ConflictError("Email already taken", [
+      { field: "body.email", message: "Duplicate" },
+    ]);
   });
   miniApp.get("/query-test", validate(listComplaintsQuerySchema), (req, res) => {
     res.json({ order: req.query.order || "asc" });
@@ -66,12 +87,11 @@ test("Centralized errorHandler emits {success:false, code, message, details[]} a
   miniApp.use(errorHandler);
 
   const server = http.createServer(miniApp);
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
   const baseUrl = `http://127.0.0.1:${port}`;
-  t.after(() => new Promise((resolve) => server.close(resolve)));
+  t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
 
-  // Zod validation failure + custom X-Request-Id echo
   const valRes = await fetch(`${baseUrl}/validate-test`, {
     method: "POST",
     headers: {
@@ -82,12 +102,15 @@ test("Centralized errorHandler emits {success:false, code, message, details[]} a
   });
   assert.equal(valRes.status, 400);
   assert.equal(valRes.headers.get("x-request-id"), "req-hardening-001");
-  const valBody = await valRes.json();
+  const valBody = (await valRes.json()) as {
+    success: boolean;
+    code: string;
+    details: unknown[];
+  };
   assert.equal(valBody.success, false);
   assert.equal(valBody.code, "VALIDATION_ERROR");
   assert.ok(Array.isArray(valBody.details) && valBody.details.length >= 2);
 
-  // ConflictError
   const confRes = await fetch(`${baseUrl}/conflict-test`);
   assert.equal(confRes.status, 409);
   assert.ok(confRes.headers.get("x-request-id"));
@@ -99,32 +122,36 @@ test("Centralized errorHandler emits {success:false, code, message, details[]} a
     details: [{ field: "body.email", message: "Duplicate" }],
   });
 
-  // Express 5 query validation (valid + invalid)
   const okQuery = await fetch(`${baseUrl}/query-test?order=desc`);
   assert.equal(okQuery.status, 200);
-  assert.equal((await okQuery.json()).order, "desc");
+  assert.equal(((await okQuery.json()) as { order: string }).order, "desc");
 
   const badQuery = await fetch(`${baseUrl}/query-test?order=sideways`);
   assert.equal(badQuery.status, 400);
-  const badQueryBody = await badQuery.json();
+  const badQueryBody = (await badQuery.json()) as { success: boolean; code: string };
   assert.equal(badQueryBody.success, false);
   assert.equal(badQueryBody.code, "VALIDATION_ERROR");
 
-  // Unknown route -> 404 NotFoundError
   const nfRes = await fetch(`${baseUrl}/does-not-exist`);
   assert.equal(nfRes.status, 404);
-  const nfBody = await nfRes.json();
+  const nfBody = (await nfRes.json()) as { success: boolean; code: string };
   assert.equal(nfBody.success, false);
   assert.equal(nfBody.code, "NOT_FOUND");
 });
 
 // ===============================
-// 2. ZOD ROUTE SCHEMAS COVERAGE
+// 2. ZOD ROUTE SCHEMAS COVERAGE (ALL 6 ROUTE MODULES)
 // ===============================
 
-test("Zod schemas validate auth, complaint, AI, KB, and admin SSRF constraints", () => {
-  assert.equal(loginSchema.body.safeParse({ email: "user@campus.edu", password: "secret" }).success, true);
-  assert.equal(ssoSchema.body.safeParse({ provider: "github", email: "user@campus.edu" }).success, false);
+test("Zod schemas validate auth, complaint, AI, KB, admin SSRF, and governance constraints", () => {
+  assert.equal(
+    loginSchema.body.safeParse({ email: "user@campus.edu", password: "secret" }).success,
+    true
+  );
+  assert.equal(
+    ssoSchema.body.safeParse({ provider: "github", email: "user@campus.edu" }).success,
+    false
+  );
 
   assert.equal(
     createComplaintSchema.body.safeParse({
@@ -149,7 +176,10 @@ test("Zod schemas validate auth, complaint, AI, KB, and admin SSRF constraints",
   assert.equal(translateSchema.body.safeParse({ text: "water", targetLang: "ta" }).success, true);
   assert.equal(translateSchema.body.safeParse({ text: "water", targetLang: "xx" }).success, false);
 
-  assert.equal(createKbSchema.body.safeParse({ title: "Wi-Fi Reset", summary: "Restart router" }).success, true);
+  assert.equal(
+    createKbSchema.body.safeParse({ title: "Wi-Fi Reset", summary: "Restart router" }).success,
+    true
+  );
   assert.equal(kbIdParamsSchema.params.safeParse({ id: "not-an-object-id" }).success, false);
   assert.equal(
     kbIdParamsSchema.params.safeParse({ id: "507f1f77bcf86cd799439011" }).success,
@@ -168,6 +198,36 @@ test("Zod schemas validate auth, complaint, AI, KB, and admin SSRF constraints",
     }).success,
     true
   );
+
+  // Governance schemas (Phase 5)
+  assert.equal(triggerSosSchema.body.safeParse({ location: "Hostel Block A" }).success, true);
+  assert.equal(
+    parentTrackQuerySchema.query.safeParse({ ticketId: "C001", accessCode: "PAR-1234" }).success,
+    true
+  );
+  assert.equal(parentTrackQuerySchema.query.safeParse({ ticketId: "C001" }).success, false);
+  assert.equal(
+    createAppointmentSchema.body.safeParse({
+      officerName: "Dr. Rao",
+      scheduledDate: "2026-12-20",
+      timeSlot: "10:00 AM",
+    }).success,
+    true
+  );
+  assert.equal(
+    createAssetSchema.body.safeParse({
+      assetCode: "AST-101",
+      name: "Projector",
+      location: "Room 302",
+    }).success,
+    true
+  );
+  assert.equal(createBudgetSchema.body.safeParse({ department: "IT & Network Services" }).success, true);
+  assert.equal(createCampusSchema.body.safeParse({ campusId: "BLR-2", name: "North" }).success, true);
+  assert.equal(
+    drRestoreSchema.body.safeParse({ checksumSha256: "abc123", payload: { complaints: [] } }).success,
+    true
+  );
 });
 
 // ===============================
@@ -175,27 +235,15 @@ test("Zod schemas validate auth, complaint, AI, KB, and admin SSRF constraints",
 // ===============================
 
 test("Pino structured JSON logger redacts passwords, tokens, and authorization headers", () => {
-  const lines = [];
+  const lines: string[] = [];
   const sink = new Writable({
-    write(chunk, _enc, cb) {
+    write(chunk: Buffer | string, _enc, cb) {
       lines.push(chunk.toString("utf8"));
       cb();
     },
   });
 
-  const testLogger = createLogger({ level: "info" });
-  // Attach destination stream via pino directly through createLogger override pattern
-  const pino = require("pino");
-  const { REDACT_PATHS } = require("../utils/logger");
-  const streamLogger = pino(
-    {
-      level: "info",
-      redact: { paths: REDACT_PATHS, censor: "[REDACTED]" },
-    },
-    sink
-  );
-
-  assert.ok(testLogger);
+  const streamLogger = createLogger({ level: "info" }, sink);
   streamLogger.info(
     {
       requestId: "req-123",
@@ -209,7 +257,15 @@ test("Pino structured JSON logger redacts passwords, tokens, and authorization h
   );
 
   assert.equal(lines.length, 1);
-  const parsed = JSON.parse(lines[0]);
+  const parsed = JSON.parse(lines[0]) as {
+    msg: string;
+    requestId: string;
+    password: string;
+    accessToken: string;
+    refreshToken: string;
+    headers: { authorization: string };
+    body: { otpCode: string; email: string };
+  };
   assert.equal(parsed.msg, "Login attempt");
   assert.equal(parsed.requestId, "req-123");
   assert.equal(parsed.password, "[REDACTED]");
@@ -221,7 +277,10 @@ test("Pino structured JSON logger redacts passwords, tokens, and authorization h
 });
 
 test("resolveRequestId accepts safe caller IDs and replaces unsafe headers with UUID", () => {
-  assert.equal(resolveRequestId({ headers: { "x-request-id": "trace_abc-123.9" } }), "trace_abc-123.9");
+  assert.equal(
+    resolveRequestId({ headers: { "x-request-id": "trace_abc-123.9" } }),
+    "trace_abc-123.9"
+  );
   const generated = resolveRequestId({ headers: { "x-request-id": "<script>bad\r\n" } });
   assert.match(generated, /^[0-9a-f-]{36}$/i);
 });
@@ -231,18 +290,18 @@ test("resolveRequestId accepts safe caller IDs and replaces unsafe headers with 
 // ===============================
 
 test("SSE client registry closes active streams cleanly during shutdown", () => {
-  const written = [];
+  const written: string[] = [];
   let ended = false;
-  let closeCb = null;
+  let closeCb: (() => void) | null = null;
 
   const fakeReq = {
-    on(evt, cb) {
+    on(evt: string, cb: () => void) {
       if (evt === "close") closeCb = cb;
     },
   };
   const fakeRes = {
     writeHead() {},
-    write(chunk) {
+    write(chunk: string) {
       written.push(chunk);
     },
     end() {
@@ -263,42 +322,44 @@ test("SSE client registry closes active streams cleanly during shutdown", () => 
 
 test("Health probes (/api/health/live & /api/health/ready) and graceful shutdown work cleanly", async (t) => {
   process.env.SKIP_AUTO_DB_CONNECT = "true";
-  const app = require("../server");
+  const { default: app } = await import("../server");
 
   const server = http.createServer(app);
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
   const baseUrl = `http://127.0.0.1:${port}`;
   t.after(() => {
     app.setShuttingDown(false);
     if (server.listening) {
-      return new Promise((resolve) => server.close(resolve));
+      return new Promise<void>((resolve) => server.close(() => resolve()));
     }
     return undefined;
   });
 
-  // Liveness always returns 200
   const liveRes = await fetch(`${baseUrl}/api/health/live`);
   assert.equal(liveRes.status, 200);
-  const liveBody = await liveRes.json();
+  const liveBody = (await liveRes.json()) as { status: string };
   assert.equal(liveBody.status, "alive");
   assert.ok(liveRes.headers.get("x-request-id"));
 
-  // Readiness reflects DB + draining state
   app.setShuttingDown(true);
   const drainingReady = await fetch(`${baseUrl}/api/health/ready`);
   assert.equal(drainingReady.status, 503);
-  const drainingBody = await drainingReady.json();
+  const drainingBody = (await drainingReady.json()) as {
+    status: string;
+    checks: { shuttingDown: boolean };
+  };
   assert.equal(drainingBody.status, "not_ready");
   assert.equal(drainingBody.checks.shuttingDown, true);
   app.setShuttingDown(false);
 
-  // Graceful shutdown orchestrator closes scheduler, SSE, HTTP server, and DB in order
-  const callOrder = [];
-  let exitCode = null;
+  const callOrder: string[] = [];
+  let exitCode: number | null = null;
   const shutdown = app.createShutdownHandler({
     server,
-    stopScheduler: () => callOrder.push("scheduler"),
+    stopScheduler: () => {
+      callOrder.push("scheduler");
+    },
     closeSse: () => {
       callOrder.push("sse");
       return 0;
@@ -306,13 +367,12 @@ test("Health probes (/api/health/live & /api/health/ready) and graceful shutdown
     closeDb: async () => {
       callOrder.push("db");
     },
-    exitFn: (code) => {
+    exitFn: (code: number) => {
       exitCode = code;
     },
   });
 
   await shutdown("SIGTERM");
-  // Duplicate call should be ignored cleanly
   await shutdown("SIGINT");
 
   assert.deepEqual(callOrder, ["scheduler", "sse", "db"]);

@@ -1,48 +1,40 @@
-const { z } = require("zod");
+import { z } from "zod";
 
-const STATUS_VALUES = ["Pending", "In Progress", "Escalated", "Resolved"];
-const PRIORITY_VALUES = ["High", "Medium", "Low"];
+const STATUS_VALUES = ["Pending", "In Progress", "Escalated", "Resolved"] as const;
+const PRIORITY_VALUES = ["High", "Medium", "Low"] as const;
 
-const emptyToUndefined = (val) => (val === "" ? undefined : val);
+const emptyToUndefined = (val: unknown): unknown => (val === "" ? undefined : val);
 
 const optionalRatingScale = z.preprocess(
   emptyToUndefined,
   z.coerce.number().int().min(1).max(5).optional()
 );
 
-const complaintIdParamsSchema = {
+export const complaintIdParamsSchema = {
   params: z.object({
-    complaint_id: z
-      .string()
-      .trim()
-      .min(1, "Complaint ID is required")
-      .max(64),
+    complaint_id: z.string().trim().min(1, "Complaint ID is required").max(64),
   }),
 };
 
-const trackParamsSchema = {
+export const trackParamsSchema = {
   params: z.object({
-    ticketId: z
-      .string()
-      .trim()
-      .min(1, "Ticket ID or tracking token is required")
-      .max(64),
+    ticketId: z.string().trim().min(1, "Ticket ID or tracking token is required").max(64),
   }),
 };
 
-const checkDuplicatesSchema = {
+export const checkDuplicatesSchema = {
   body: z.object({
     description: z.string().trim().max(5000).default(""),
   }),
 };
 
-const statsQuerySchema = {
+export const statsQuerySchema = {
   query: z.object({
     scope: z.preprocess(emptyToUndefined, z.enum(["all", "mine"]).optional()),
   }),
 };
 
-const listComplaintsQuerySchema = {
+export const listComplaintsQuerySchema = {
   query: z.object({
     status: z.string().trim().max(40).optional(),
     priority: z.string().trim().max(40).optional(),
@@ -56,7 +48,7 @@ const listComplaintsQuerySchema = {
   }),
 };
 
-const attachmentInputSchema = z
+export const attachmentInputSchema = z
   .object({
     url: z.string().max(1000),
     filename: z.string().max(260).optional(),
@@ -71,7 +63,7 @@ const attachmentInputSchema = z
   })
   .passthrough();
 
-const createComplaintSchema = {
+export const createComplaintSchema = {
   body: z.object({
     complaint_id: z.string().trim().max(64).optional(),
     student_name: z.string().trim().max(120).optional(),
@@ -106,7 +98,7 @@ const createComplaintSchema = {
   }),
 };
 
-const bulkStatusSchema = {
+export const bulkStatusSchema = {
   body: z.object({
     complaint_ids: z
       .array(z.string().trim().min(1))
@@ -119,7 +111,7 @@ const bulkStatusSchema = {
   }),
 };
 
-const bulkDeleteSchema = {
+export const bulkDeleteSchema = {
   body: z.object({
     complaint_ids: z
       .array(z.string().trim().min(1))
@@ -128,7 +120,7 @@ const bulkDeleteSchema = {
   }),
 };
 
-const updateComplaintSchema = {
+export const updateComplaintSchema = {
   params: complaintIdParamsSchema.params,
   body: z.object({
     category: z.string().trim().max(80).optional(),
@@ -148,7 +140,10 @@ const updateComplaintSchema = {
     rating: z
       .union([
         z.null(),
-        z.coerce.number().min(1, "Rating must be between 1 and 5").max(5, "Rating must be between 1 and 5"),
+        z.coerce
+          .number()
+          .min(1, "Rating must be between 1 and 5")
+          .max(5, "Rating must be between 1 and 5"),
       ])
       .optional(),
     attachments: z.array(attachmentInputSchema).max(10).optional(),
@@ -156,7 +151,7 @@ const updateComplaintSchema = {
   }),
 };
 
-const reopenComplaintSchema = {
+export const reopenComplaintSchema = {
   params: complaintIdParamsSchema.params,
   body: z.object({
     reason: z
@@ -167,7 +162,7 @@ const reopenComplaintSchema = {
   }),
 };
 
-const approvalSchema = {
+export const approvalSchema = {
   params: complaintIdParamsSchema.params,
   body: z.object({
     action: z.enum(["request", "approve", "reject"], {
@@ -180,7 +175,7 @@ const approvalSchema = {
   }),
 };
 
-const surveySchema = {
+export const surveySchema = {
   params: complaintIdParamsSchema.params,
   body: z.object({
     overall: z.coerce.number().min(1).max(5).optional(),
@@ -191,7 +186,7 @@ const surveySchema = {
   }),
 };
 
-const commentSchema = {
+export const commentSchema = {
   params: complaintIdParamsSchema.params,
   body: z.object({
     message: z
@@ -202,18 +197,12 @@ const commentSchema = {
   }),
 };
 
-module.exports = {
-  complaintIdParamsSchema,
-  trackParamsSchema,
-  checkDuplicatesSchema,
-  statsQuerySchema,
-  listComplaintsQuerySchema,
-  createComplaintSchema,
-  bulkStatusSchema,
-  bulkDeleteSchema,
-  updateComplaintSchema,
-  reopenComplaintSchema,
-  approvalSchema,
-  surveySchema,
-  commentSchema,
-};
+export type CreateComplaintDto = z.infer<typeof createComplaintSchema.body>;
+export type UpdateComplaintDto = z.infer<typeof updateComplaintSchema.body>;
+export type ListComplaintsQueryDto = z.infer<typeof listComplaintsQuerySchema.query>;
+export type BulkStatusDto = z.infer<typeof bulkStatusSchema.body>;
+export type BulkDeleteDto = z.infer<typeof bulkDeleteSchema.body>;
+export type ReopenComplaintDto = z.infer<typeof reopenComplaintSchema.body>;
+export type ApprovalDto = z.infer<typeof approvalSchema.body>;
+export type SurveyDto = z.infer<typeof surveySchema.body>;
+export type CommentDto = z.infer<typeof commentSchema.body>;

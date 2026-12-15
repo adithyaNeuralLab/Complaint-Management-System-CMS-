@@ -1,3 +1,16 @@
+import {
+  analyzeSentiment,
+  inspectMediaEvidence,
+  summarizeComplaintThread,
+  detectRecurringIssues,
+  forecastDepartmentWorkload,
+  translateTextPhrase,
+  generateChatbotReply,
+  type RecurringIssue,
+  type DepartmentWorkloadForecast,
+  type SentimentResult,
+} from "./aiAdvancedEngine";
+
 export type PriorityLevel = "High" | "Medium" | "Low";
 
 export interface CategoryKeywordSpec {
@@ -38,7 +51,7 @@ export interface ComplaintRecordLike {
   is_archived?: boolean;
   upvote_count?: number;
   sla_hours?: number;
-  sentiment?: unknown;
+  sentiment?: Partial<SentimentResult> | null;
 }
 
 export interface SimilarComplaintMatch {
@@ -76,33 +89,9 @@ export interface CampusPredictionReport {
   overallRiskLevel: "Low" | "Moderate" | "High";
   predictions: CategoryPrediction[];
   zoneHotspots: ZoneHotspot[];
-  recurringIssues?: unknown[];
-  departmentForecast?: unknown[];
+  recurringIssues?: RecurringIssue[];
+  departmentForecast?: DepartmentWorkloadForecast[];
 }
-
-interface AiAdvancedEngineModule {
-  analyzeSentiment: (text: string) => Record<string, unknown>;
-  inspectMediaEvidence: (params: {
-    filename?: string;
-    mimeType?: string;
-    visualHints?: string;
-    description?: string;
-  }) => { findings: Array<{ defectType: string } & Record<string, unknown>> } & Record<string, unknown>;
-  summarizeComplaintThread: (ticket: ComplaintRecordLike) => string;
-  detectRecurringIssues: (complaints?: ComplaintRecordLike[]) => unknown[];
-  forecastDepartmentWorkload: (complaints?: ComplaintRecordLike[]) => unknown[];
-  translateTextPhrase: (text: string, targetLang?: string) => Record<string, unknown>;
-  generateChatbotReply: (params: {
-    message: string;
-    complaints?: ComplaintRecordLike[];
-    kbArticles?: unknown[];
-    classifyFn?: typeof classifyComplaint;
-  }) => Record<string, unknown>;
-}
-
-// CommonJS interop for aiAdvancedEngine.js (scheduled for Phase 2 TS migration)
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const aiAdvanced = require("./aiAdvancedEngine") as AiAdvancedEngineModule;
 
 export const CATEGORY_KEYWORDS: Record<string, CategoryKeywordSpec> = {
   Hostel: {
@@ -666,15 +655,17 @@ export function predictCampusIssues(
   const base = predictCampusIssuesBase(complaints);
   return {
     ...base,
-    recurringIssues: aiAdvanced.detectRecurringIssues(complaints),
-    departmentForecast: aiAdvanced.forecastDepartmentWorkload(complaints),
+    recurringIssues: detectRecurringIssues(complaints),
+    departmentForecast: forecastDepartmentWorkload(complaints),
   };
 }
 
-export const analyzeSentiment = aiAdvanced.analyzeSentiment;
-export const inspectMediaEvidence = aiAdvanced.inspectMediaEvidence;
-export const summarizeComplaintThread = aiAdvanced.summarizeComplaintThread;
-export const detectRecurringIssues = aiAdvanced.detectRecurringIssues;
-export const forecastDepartmentWorkload = aiAdvanced.forecastDepartmentWorkload;
-export const translateTextPhrase = aiAdvanced.translateTextPhrase;
-export const generateChatbotReply = aiAdvanced.generateChatbotReply;
+export {
+  analyzeSentiment,
+  inspectMediaEvidence,
+  summarizeComplaintThread,
+  detectRecurringIssues,
+  forecastDepartmentWorkload,
+  translateTextPhrase,
+  generateChatbotReply,
+};

@@ -1,41 +1,50 @@
-const fs = require("fs");
-const path = require("path");
-const crypto = require("crypto");
-const express = require("express");
-const multer = require("multer");
-const { Complaint, KnowledgeArticle } = require("../models");
-const { requireDatabase } = require("../config/db");
-const { validate } = require("../middleware/validate");
-const {
+import fs from "fs";
+import path from "path";
+import crypto from "crypto";
+import express, { type Request, type Response } from "express";
+import multer from "multer";
+import { Complaint, KnowledgeArticle } from "../models";
+import { requireDatabase } from "../config/db";
+import { validate } from "../middleware/validate";
+import {
   classifySchema,
   sentimentSchema,
   inspectMediaSchema,
   translateSchema,
   chatbotSchema,
-} = require("../schemas/aiAndUploadSchemas");
-const { nowIso } = require("../services/complaintHelpers");
-const { ValidationError } = require("../utils/errors");
-const {
+  type ClassifyDto,
+  type SentimentDto,
+  type InspectMediaDto,
+  type TranslateDto,
+  type ChatbotDto,
+} from "../schemas/aiAndUploadSchemas";
+import { nowIso } from "../services/complaintHelpers";
+import { ValidationError } from "../utils/errors";
+import {
   classifyComplaint,
   predictCampusIssues,
   analyzeSentiment,
   inspectMediaEvidence,
   translateTextPhrase,
   generateChatbotReply,
-} = require("../utils/nlpEngine");
-const { createRateLimiter, validateUploadMagicBytes, computeSha256 } = require("../utils/security");
+} from "../utils/nlpEngine";
+import {
+  createRateLimiter,
+  validateUploadMagicBytes,
+  computeSha256,
+} from "../utils/security";
 
-const router = express.Router();
+export const router = express.Router();
 
-function resolveBackendRoot() {
+function resolveBackendRoot(): string {
   const parentDir = path.resolve(__dirname, "..");
   return path.basename(parentDir) === "dist" ? path.resolve(parentDir, "..") : parentDir;
 }
 
-const UPLOAD_DIR = path.join(resolveBackendRoot(), "uploads");
+export const UPLOAD_DIR = path.join(resolveBackendRoot(), "uploads");
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-const ALLOWED_MIME_TYPES = new Set([
+const ALLOWED_MIME_TYPES = new Set<string>([
   "image/jpeg",
   "image/png",
   "image/webp",
@@ -48,7 +57,7 @@ const ALLOWED_MIME_TYPES = new Set([
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ]);
 
-const ALLOWED_EXTENSIONS = new Set([
+const ALLOWED_EXTENSIONS = new Set<string>([
   ".jpg",
   ".jpeg",
   ".png",
@@ -65,7 +74,10 @@ const ALLOWED_EXTENSIONS = new Set([
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, UPLOAD_DIR),
   filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname || "").toLowerCase().replace(/[^a-z0-9.]/g, "");
+    const ext = path
+      .extname(file.originalname || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9.]/g, "");
     const unique = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}${ext}`;
     cb(null, unique);
   },
@@ -90,32 +102,32 @@ const uploadRateLimiter = createRateLimiter({
   message: "Too many file uploads. Please wait a minute and try again.",
 });
 
-router.post("/ai/classify", validate(classifySchema), (req, res) => {
-  const { description, location } = req.body;
+router.post("/ai/classify", validate(classifySchema), (req: Request, res: Response) => {
+  const { description, location } = req.body as ClassifyDto;
   const classified = classifyComplaint(description, location);
   const sentiment = analyzeSentiment(description);
   res.json({ ...classified, sentiment });
 });
 
-router.post("/ai/sentiment", validate(sentimentSchema), (req, res) => {
-  const { text, description } = req.body;
+router.post("/ai/sentiment", validate(sentimentSchema), (req: Request, res: Response) => {
+  const { text, description } = req.body as SentimentDto;
   res.json(analyzeSentiment(text || description || ""));
 });
 
-router.post("/ai/inspect-media", validate(inspectMediaSchema), (req, res) => {
-  const { filename, mimeType, visualHints, description } = req.body;
+router.post("/ai/inspect-media", validate(inspectMediaSchema), (req: Request, res: Response) => {
+  const { filename, mimeType, visualHints, description } = req.body as InspectMediaDto;
   res.json(inspectMediaEvidence({ filename, mimeType, visualHints, description }));
 });
 
-router.post("/ai/translate", validate(translateSchema), (req, res) => {
-  const { text, targetLang } = req.body;
+router.post("/ai/translate", validate(translateSchema), (req: Request, res: Response) => {
+  const { text, targetLang } = req.body as TranslateDto;
   res.json(translateTextPhrase(text, targetLang));
 });
 
-router.post("/ai/chatbot", validate(chatbotSchema), async (req, res) => {
-  const { message } = req.body;
-  let complaints = [];
-  let kbArticles = [];
+router.post("/ai/chatbot", validate(chatbotSchema), async (req: Request, res: Response) => {
+  const { message } = req.body as ChatbotDto;
+  let complaints: Array<Record<string, unknown>> = [];
+  let kbArticles: Array<Record<string, unknown>> = [];
   try {
     [complaints, kbArticles] = await Promise.all([
       Complaint.find(
@@ -145,13 +157,13 @@ router.post("/ai/chatbot", validate(chatbotSchema), async (req, res) => {
   );
 });
 
-router.get("/ai/predictions", requireDatabase, async (_req, res) => {
+router.get("/ai/predictions", requireDatabase, async (_req: Request, res: Response) => {
   const all = await Complaint.find().lean();
   res.json(predictCampusIssues(all));
 });
 
-router.post("/upload", uploadRateLimiter, upload.array("files", 5), (req, res) => {
-  const files = req.files || [];
+router.post("/upload", uploadRateLimiter, upload.array("files", 5), (req: Request, res: Response) => {
+  const files = (Array.isArray(req.files) ? req.files : []) as Express.Multer.File[];
   if (files.length === 0) {
     throw new ValidationError("At least one file is required under field 'files'", [
       { field: "files", message: "No files uploaded" },
@@ -182,14 +194,9 @@ router.post("/upload", uploadRateLimiter, upload.array("files", 5), (req, res) =
       uploadedAt: nowIso(),
       sha256,
       version: 1,
-      accessLevel: "internal",
+      accessLevel: "internal" as const,
       aiMediaTags: mediaCheck.findings.map((x) => x.defectType).slice(0, 3),
     });
   }
-  return res.status(201).json({ files: verifiedFiles });
+  res.status(201).json({ files: verifiedFiles });
 });
-
-module.exports = {
-  router,
-  UPLOAD_DIR,
-};
