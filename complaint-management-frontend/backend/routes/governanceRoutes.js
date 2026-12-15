@@ -268,7 +268,7 @@ router.post("/complaints/:id/esign", requireDatabase, requireAuth, requireRoles(
       statement,
     };
     ticket.approval = {
-      ...(ticket.approval || {}),
+      ...ticket.approval,
       required: true,
       status: "Approved",
       reviewedBy: req.user.name,

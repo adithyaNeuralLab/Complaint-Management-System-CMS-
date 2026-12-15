@@ -755,7 +755,7 @@ router.post(
       }
       const nextApprovalStatus = action === "approve" ? "Approved" : "Rejected";
       complaint.approval = {
-        ...(complaint.approval || {}),
+        ...complaint.approval,
         required: true,
         status: nextApprovalStatus,
         reviewedBy: actor,
