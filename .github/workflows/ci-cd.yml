@@ -25,25 +25,33 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Install root tooling (Oxlint, Prettier, Husky, Commitlint)
+        run: npm install --no-audit
+
       - name: Install frontend dependencies
         run: npm --prefix complaint-management-frontend ci
 
       - name: Install backend dependencies
         run: npm --prefix complaint-management-frontend/backend ci
 
-      - name: Lint frontend (Oxlint)
+      - name: Lint frontend and backend (Oxlint)
         run: npm run lint
+
+      - name: Typecheck and compile backend TypeScript
+        run: npm run build:backend
 
       - name: Run frontend unit tests
         run: npm run test:frontend
 
-      - name: Run backend syntax & security integration tests
+      - name: Run backend hardening, unit & security integration tests
         env:
+          NODE_ENV: test
+          LOG_LEVEL: silent
           MONGODB_URI: mongodb://127.0.0.1:27017/complaint_management
         run: npm run test:backend
 
       - name: Build frontend production bundle
-        run: npm run build
+        run: npm run build:frontend
 
   docker-verify:
     runs-on: ubuntu-latest

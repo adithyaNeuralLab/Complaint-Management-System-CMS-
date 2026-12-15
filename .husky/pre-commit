@@ -1,0 +1,3 @@
+npm run lint
+npm run typecheck:backend
+npm run test:unit

@@ -2,6 +2,24 @@ const crypto = require("crypto");
 const express = require("express");
 const { AuditLog, User } = require("../models");
 const { requireDatabase, getSystemConfig } = require("../config/db");
+const { validate } = require("../middleware/validate");
+const {
+  registerSchema,
+  loginSchema,
+  ssoSchema,
+  verify2faSchema,
+  sessionParamsSchema,
+  refreshSchema,
+  logoutSchema,
+} = require("../schemas/authSchemas");
+const {
+  ValidationError,
+  AuthError,
+  ForbiddenError,
+  NotFoundError,
+  ConflictError,
+  AccountLockedError,
+} = require("../utils/errors");
 const {
   hashPassword,
   verifyPassword,
@@ -81,35 +99,25 @@ router.get("/demo-accounts", requireDatabase, async (_req, res) => {
   res.json(users);
 });
 
-router.post("/register", authRateLimiter, requireDatabase, async (req, res) => {
-  try {
-    const { name, email, password, role, department, studentOrStaffId, phone, whatsapp } =
-      req.body;
+router.post(
+  "/register",
+  authRateLimiter,
+  requireDatabase,
+  validate(registerSchema),
+  async (req, res) => {
+    const { name, email, password, role, department, studentOrStaffId, phone, whatsapp } = req.body;
 
-    if (!name || !email || !password) {
-      return res
-        .status(400)
-        .json({ message: "Name, email, and password are required" });
-    }
-    if (String(password).length < 6) {
-      return res
-        .status(400)
-        .json({ message: "Password must be at least 6 characters" });
-    }
-
-    const normalizedEmail = String(email).trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      return res.status(400).json({ message: "Please provide a valid email address" });
-    }
-    const existing = await User.findOne({ email: normalizedEmail }).lean();
+    const existing = await User.findOne({ email }).lean();
     if (existing) {
-      return res.status(409).json({ message: "An account with this email already exists" });
+      throw new ConflictError("An account with this email already exists", [
+        { field: "body.email", message: "Email is already registered" },
+      ]);
     }
 
     const safeRole = ["Student", "Faculty"].includes(role) ? role : "Student";
     const user = await User.create({
-      name: String(name).trim(),
-      email: normalizedEmail,
+      name,
+      email,
       passwordHash: hashPassword(password),
       role: safeRole,
       department: department || "General",
@@ -148,30 +156,27 @@ router.post("/register", authRateLimiter, requireDatabase, async (req, res) => {
         whatsapp: user.whatsapp,
       },
     });
-  } catch (err) {
-    res.status(500).json({ message: "Registration failed", error: err.message });
   }
-});
+);
 
-router.post("/login", authRateLimiter, requireDatabase, async (req, res) => {
-  try {
+router.post(
+  "/login",
+  authRateLimiter,
+  requireDatabase,
+  validate(loginSchema),
+  async (req, res) => {
     const { email, password, otpCode } = req.body;
-    if (!email || !password) {
-      return res.status(400).json({ message: "Email and password are required" });
-    }
 
-    const user = await User.findOne({
-      email: String(email).trim().toLowerCase(),
-    });
+    const user = await User.findOne({ email });
     if (!user) {
-      return res.status(401).json({ message: "Invalid email or password" });
+      throw new AuthError("Invalid email or password");
     }
 
     if (user.lockUntil && user.lockUntil.getTime() > Date.now()) {
       const mins = Math.ceil((user.lockUntil.getTime() - Date.now()) / 60_000);
-      return res.status(423).json({
-        message: `Account temporarily locked due to failed attempts. Try again in ${mins} minute(s).`,
-      });
+      throw new AccountLockedError(
+        `Account temporarily locked due to failed attempts. Try again in ${mins} minute(s).`
+      );
     }
 
     const valid = verifyPassword(password, user.passwordHash);
@@ -191,7 +196,7 @@ router.post("/login", authRateLimiter, requireDatabase, async (req, res) => {
         });
       }
       await user.save();
-      return res.status(401).json({ message: "Invalid email or password" });
+      throw new AuthError("Invalid email or password");
     }
 
     if (user.twoFactorEnabled) {
@@ -205,7 +210,7 @@ router.post("/login", authRateLimiter, requireDatabase, async (req, res) => {
       const backupIdx = (user.twoFactorBackupCodes || []).indexOf(code.toUpperCase());
       const totpOk = verifyTotpCode(user.twoFactorSecret, code);
       if (!totpOk && backupIdx === -1) {
-        return res.status(401).json({ message: "Invalid 2FA authenticator or backup code" });
+        throw new AuthError("Invalid 2FA authenticator or backup code");
       }
       if (backupIdx !== -1) {
         user.twoFactorBackupCodes.splice(backupIdx, 1);
@@ -231,35 +236,30 @@ router.post("/login", authRateLimiter, requireDatabase, async (req, res) => {
       ip: req.ip || "",
     });
 
-    res.json({
+    return res.json({
       accessToken,
       refreshToken,
       sessionId: sessionMeta.sessionId,
       suspiciousLoginAlert: sessionMeta.suspicious,
       user: serializeUserSummary(user),
     });
-  } catch (err) {
-    res.status(500).json({ message: "Login failed", error: err.message });
   }
-});
+);
 
-router.post("/sso", authRateLimiter, requireDatabase, async (req, res) => {
-  try {
-    const { provider, email, name } = req.body || {};
-    if (!["google", "microsoft"].includes(provider)) {
-      return res.status(400).json({ message: "Unsupported SSO provider (use google or microsoft)" });
-    }
-    const cleanEmail = String(email || "").trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      return res.status(400).json({ message: "Valid institutional email is required for SSO" });
-    }
+router.post(
+  "/sso",
+  authRateLimiter,
+  requireDatabase,
+  validate(ssoSchema),
+  async (req, res) => {
+    const { provider, email: cleanEmail, name } = req.body;
 
     const cfg = await getSystemConfig().catch(() => null);
     const allowedDomain = String(cfg?.ssoSettings?.allowedDomain || "campus.edu").toLowerCase();
     if (!cleanEmail.endsWith(`@${allowedDomain}`) && !cleanEmail.endsWith(".edu")) {
-      return res.status(403).json({
-        message: `Institutional SSO requires a verified @${allowedDomain} or .edu domain email.`,
-      });
+      throw new ForbiddenError(
+        `Institutional SSO requires a verified @${allowedDomain} or .edu domain email.`
+      );
     }
 
     let user = await User.findOne({ email: cleanEmail });
@@ -298,14 +298,12 @@ router.post("/sso", authRateLimiter, requireDatabase, async (req, res) => {
       sessionId: sessionMeta.sessionId,
       user: serializeUserSummary(user),
     });
-  } catch (err) {
-    res.status(500).json({ message: "SSO login failed", error: err.message });
   }
-});
+);
 
 router.post("/2fa/setup", requireAuth, requireDatabase, async (req, res) => {
   const user = await User.findById(req.user.sub);
-  if (!user) return res.status(404).json({ message: "User not found" });
+  if (!user) throw new NotFoundError("User not found");
 
   const secret = generateTotpSecret();
   const backupCodes = Array.from({ length: 4 }, () =>
@@ -319,35 +317,43 @@ router.post("/2fa/setup", requireAuth, requireDatabase, async (req, res) => {
   res.json({ secret, otpauthUrl, backupCodes });
 });
 
-router.post("/2fa/verify", requireAuth, requireDatabase, async (req, res) => {
-  const { code } = req.body || {};
-  const user = await User.findById(req.user.sub);
-  if (!user || !user.twoFactorSecret) {
-    return res.status(400).json({ message: "Run 2FA setup first" });
-  }
-  if (!verifyTotpCode(user.twoFactorSecret, code)) {
-    return res.status(400).json({ message: "Invalid 6-digit 2FA verification code" });
-  }
-  user.twoFactorEnabled = true;
-  await user.save();
+router.post(
+  "/2fa/verify",
+  requireAuth,
+  requireDatabase,
+  validate(verify2faSchema),
+  async (req, res) => {
+    const { code } = req.body;
+    const user = await User.findById(req.user.sub);
+    if (!user || !user.twoFactorSecret) {
+      throw new ValidationError("Run 2FA setup first");
+    }
+    if (!verifyTotpCode(user.twoFactorSecret, code)) {
+      throw new ValidationError("Invalid 6-digit 2FA verification code", [
+        { field: "body.code", message: "Verification code did not match" },
+      ]);
+    }
+    user.twoFactorEnabled = true;
+    await user.save();
 
-  await AuditLog.create({
-    actorId: String(user._id),
-    actorEmail: user.email,
-    actorRole: user.role,
-    action: "2FA_ENABLED",
-    targetType: "User",
-    targetId: String(user._id),
-    details: "Enabled TOTP two-factor authentication",
-    ip: req.ip || "",
-  });
+    await AuditLog.create({
+      actorId: String(user._id),
+      actorEmail: user.email,
+      actorRole: user.role,
+      action: "2FA_ENABLED",
+      targetType: "User",
+      targetId: String(user._id),
+      details: "Enabled TOTP two-factor authentication",
+      ip: req.ip || "",
+    });
 
-  res.json({ twoFactorEnabled: true, user: serializeUserSummary(user) });
-});
+    res.json({ twoFactorEnabled: true, user: serializeUserSummary(user) });
+  }
+);
 
 router.post("/2fa/disable", requireAuth, requireDatabase, async (req, res) => {
   const user = await User.findById(req.user.sub);
-  if (!user) return res.status(404).json({ message: "User not found" });
+  if (!user) throw new NotFoundError("User not found");
   user.twoFactorEnabled = false;
   user.twoFactorSecret = "";
   user.twoFactorBackupCodes = [];
@@ -357,31 +363,45 @@ router.post("/2fa/disable", requireAuth, requireDatabase, async (req, res) => {
 
 router.get("/sessions", requireAuth, requireDatabase, async (req, res) => {
   const user = await User.findById(req.user.sub, { activeSessions: 1 }).lean();
-  if (!user) return res.status(404).json({ message: "User not found" });
+  if (!user) throw new NotFoundError("User not found");
   res.json(user.activeSessions || []);
 });
 
-router.delete("/sessions/:sessionId", requireAuth, requireDatabase, async (req, res) => {
-  const user = await User.findByIdAndUpdate(
-    req.user.sub,
-    { $pull: { activeSessions: { sessionId: req.params.sessionId } } },
-    { returnDocument: "after", projection: { activeSessions: 1 } }
-  );
-  if (!user) return res.status(404).json({ message: "User not found" });
-  res.json(user.activeSessions || []);
-});
+router.delete(
+  "/sessions/:sessionId",
+  requireAuth,
+  requireDatabase,
+  validate(sessionParamsSchema),
+  async (req, res) => {
+    const user = await User.findByIdAndUpdate(
+      req.user.sub,
+      { $pull: { activeSessions: { sessionId: req.params.sessionId } } },
+      { returnDocument: "after", projection: { activeSessions: 1 } }
+    );
+    if (!user) throw new NotFoundError("User not found");
+    res.json(user.activeSessions || []);
+  }
+);
 
-router.post("/refresh", authRateLimiter, requireDatabase, async (req, res) => {
-  try {
-    const { refreshToken } = req.body || {};
-    if (!refreshToken) {
-      return res.status(400).json({ message: "Refresh token required" });
+router.post(
+  "/refresh",
+  authRateLimiter,
+  requireDatabase,
+  validate(refreshSchema),
+  async (req, res) => {
+    const { refreshToken } = req.body;
+    let decoded;
+    try {
+      decoded = verifyRefreshToken(refreshToken);
+    } catch {
+      throw new AuthError("Expired or invalid refresh token");
     }
-    const decoded = verifyRefreshToken(refreshToken);
+
     const user = await User.findById(decoded.sub);
     if (!user || !(user.refreshTokens || []).includes(refreshToken)) {
-      return res.status(401).json({ message: "Invalid refresh token" });
+      throw new AuthError("Invalid refresh token");
     }
+
     const newAccessToken = signAccessToken(user);
     const newRefreshToken = signRefreshToken(user);
     user.refreshTokens = [
@@ -390,28 +410,32 @@ router.post("/refresh", authRateLimiter, requireDatabase, async (req, res) => {
     ];
     await user.save();
     res.json({ accessToken: newAccessToken, refreshToken: newRefreshToken });
-  } catch {
-    res.status(401).json({ message: "Expired or invalid refresh token" });
   }
-});
+);
 
-router.post("/logout", requireDatabase, authenticateOptional, async (req, res) => {
-  try {
-    const { refreshToken } = req.body || {};
-    if (req.user?.sub && refreshToken) {
-      await User.findByIdAndUpdate(req.user.sub, {
-        $pull: { refreshTokens: refreshToken },
-      });
+router.post(
+  "/logout",
+  requireDatabase,
+  authenticateOptional,
+  validate(logoutSchema),
+  async (req, res) => {
+    try {
+      const { refreshToken } = req.body;
+      if (req.user?.sub && refreshToken) {
+        await User.findByIdAndUpdate(req.user.sub, {
+          $pull: { refreshTokens: refreshToken },
+        });
+      }
+    } catch {
+      // Logout should always appear idempotent to caller
     }
     res.json({ message: "Logged out" });
-  } catch {
-    res.json({ message: "Logged out" });
   }
-});
+);
 
 router.get("/me", requireAuth, requireDatabase, async (req, res) => {
   const user = await User.findById(req.user.sub, { passwordHash: 0, refreshTokens: 0 }).lean();
-  if (!user) return res.status(404).json({ message: "User not found" });
+  if (!user) throw new NotFoundError("User not found");
   res.json({ ...user, id: String(user._id) });
 });
 

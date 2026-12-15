@@ -154,21 +154,37 @@ test("Live Express API enforces headers, CORS, RBAC, PII redaction, token rotati
     await mongoose.disconnect();
   });
 
-  // 1) Security headers & CORS
+  // 1) Security headers, X-Request-Id, health probes & CORS
   const healthRes = await fetch(`${baseUrl}/health`);
   assert.equal(healthRes.status, 200);
   assert.equal(healthRes.headers.get("x-content-type-options"), "nosniff");
   assert.equal(healthRes.headers.get("x-frame-options"), "DENY");
   assert.equal(healthRes.headers.get("x-powered-by"), null);
+  assert.ok(healthRes.headers.get("x-request-id"));
+
+  const liveRes = await fetch(`${baseUrl}/api/health/live`);
+  assert.equal(liveRes.status, 200);
+  assert.equal((await liveRes.json()).status, "alive");
+
+  const readyRes = await fetch(`${baseUrl}/api/health/ready`);
+  assert.equal(readyRes.status, 200);
+  assert.equal((await readyRes.json()).status, "ready");
 
   const badCorsRes = await fetch(`${baseUrl}/health`, {
     headers: { Origin: "https://evil.example.com" },
   });
   assert.equal(badCorsRes.status, 403);
+  const badCorsBody = await badCorsRes.json();
+  assert.equal(badCorsBody.success, false);
+  assert.equal(badCorsBody.code, "CORS_FORBIDDEN");
 
   // 2) Unauthenticated RBAC & PII redaction
   const unauthDelete = await fetch(`${baseUrl}/api/complaints/C001`, { method: "DELETE" });
   assert.equal(unauthDelete.status, 401);
+  const unauthBody = await unauthDelete.json();
+  assert.equal(unauthBody.success, false);
+  assert.equal(unauthBody.code, "AUTH_ERROR");
+  assert.ok(Array.isArray(unauthBody.details));
 
   const unauthNotif = await fetch(`${baseUrl}/api/notifications`);
   assert.equal(unauthNotif.status, 401);
@@ -234,7 +250,7 @@ test("Live Express API enforces headers, CORS, RBAC, PII redaction, token rotati
     Authorization: `Bearer ${admData.accessToken}`,
   };
 
-  // SSRF attempt on config webhook
+  // SSRF attempt on config webhook (Zod validation rejects private metadata IP)
   const ssrfConfigRes = await fetch(`${baseUrl}/api/admin/config`, {
     method: "PUT",
     headers: admHeaders,
@@ -246,6 +262,10 @@ test("Live Express API enforces headers, CORS, RBAC, PII redaction, token rotati
     }),
   });
   assert.equal(ssrfConfigRes.status, 400);
+  const ssrfBody = await ssrfConfigRes.json();
+  assert.equal(ssrfBody.success, false);
+  assert.equal(ssrfBody.code, "VALIDATION_ERROR");
+  assert.ok(Array.isArray(ssrfBody.details) && ssrfBody.details.length >= 1);
 
   // Spoofed upload test
   const spoofForm = new FormData();
