@@ -276,7 +276,7 @@ export function createDrSnapshot(payload: DrSnapshotPayload): DrSnapshot {
 }
 
 export function verifyDrSnapshot(
-  snapshot: Partial<DrSnapshot> | null | undefined
+  snapshot: { payload?: unknown; checksumSha256?: string } | null | undefined
 ): DrSnapshotVerification {
   if (!snapshot || !snapshot.payload || !snapshot.checksumSha256) {
     return { valid: false, reason: "Snapshot missing payload or checksumSha256." };
