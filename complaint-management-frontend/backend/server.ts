@@ -117,7 +117,9 @@ const CLIENT_DIR = [
   process.env.CLIENT_DIST_DIR,
   path.join(backendRoot, "..", "client"),
   path.join(backendRoot, "..", "dist"),
-].find((dir): dir is string => Boolean(dir) && fs.existsSync(path.join(dir, "index.html")));
+]
+  .filter((dir): dir is string => Boolean(dir))
+  .find((dir) => fs.existsSync(path.join(dir, "index.html")));
 
 if (CLIENT_DIR) {
   app.use(express.static(CLIENT_DIR));
