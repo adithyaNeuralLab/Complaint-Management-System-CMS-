@@ -3,11 +3,15 @@ const path = require("path");
 const express = require("express");
 const cors = require("cors");
 
-const { connectDatabase, getDbStatus } = require("./config/db");
-const { runSlaSweep, startSlaScheduler } = require("./services/slaService");
+const { connectDatabase, disconnectDatabase, getDbStatus } = require("./config/db");
+const { runSlaSweep, startSlaScheduler, stopSlaScheduler } = require("./services/slaService");
 const { opsMetricsMiddleware } = require("./services/opsAndBackupService");
 const { buildOpenApiSpec, renderSwaggerHtml } = require("./utils/openapi");
 const { sanitizeMiddleware, createRateLimiter } = require("./utils/security");
+const { logger } = require("./utils/logger");
+const { closeAllSseClients, getActiveSseClientCount } = require("./utils/notifications");
+const { requestLoggerMiddleware } = require("./middleware/requestLogger");
+const { notFoundHandler, errorHandler } = require("./middleware/errorHandler");
 
 const authRoutes = require("./routes/authRoutes");
 const complaintRoutes = require("./routes/complaintRoutes");
@@ -18,6 +22,10 @@ const governanceRoutes = require("./routes/governanceRoutes");
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
+const SHUTDOWN_TIMEOUT_MS = Number(process.env.SHUTDOWN_TIMEOUT_MS) || 10_000;
+
+let isShuttingDown = false;
+let httpServer = null;
 
 // ===============================
 // GLOBAL MIDDLEWARE & SECURITY HEADERS
@@ -33,6 +41,8 @@ app.use((_req, res, next) => {
   res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
   next();
 });
+
+app.use(requestLoggerMiddleware);
 
 const allowedCorsOrigins = new Set(
   (
@@ -52,6 +62,7 @@ app.use(
       }
       return cb(new Error("CORS origin not allowed"));
     },
+    exposedHeaders: ["X-Request-Id"],
     credentials: false,
   })
 );
@@ -75,17 +86,22 @@ app.use(
 // DATABASE & SLA SCHEDULER
 // ===============================
 
-connectDatabase(runSlaSweep);
-startSlaScheduler();
+if (process.env.SKIP_AUTO_DB_CONNECT !== "true") {
+  connectDatabase(runSlaSweep);
+  startSlaScheduler();
+}
 
 // ===============================
 // STATIC STANDALONE CLIENT (OPTIONAL)
 // ===============================
 
+const backendRoot =
+  path.basename(__dirname) === "dist" ? path.resolve(__dirname, "..") : __dirname;
+
 const CLIENT_DIR = [
   process.env.CLIENT_DIST_DIR,
-  path.join(__dirname, "..", "client"),
-  path.join(__dirname, "..", "dist"),
+  path.join(backendRoot, "..", "client"),
+  path.join(backendRoot, "..", "dist"),
 ].find((dir) => dir && fs.existsSync(path.join(dir, "index.html")));
 
 if (CLIENT_DIR) {
@@ -93,15 +109,15 @@ if (CLIENT_DIR) {
 }
 
 // ===============================
-// HEALTH & MODULAR ROUTE MOUNTS
+// HEALTH PROBES & MODULAR ROUTE MOUNTS
 // ===============================
 
 app.get("/api/info", (_req, res) => {
   const { connected } = getDbStatus();
   res.json({
     service: "Smart Complaint Management System & Grievance Platform",
-    version: "4.0.0",
-    status: "running",
+    version: "4.1.0",
+    status: isShuttingDown ? "draining" : "running",
     database: connected ? "connected" : "disconnected",
   });
 });
@@ -113,19 +129,54 @@ app.get("/", (req, res) => {
   const { connected } = getDbStatus();
   return res.json({
     service: "Smart Complaint Management System & Grievance Platform",
-    version: "4.0.0",
-    status: "running",
+    version: "4.1.0",
+    status: isShuttingDown ? "draining" : "running",
     database: connected ? "connected" : "disconnected",
   });
 });
 
+// Kubernetes / Docker Liveness Probe — confirms the Node process & event loop are alive
+app.get("/api/health/live", (_req, res) => {
+  const mem = process.memoryUsage();
+  res.status(200).json({
+    status: "alive",
+    service: "campus-cms-backend",
+    version: "4.1.0",
+    uptimeSeconds: Math.round(process.uptime()),
+    timestamp: new Date().toISOString(),
+    memoryMb: {
+      rss: Math.round(mem.rss / (1024 * 1024)),
+      heapUsed: Math.round(mem.heapUsed / (1024 * 1024)),
+    },
+  });
+});
+
+// Kubernetes / Docker Readiness Probe — verifies MongoDB connectivity and non-draining state
+app.get("/api/health/ready", (_req, res) => {
+  const { connected, error } = getDbStatus();
+  const ready = connected && !isShuttingDown;
+  res.status(ready ? 200 : 503).json({
+    status: ready ? "ready" : "not_ready",
+    checks: {
+      database: connected ? "connected" : "disconnected",
+      shuttingDown: isShuttingDown,
+      activeSseClients: getActiveSseClientCount(),
+    },
+    uptimeSeconds: Math.round(process.uptime()),
+    timestamp: new Date().toISOString(),
+    error: ready ? null : isShuttingDown ? "Server is shutting down" : error || "MongoDB not connected",
+  });
+});
+
+// Legacy combined health endpoint kept for backwards compatibility
 app.get("/health", (_req, res) => {
   const { connected, error } = getDbStatus();
-  res.status(connected ? 200 : 503).json({
-    status: connected ? "ok" : "degraded",
+  const ok = connected && !isShuttingDown;
+  res.status(ok ? 200 : 503).json({
+    status: ok ? "ok" : "degraded",
     database: connected ? "connected" : "disconnected",
     uptimeSeconds: Math.round(process.uptime()),
-    error: connected ? null : error,
+    error: ok ? null : isShuttingDown ? "Server is shutting down" : error,
   });
 });
 
@@ -163,18 +214,83 @@ if (CLIENT_DIR) {
   });
 }
 
-app.use((err, _req, res, _next) => {
-  if (err) {
-    const status = err.message === "CORS origin not allowed" ? 403 : 400;
-    return res.status(status).json({ message: err.message || "Request error" });
-  }
-  return res.status(500).json({ message: "Internal server error" });
-});
+app.use("/api", notFoundHandler);
+app.use(errorHandler);
+
+// ===============================
+// GRACEFUL SHUTDOWN (SIGTERM / SIGINT)
+// ===============================
+
+function createShutdownHandler({
+  server = httpServer,
+  closeDb = disconnectDatabase,
+  closeSse = closeAllSseClients,
+  stopScheduler = stopSlaScheduler,
+  timeoutMs = SHUTDOWN_TIMEOUT_MS,
+  exitFn = (code) => process.exit(code),
+} = {}) {
+  let shutdownPromise = null;
+
+  return async function handleShutdown(signal = "SIGTERM") {
+    if (shutdownPromise) {
+      logger.warn({ signal }, "Shutdown already in progress; ignoring duplicate signal");
+      return shutdownPromise;
+    }
+
+    isShuttingDown = true;
+    logger.info({ signal }, "Graceful shutdown initiated");
+
+    shutdownPromise = (async () => {
+      const forceTimer = setTimeout(() => {
+        logger.error({ signal, timeoutMs }, "Graceful shutdown timed out; forcing exit");
+        exitFn(1);
+      }, timeoutMs);
+      if (typeof forceTimer.unref === "function") forceTimer.unref();
+
+      try {
+        stopScheduler();
+        const closedSse = closeSse();
+        logger.info({ closedSse }, "Closed active SSE clients");
+
+        if (server && typeof server.close === "function") {
+          await new Promise((resolve, reject) => {
+            server.close((err) => (err ? reject(err) : resolve()));
+          });
+          logger.info("HTTP server stopped accepting new connections");
+        }
+
+        await closeDb();
+        clearTimeout(forceTimer);
+        logger.info({ signal }, "Graceful shutdown complete");
+        exitFn(0);
+      } catch (err) {
+        clearTimeout(forceTimer);
+        logger.error({ err, signal }, "Error during graceful shutdown");
+        exitFn(1);
+      }
+    })();
+
+    return shutdownPromise;
+  };
+}
 
 if (require.main === module) {
-  app.listen(PORT, () => {
-    console.log(`Backend server running on http://localhost:${PORT}`);
+  httpServer = app.listen(PORT, () => {
+    logger.info({ port: PORT, url: `http://localhost:${PORT}` }, "Backend server running");
+  });
+
+  const shutdown = createShutdownHandler({ server: httpServer });
+  process.on("SIGTERM", () => {
+    void shutdown("SIGTERM");
+  });
+  process.on("SIGINT", () => {
+    void shutdown("SIGINT");
   });
 }
+
+app.createShutdownHandler = createShutdownHandler;
+app.setShuttingDown = (value) => {
+  isShuttingDown = Boolean(value);
+};
 
 module.exports = app;

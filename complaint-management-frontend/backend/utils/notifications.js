@@ -1,7 +1,9 @@
 // Real-time Server-Sent Events hub + Multi-channel (Email / SMS / WhatsApp) dispatcher
 const { isSafeExternalUrl } = require("./security");
+const { logger } = require("./logger");
 
-const sseClients = new Set();
+// Maps response stream -> heartbeat interval handle for clean shutdown
+const sseClients = new Map();
 
 function registerSseClient(req, res) {
   res.writeHead(200, {
@@ -11,7 +13,6 @@ function registerSseClient(req, res) {
   });
 
   res.write(`event: connected\ndata: ${JSON.stringify({ ok: true, ts: new Date().toISOString() })}\n\n`);
-  sseClients.add(res);
 
   const heartbeat = setInterval(() => {
     try {
@@ -21,6 +22,9 @@ function registerSseClient(req, res) {
       sseClients.delete(res);
     }
   }, 25_000);
+  if (typeof heartbeat.unref === "function") heartbeat.unref();
+
+  sseClients.set(res, heartbeat);
 
   req.on("close", () => {
     clearInterval(heartbeat);
@@ -30,13 +34,36 @@ function registerSseClient(req, res) {
 
 function broadcastEvent(eventName, payload) {
   const message = `event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`;
-  for (const client of sseClients) {
+  for (const [client, heartbeat] of sseClients.entries()) {
     try {
       client.write(message);
     } catch {
+      clearInterval(heartbeat);
       sseClients.delete(client);
     }
   }
+}
+
+function closeAllSseClients() {
+  let closed = 0;
+  for (const [client, heartbeat] of sseClients.entries()) {
+    clearInterval(heartbeat);
+    try {
+      client.write(
+        `event: shutdown\ndata: ${JSON.stringify({ message: "Server shutting down", ts: new Date().toISOString() })}\n\n`
+      );
+      client.end();
+      closed += 1;
+    } catch {
+      // Ignore already-closed socket
+    }
+    sseClients.delete(client);
+  }
+  return closed;
+}
+
+function getActiveSseClientCount() {
+  return sseClients.size;
 }
 
 async function dispatchMultiChannelNotification({
@@ -77,10 +104,10 @@ async function dispatchMultiChannelNotification({
       channel === "Email"
         ? channelsConfig.emailWebhookUrl || process.env.EMAIL_WEBHOOK_URL
         : channel === "SMS"
-        ? channelsConfig.smsGatewayUrl || process.env.SMS_WEBHOOK_URL
-        : channel === "WhatsApp"
-        ? channelsConfig.whatsappWebhookUrl || process.env.WHATSAPP_WEBHOOK_URL
-        : null;
+          ? channelsConfig.smsGatewayUrl || process.env.SMS_WEBHOOK_URL
+          : channel === "WhatsApp"
+            ? channelsConfig.whatsappWebhookUrl || process.env.WHATSAPP_WEBHOOK_URL
+            : null;
 
     if (webhookUrl && isSafeExternalUrl(webhookUrl) && typeof fetch === "function") {
       try {
@@ -97,7 +124,8 @@ async function dispatchMultiChannelNotification({
           }),
         });
         status = resp.ok ? "Delivered" : "Webhook Failed";
-      } catch {
+      } catch (err) {
+        logger.warn({ err, channel, event, ticketId }, "Webhook notification delivery failed");
         status = "Webhook Failed";
       }
     }
@@ -117,7 +145,7 @@ async function dispatchMultiChannelNotification({
       });
       createdLogs.push(log);
     } catch (err) {
-      console.error("Failed writing notification log:", err.message);
+      logger.error({ err, channel, event, ticketId }, "Failed writing notification log");
     }
   }
 
@@ -136,5 +164,7 @@ async function dispatchMultiChannelNotification({
 module.exports = {
   registerSseClient,
   broadcastEvent,
+  closeAllSseClients,
+  getActiveSseClientCount,
   dispatchMultiChannelNotification,
 };

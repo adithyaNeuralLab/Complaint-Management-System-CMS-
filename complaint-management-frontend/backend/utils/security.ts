@@ -1,11 +1,70 @@
-const crypto = require("crypto");
-const fs = require("fs");
-const path = require("path");
-const jwt = require("jsonwebtoken");
+import crypto from "crypto";
+import fs from "fs";
+import path from "path";
+import jwt, { type JwtPayload, type SignOptions } from "jsonwebtoken";
+import type { NextFunction, Request, Response } from "express";
 
-const SECRETS_FILE = path.join(__dirname, "..", ".jwt-secrets.json");
+// CommonJS interop for error classes not yet migrated to TypeScript
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { AuthError, ForbiddenError, RateLimitError } = require("./errors") as {
+  AuthError: new (message?: string) => Error;
+  ForbiddenError: new (message?: string) => Error;
+  RateLimitError: new (message?: string, retryAfterSeconds?: number) => Error;
+};
 
-function loadOrCreateSecrets() {
+export interface JwtSecretPair {
+  accessSecret: string;
+  refreshSecret: string;
+}
+
+export interface UserTokenSubject {
+  _id: string | { toString(): string };
+  email: string;
+  name: string;
+  role: string;
+  department?: string;
+}
+
+export interface AccessTokenClaims extends JwtPayload {
+  sub: string;
+  email: string;
+  name: string;
+  role: string;
+  department: string;
+}
+
+export interface RefreshTokenClaims extends JwtPayload {
+  sub: string;
+  type: "refresh";
+  jti: string;
+}
+
+export interface AuthenticatedRequest extends Request {
+  user?: AccessTokenClaims | null;
+}
+
+export interface RateLimiterOptions {
+  windowMs?: number;
+  max?: number;
+  message?: string;
+}
+
+interface RateLimitBucket {
+  count: number;
+  resetAt: number;
+}
+
+function resolveBackendRoot(): string {
+  const parentDir = path.resolve(__dirname, "..");
+  if (path.basename(parentDir) === "dist") {
+    return path.resolve(parentDir, "..");
+  }
+  return parentDir;
+}
+
+const SECRETS_FILE = path.join(resolveBackendRoot(), ".jwt-secrets.json");
+
+function loadOrCreateSecrets(): JwtSecretPair {
   if (process.env.JWT_SECRET && process.env.JWT_REFRESH_SECRET) {
     return {
       accessSecret: process.env.JWT_SECRET,
@@ -14,7 +73,7 @@ function loadOrCreateSecrets() {
   }
   try {
     if (fs.existsSync(SECRETS_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(SECRETS_FILE, "utf8"));
+      const parsed = JSON.parse(fs.readFileSync(SECRETS_FILE, "utf8")) as Partial<JwtSecretPair>;
       if (parsed.accessSecret && parsed.refreshSecret) {
         return {
           accessSecret: process.env.JWT_SECRET || parsed.accessSecret,
@@ -26,7 +85,7 @@ function loadOrCreateSecrets() {
     // Regenerate below if unreadable
   }
 
-  const generated = {
+  const generated: JwtSecretPair = {
     accessSecret: process.env.JWT_SECRET || crypto.randomBytes(48).toString("hex"),
     refreshSecret: process.env.JWT_REFRESH_SECRET || crypto.randomBytes(48).toString("hex"),
   };
@@ -40,25 +99,26 @@ function loadOrCreateSecrets() {
 
 const { accessSecret: JWT_SECRET, refreshSecret: JWT_REFRESH_SECRET } = loadOrCreateSecrets();
 
-const ACCESS_EXPIRY = process.env.JWT_ACCESS_EXPIRY || "4h";
-const REFRESH_EXPIRY = process.env.JWT_REFRESH_EXPIRY || "7d";
+const ACCESS_EXPIRY = (process.env.JWT_ACCESS_EXPIRY || "4h") as SignOptions["expiresIn"];
+const REFRESH_EXPIRY = (process.env.JWT_REFRESH_EXPIRY || "7d") as SignOptions["expiresIn"];
 
-function hashPassword(password) {
+export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString("hex");
   const derived = crypto.scryptSync(String(password), salt, 64).toString("hex");
   return `${salt}:${derived}`;
 }
 
-function verifyPassword(password, storedHash) {
+export function verifyPassword(password: string, storedHash: string): boolean {
   if (!storedHash || !storedHash.includes(":")) return false;
   const [salt, key] = storedHash.split(":");
+  if (!salt || !key) return false;
   const keyBuf = Buffer.from(key, "hex");
   const derivedBuf = crypto.scryptSync(String(password), salt, 64);
   if (keyBuf.length !== derivedBuf.length) return false;
   return crypto.timingSafeEqual(keyBuf, derivedBuf);
 }
 
-function signAccessToken(user) {
+export function signAccessToken(user: UserTokenSubject): string {
   return jwt.sign(
     {
       sub: String(user._id),
@@ -72,7 +132,7 @@ function signAccessToken(user) {
   );
 }
 
-function signRefreshToken(user) {
+export function signRefreshToken(user: Pick<UserTokenSubject, "_id">): string {
   return jwt.sign(
     {
       sub: String(user._id),
@@ -84,57 +144,69 @@ function signRefreshToken(user) {
   );
 }
 
-function verifyAccessToken(token) {
-  return jwt.verify(token, JWT_SECRET);
+export function verifyAccessToken(token: string): AccessTokenClaims {
+  return jwt.verify(token, JWT_SECRET) as AccessTokenClaims;
 }
 
-function verifyRefreshToken(token) {
-  return jwt.verify(token, JWT_REFRESH_SECRET);
+export function verifyRefreshToken(token: string): RefreshTokenClaims {
+  return jwt.verify(token, JWT_REFRESH_SECRET) as RefreshTokenClaims;
 }
 
-const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const FORBIDDEN_KEYS = new Set<string>(["__proto__", "constructor", "prototype"]);
 
-function sanitizeValue(value) {
+export function sanitizeValue<T>(value: T): T {
   if (typeof value === "string") {
     return value
       .replace(/<\s*script[^>]*>[\s\S]*?<\s*\/\s*script\s*>/gi, "")
-      .replace(/\0/g, "");
+      .replace(/\0/g, "") as unknown as T;
   }
   if (Array.isArray(value)) {
-    return value.map(sanitizeValue);
+    return value.map((item) => sanitizeValue(item)) as unknown as T;
   }
   if (value && typeof value === "object") {
-    const clean = {};
-    for (const [k, v] of Object.entries(value)) {
+    const clean: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
       if (FORBIDDEN_KEYS.has(k) || k.startsWith("$") || k.includes(".")) continue;
       clean[k] = sanitizeValue(v);
     }
-    return clean;
+    return clean as T;
   }
   return value;
 }
 
-function sanitizeMiddleware(req, _res, next) {
+export function sanitizeMiddleware(req: Request, _res: Response, next: NextFunction): void {
   if (req.body && typeof req.body === "object") {
     req.body = sanitizeValue(req.body);
   }
   if (req.query && typeof req.query === "object") {
-    for (const [k, v] of Object.entries(req.query)) {
-      if (typeof v === "string") {
-        req.query[k] = sanitizeValue(v);
-      }
+    const cleanQuery: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(req.query as Record<string, unknown>)) {
+      if (FORBIDDEN_KEYS.has(k) || k.startsWith("$") || k.includes(".")) continue;
+      cleanQuery[k] = sanitizeValue(v);
     }
+    Object.defineProperty(req, "query", {
+      value: cleanQuery,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
   }
   next();
 }
 
-function isPrivateOrLocalHost(hostname) {
+export function isPrivateOrLocalHost(hostname: string): boolean {
   const h = String(hostname || "").toLowerCase();
   if (!h) return true;
   if (h === "localhost" || h === "::1" || h.endsWith(".local") || h.endsWith(".internal")) {
     return true;
   }
-  if (/^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h) || h === "0.0.0.0") {
+  if (
+    /^127\./.test(h) ||
+    /^10\./.test(h) ||
+    /^192\.168\./.test(h) ||
+    /^169\.254\./.test(h) ||
+    h === "0.0.0.0"
+  ) {
     return true;
   }
   const m172 = h.match(/^172\.(\d+)\./);
@@ -147,7 +219,7 @@ function isPrivateOrLocalHost(hostname) {
   return false;
 }
 
-function isSafeExternalUrl(rawUrl) {
+export function isSafeExternalUrl(rawUrl?: string | null): boolean {
   if (!rawUrl) return true; // empty optional URL is allowed
   try {
     const parsed = new URL(String(rawUrl).trim());
@@ -159,7 +231,7 @@ function isSafeExternalUrl(rawUrl) {
   }
 }
 
-function validateUploadMagicBytes(filePath, mimeType) {
+export function validateUploadMagicBytes(filePath: string, mimeType: string): boolean {
   try {
     const fd = fs.openSync(filePath, "r");
     const buf = Buffer.alloc(16);
@@ -181,7 +253,10 @@ function validateUploadMagicBytes(filePath, mimeType) {
       return sig === "GIF8";
     }
     if (mimeType === "image/webp") {
-      return buf.subarray(0, 4).toString("ascii") === "RIFF" && buf.subarray(8, 12).toString("ascii") === "WEBP";
+      return (
+        buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+        buf.subarray(8, 12).toString("ascii") === "WEBP"
+      );
     }
     if (mimeType === "video/mp4") {
       return buf.subarray(4, 8).toString("ascii") === "ftyp";
@@ -204,10 +279,14 @@ function validateUploadMagicBytes(filePath, mimeType) {
   }
 }
 
-function createRateLimiter({ windowMs = 60_000, max = 120, message = "Too many requests" } = {}) {
-  const buckets = new Map();
+export function createRateLimiter({
+  windowMs = 60_000,
+  max = 120,
+  message = "Too many requests",
+}: RateLimiterOptions = {}) {
+  const buckets = new Map<string, RateLimitBucket>();
 
-  return (req, res, next) => {
+  return (req: Request, _res: Response, next: NextFunction): void => {
     const ip = req.ip || req.socket?.remoteAddress || "unknown";
     const now = Date.now();
     const entry = buckets.get(ip);
@@ -219,16 +298,18 @@ function createRateLimiter({ windowMs = 60_000, max = 120, message = "Too many r
 
     entry.count += 1;
     if (entry.count > max) {
-      return res.status(429).json({
-        message,
-        retryAfterSeconds: Math.ceil((entry.resetAt - now) / 1000),
-      });
+      const retryAfterSeconds = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+      return next(new RateLimitError(message, retryAfterSeconds));
     }
     return next();
   };
 }
 
-function authenticateOptional(req, _res, next) {
+export function authenticateOptional(
+  req: AuthenticatedRequest,
+  _res: Response,
+  next: NextFunction
+): void {
   const header = req.headers.authorization || "";
   const token = header.startsWith("Bearer ") ? header.slice(7).trim() : null;
   if (token) {
@@ -241,31 +322,35 @@ function authenticateOptional(req, _res, next) {
   next();
 }
 
-function requireAuth(req, res, next) {
+export function requireAuth(
+  req: AuthenticatedRequest,
+  _res: Response,
+  next: NextFunction
+): void {
   const header = req.headers.authorization || "";
   const token = header.startsWith("Bearer ") ? header.slice(7).trim() : null;
   if (!token) {
-    return res.status(401).json({ message: "Authentication required" });
+    return next(new AuthError("Authentication required"));
   }
   try {
     req.user = verifyAccessToken(token);
     return next();
   } catch {
-    return res.status(401).json({ message: "Invalid or expired access token" });
+    return next(new AuthError("Invalid or expired access token"));
   }
 }
 
-function requireRoles(...allowedRoles) {
-  return (req, res, next) => {
+export function requireRoles(...allowedRoles: string[]) {
+  return (req: AuthenticatedRequest, _res: Response, next: NextFunction): void => {
     if (!req.user) {
-      return res.status(401).json({ message: "Authentication required" });
+      return next(new AuthError("Authentication required"));
     }
     const isSuperAdmin =
       req.user.role === "Super Administrator" && allowedRoles.includes("Administrator");
     if (!allowedRoles.includes(req.user.role) && !isSuperAdmin) {
-      return res.status(403).json({
-        message: `Forbidden: requires role ${allowedRoles.join(" or ")}`,
-      });
+      return next(
+        new ForbiddenError(`Forbidden: requires role ${allowedRoles.join(" or ")}`)
+      );
     }
     return next();
   };
@@ -273,7 +358,7 @@ function requireRoles(...allowedRoles) {
 
 const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
-function toBase32(buffer) {
+function toBase32(buffer: Buffer): string {
   let bits = 0;
   let value = 0;
   let output = "";
@@ -291,11 +376,13 @@ function toBase32(buffer) {
   return output;
 }
 
-function fromBase32(str) {
-  const cleaned = String(str || "").toUpperCase().replace(/[^A-Z2-7]/g, "");
+function fromBase32(str: string): Buffer {
+  const cleaned = String(str || "")
+    .toUpperCase()
+    .replace(/[^A-Z2-7]/g, "");
   let bits = 0;
   let value = 0;
-  const bytes = [];
+  const bytes: number[] = [];
   for (const ch of cleaned) {
     const idx = BASE32_ALPHABET.indexOf(ch);
     if (idx === -1) continue;
@@ -309,11 +396,11 @@ function fromBase32(str) {
   return Buffer.from(bytes);
 }
 
-function generateTotpSecret() {
+export function generateTotpSecret(): string {
   return toBase32(crypto.randomBytes(20));
 }
 
-function generateTotpToken(secret, stepOffset = 0) {
+export function generateTotpToken(secret: string, stepOffset = 0): string {
   const key = fromBase32(secret);
   const counter = Math.floor(Date.now() / 30_000) + stepOffset;
   const msg = Buffer.alloc(8);
@@ -328,7 +415,7 @@ function generateTotpToken(secret, stepOffset = 0) {
   return String(code % 1_000_000).padStart(6, "0");
 }
 
-function verifyTotpCode(secret, code) {
+export function verifyTotpCode(secret: string, code: string): boolean {
   const clean = String(code || "").trim();
   if (!/^\d{6}$/.test(clean) || !secret) return false;
   for (const offset of [-1, 0, 1]) {
@@ -340,27 +427,6 @@ function verifyTotpCode(secret, code) {
   return false;
 }
 
-function computeSha256(data) {
+export function computeSha256(data: crypto.BinaryLike): string {
   return crypto.createHash("sha256").update(data).digest("hex");
 }
-
-module.exports = {
-  hashPassword,
-  verifyPassword,
-  signAccessToken,
-  signRefreshToken,
-  verifyAccessToken,
-  verifyRefreshToken,
-  sanitizeValue,
-  sanitizeMiddleware,
-  isSafeExternalUrl,
-  validateUploadMagicBytes,
-  createRateLimiter,
-  authenticateOptional,
-  requireAuth,
-  requireRoles,
-  generateTotpSecret,
-  generateTotpToken,
-  verifyTotpCode,
-  computeSha256,
-};

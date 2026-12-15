@@ -1,47 +1,305 @@
 function buildOpenApiSpec(baseUrl = "http://localhost:5000") {
+  const errorResponseRef = { $ref: "#/components/schemas/ErrorResponse" };
+  const standardErrors = {
+    400: { description: "Validation error", content: { "application/json": { schema: errorResponseRef } } },
+    401: { description: "Authentication required or invalid token", content: { "application/json": { schema: errorResponseRef } } },
+    403: { description: "Forbidden (RBAC)", content: { "application/json": { schema: errorResponseRef } } },
+    404: { description: "Resource not found", content: { "application/json": { schema: errorResponseRef } } },
+    409: { description: "Conflict", content: { "application/json": { schema: errorResponseRef } } },
+    500: { description: "Internal server error", content: { "application/json": { schema: errorResponseRef } } },
+  };
+
   return {
     openapi: "3.0.3",
     info: {
       title: "Smart Campus CMS & Governance Platform API",
-      version: "4.0.0",
+      version: "4.1.0",
       description:
-        "Comprehensive REST & SSE API for AI-driven Grievance Redressal, SOS Emergency Dispatch, SLA Working-Day Escalation, 2FA/SSO Security, Asset/Budget Governance, NBA/NAAC/IQAC Compliance, and Cloud Disaster Recovery.",
+        "Comprehensive REST & SSE API for AI-driven Grievance Redressal, SOS Emergency Dispatch, SLA Working-Day Escalation, 2FA/SSO Security, Asset/Budget Governance, NBA/NAAC/IQAC Compliance, and Cloud Disaster Recovery. Every response includes an X-Request-Id correlation header and consistent structured errors.",
     },
     servers: [{ url: baseUrl, description: "Campus CMS Server" }],
     components: {
       securitySchemes: {
         bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
       },
+      headers: {
+        XRequestId: {
+          description: "Correlation ID echoed from incoming X-Request-Id header or auto-generated UUIDv4",
+          schema: { type: "string" },
+        },
+      },
+      schemas: {
+        ErrorDetail: {
+          type: "object",
+          properties: {
+            field: { type: "string", example: "body.email" },
+            message: { type: "string", example: "Please provide a valid email address" },
+            code: { type: "string", example: "invalid_string" },
+          },
+        },
+        ErrorResponse: {
+          type: "object",
+          required: ["success", "code", "message", "details"],
+          properties: {
+            success: { type: "boolean", example: false },
+            code: {
+              type: "string",
+              enum: [
+                "VALIDATION_ERROR",
+                "AUTH_ERROR",
+                "FORBIDDEN",
+                "NOT_FOUND",
+                "CONFLICT",
+                "ACCOUNT_LOCKED",
+                "RATE_LIMIT_EXCEEDED",
+                "SERVICE_UNAVAILABLE",
+                "INTERNAL_ERROR",
+              ],
+            },
+            message: { type: "string", example: "Request validation failed" },
+            details: {
+              type: "array",
+              items: { $ref: "#/components/schemas/ErrorDetail" },
+            },
+          },
+        },
+        LivenessResponse: {
+          type: "object",
+          properties: {
+            status: { type: "string", example: "alive" },
+            service: { type: "string", example: "campus-cms-backend" },
+            version: { type: "string", example: "4.1.0" },
+            uptimeSeconds: { type: "integer" },
+            timestamp: { type: "string", format: "date-time" },
+          },
+        },
+        ReadinessResponse: {
+          type: "object",
+          properties: {
+            status: { type: "string", enum: ["ready", "not_ready"] },
+            checks: {
+              type: "object",
+              properties: {
+                database: { type: "string", enum: ["connected", "disconnected"] },
+                shuttingDown: { type: "boolean" },
+                activeSseClients: { type: "integer" },
+              },
+            },
+            uptimeSeconds: { type: "integer" },
+            timestamp: { type: "string", format: "date-time" },
+            error: { type: "string", nullable: true },
+          },
+        },
+      },
     },
     paths: {
-      "/health": { get: { summary: "System & MongoDB health check", responses: { 200: { description: "Healthy" } } } },
-      "/api/auth/login": { post: { summary: "Sign in with optional 2FA TOTP & session tracking", responses: { 200: { description: "JWT & Refresh Token" } } } },
-      "/api/auth/sso": { post: { summary: "Sign in via Google or Microsoft Institutional SSO", responses: { 200: { description: "Authenticated via SSO" } } } },
-      "/api/auth/2fa/setup": { post: { summary: "Generate TOTP secret & backup codes", security: [{ bearerAuth: [] }], responses: { 200: { description: "2FA Setup URI" } } } },
-      "/api/auth/2fa/verify": { post: { summary: "Verify & enable 2FA TOTP", security: [{ bearerAuth: [] }], responses: { 200: { description: "2FA Enabled" } } } },
-      "/api/auth/sessions": { get: { summary: "List active sessions & device history", security: [{ bearerAuth: [] }], responses: { 200: { description: "Session list" } } } },
+      "/api/health/live": {
+        get: {
+          summary: "Kubernetes/Docker liveness probe (process & event loop responsive)",
+          responses: {
+            200: {
+              description: "Process alive",
+              content: {
+                "application/json": { schema: { $ref: "#/components/schemas/LivenessResponse" } },
+              },
+            },
+          },
+        },
+      },
+      "/api/health/ready": {
+        get: {
+          summary: "Kubernetes/Docker readiness probe (MongoDB connected & not draining)",
+          responses: {
+            200: {
+              description: "Ready to accept traffic",
+              content: {
+                "application/json": { schema: { $ref: "#/components/schemas/ReadinessResponse" } },
+              },
+            },
+            503: {
+              description: "Not ready (database disconnected or server shutting down)",
+              content: {
+                "application/json": { schema: { $ref: "#/components/schemas/ReadinessResponse" } },
+              },
+            },
+          },
+        },
+      },
+      "/health": {
+        get: {
+          summary: "Legacy combined system & MongoDB health check",
+          responses: { 200: { description: "Healthy" }, 503: { description: "Degraded" } },
+        },
+      },
+      "/api/auth/register": {
+        post: {
+          summary: "Register a Student or Faculty account (Zod-validated)",
+          responses: {
+            201: { description: "Account created with JWT & Refresh Token" },
+            400: standardErrors[400],
+            409: standardErrors[409],
+          },
+        },
+      },
+      "/api/auth/login": {
+        post: {
+          summary: "Sign in with optional 2FA TOTP & session tracking (Zod-validated)",
+          responses: {
+            200: { description: "JWT & Refresh Token" },
+            400: standardErrors[400],
+            401: standardErrors[401],
+          },
+        },
+      },
+      "/api/auth/sso": {
+        post: {
+          summary: "Sign in via Google or Microsoft Institutional SSO",
+          responses: {
+            200: { description: "Authenticated via SSO" },
+            400: standardErrors[400],
+            403: standardErrors[403],
+          },
+        },
+      },
+      "/api/auth/2fa/setup": {
+        post: {
+          summary: "Generate TOTP secret & backup codes",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "2FA Setup URI" }, 401: standardErrors[401] },
+        },
+      },
+      "/api/auth/2fa/verify": {
+        post: {
+          summary: "Verify & enable 2FA TOTP",
+          security: [{ bearerAuth: [] }],
+          responses: {
+            200: { description: "2FA Enabled" },
+            400: standardErrors[400],
+            401: standardErrors[401],
+          },
+        },
+      },
+      "/api/auth/sessions": {
+        get: {
+          summary: "List active sessions & device history",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Session list" }, 401: standardErrors[401] },
+        },
+      },
       "/api/complaints": {
-        get: { summary: "List complaints (with RBAC/confidential redaction)", responses: { 200: { description: "Complaints array" } } },
-        post: { summary: "Submit complaint with NLP, sentiment, QR location & priority matrix", responses: { 201: { description: "Created complaint" } } },
+        get: {
+          summary: "List complaints (with RBAC/confidential redaction)",
+          responses: { 200: { description: "Complaints array" }, 400: standardErrors[400] },
+        },
+        post: {
+          summary: "Submit complaint with NLP, sentiment, QR location & priority matrix",
+          responses: {
+            201: { description: "Created complaint" },
+            400: standardErrors[400],
+            409: standardErrors[409],
+          },
+        },
       },
-      "/api/sos": { post: { summary: "Trigger Emergency SOS alert", responses: { 201: { description: "Emergency alert dispatched" } } } },
-      "/api/public/bulletin": { get: { summary: "Public non-sensitive infrastructure issue bulletin board", responses: { 200: { description: "Public issues" } } } },
-      "/api/parent/track": { get: { summary: "Parent/guardian ticket lookup with student consent code", responses: { 200: { description: "Consent-verified status" } } } },
-      "/api/ai/chatbot": { post: { summary: "Generative AI grievance & FAQ assistant", responses: { 200: { description: "Assistant reply & optional complaint draft" } } } },
-      "/api/ai/inspect-media": { post: { summary: "Image/video infrastructure defect AI inspection", responses: { 200: { description: "Detected visual defect findings" } } } },
-      "/api/ai/translate": { post: { summary: "Multilingual complaint translation (EN/KN/HI/TA)", responses: { 200: { description: "Translated output" } } } },
+      "/api/sos": {
+        post: {
+          summary: "Trigger Emergency SOS alert",
+          responses: { 201: { description: "Emergency alert dispatched" } },
+        },
+      },
+      "/api/public/bulletin": {
+        get: {
+          summary: "Public non-sensitive infrastructure issue bulletin board",
+          responses: { 200: { description: "Public issues" } },
+        },
+      },
+      "/api/parent/track": {
+        get: {
+          summary: "Parent/guardian ticket lookup with student consent code",
+          responses: { 200: { description: "Consent-verified status" } },
+        },
+      },
+      "/api/ai/chatbot": {
+        post: {
+          summary: "Generative AI grievance & FAQ assistant",
+          responses: { 200: { description: "Assistant reply & optional complaint draft" } },
+        },
+      },
+      "/api/ai/inspect-media": {
+        post: {
+          summary: "Image/video infrastructure defect AI inspection",
+          responses: { 200: { description: "Detected visual defect findings" } },
+        },
+      },
+      "/api/ai/translate": {
+        post: {
+          summary: "Multilingual complaint translation (EN/KN/HI/TA)",
+          responses: { 200: { description: "Translated output" }, 400: standardErrors[400] },
+        },
+      },
       "/api/appointments": {
-        get: { summary: "List counselling/HOD/coordinator appointments", security: [{ bearerAuth: [] }], responses: { 200: { description: "Appointments" } } },
-        post: { summary: "Book grievance resolution meeting", security: [{ bearerAuth: [] }], responses: { 201: { description: "Booked appointment" } } },
+        get: {
+          summary: "List counselling/HOD/coordinator appointments",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Appointments" } },
+        },
+        post: {
+          summary: "Book grievance resolution meeting",
+          security: [{ bearerAuth: [] }],
+          responses: { 201: { description: "Booked appointment" } },
+        },
       },
-      "/api/assets": { get: { summary: "Campus equipment & maintenance asset register", responses: { 200: { description: "Assets list" } } } },
-      "/api/budgets": { get: { summary: "Department maintenance budgets & expenditure", responses: { 200: { description: "Budget entries" } } } },
-      "/api/polls": { get: { summary: "Student campus polls & suggestion portal", responses: { 200: { description: "Polls & suggestions" } } } },
-      "/api/campuses": { get: { summary: "Multi-campus platform summary (Super Admin)", responses: { 200: { description: "Campus list & metrics" } } } },
-      "/api/compliance/report": { get: { summary: "Generate NAAC / NBA / IQAC institutional compliance report", security: [{ bearerAuth: [] }], responses: { 200: { description: "Compliance report" } } } },
-      "/api/ops/metrics": { get: { summary: "Real-time API, latency, memory & error monitoring", security: [{ bearerAuth: [] }], responses: { 200: { description: "Operational metrics" } } } },
-      "/api/ops/backup": { get: { summary: "Export SHA-256 verified Disaster Recovery snapshot", security: [{ bearerAuth: [] }], responses: { 200: { description: "DR snapshot JSON" } } } },
-      "/api/ops/restore": { post: { summary: "Verify & restore Disaster Recovery snapshot", security: [{ bearerAuth: [] }], responses: { 200: { description: "Restore summary" } } } },
+      "/api/assets": {
+        get: {
+          summary: "Campus equipment & maintenance asset register",
+          responses: { 200: { description: "Assets list" } },
+        },
+      },
+      "/api/budgets": {
+        get: {
+          summary: "Department maintenance budgets & expenditure",
+          responses: { 200: { description: "Budget entries" } },
+        },
+      },
+      "/api/polls": {
+        get: {
+          summary: "Student campus polls & suggestion portal",
+          responses: { 200: { description: "Polls & suggestions" } },
+        },
+      },
+      "/api/campuses": {
+        get: {
+          summary: "Multi-campus platform summary (Super Admin)",
+          responses: { 200: { description: "Campus list & metrics" } },
+        },
+      },
+      "/api/compliance/report": {
+        get: {
+          summary: "Generate NAAC / NBA / IQAC institutional compliance report",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Compliance report" } },
+        },
+      },
+      "/api/ops/metrics": {
+        get: {
+          summary: "Real-time API, latency, memory & error monitoring",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Operational metrics" } },
+        },
+      },
+      "/api/ops/backup": {
+        get: {
+          summary: "Export SHA-256 verified Disaster Recovery snapshot",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "DR snapshot JSON" } },
+        },
+      },
+      "/api/ops/restore": {
+        post: {
+          summary: "Verify & restore Disaster Recovery snapshot",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Restore summary" } },
+        },
+      },
     },
   };
 }

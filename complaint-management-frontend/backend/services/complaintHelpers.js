@@ -1,4 +1,5 @@
 const { AuditLog, Complaint, User } = require("../models");
+const { logger } = require("../utils/logger");
 
 function todayDate() {
   return new Date().toISOString().split("T")[0];
@@ -21,7 +22,7 @@ async function writeAuditLog(req, action, targetType, targetId, details = "") {
       ip: req.ip || "",
     });
   } catch (err) {
-    console.error("Audit log error:", err.message);
+    logger.error({ err, action, targetType, targetId }, "Audit log error");
   }
 }
 

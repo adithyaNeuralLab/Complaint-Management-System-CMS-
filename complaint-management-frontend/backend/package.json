@@ -1,19 +1,25 @@
 {
   "name": "backend",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "description": "Smart Complaint Management System REST API (Express + MongoDB)",
-  "main": "server.js",
+  "main": "dist/server.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js",
-    "seed": "node seed.js",
-    "test": "node --check server.js && node --check seed.js && node --check seedData.js && node --check config/db.js && node --check models/index.js && node --check services/complaintHelpers.js && node --check services/slaService.js && node --check services/opsAndBackupService.js && node --check routes/authRoutes.js && node --check routes/complaintRoutes.js && node --check routes/aiAndUploadRoutes.js && node --check routes/kbAndNotificationRoutes.js && node --check routes/adminRoutes.js && node --check routes/governanceRoutes.js && node --check utils/security.js && node --check utils/nlpEngine.js && node --check utils/aiAdvancedEngine.js && node --check utils/openapi.js && node --check utils/notifications.js && node --test tests/v4-upgrades.test.js tests/security-and-api.test.js"
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/server.js",
+    "dev": "tsx watch server.js",
+    "seed": "tsx seed.js",
+    "test:unit": "npm run typecheck && node --import tsx --test tests/v4-upgrades.test.js tests/hardening.test.js",
+    "test": "npm run typecheck && node --import tsx --test tests/v4-upgrades.test.js tests/hardening.test.js tests/security-and-api.test.js"
   },
   "keywords": [
     "complaint-management",
     "express",
     "mongodb",
-    "mongoose"
+    "mongoose",
+    "typescript",
+    "zod",
+    "pino"
   ],
   "author": "Adithya M",
   "license": "MIT",
@@ -23,6 +29,17 @@
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.11.1",
-    "multer": "^2.5.0"
+    "multer": "^2.5.0",
+    "pino": "^9.6.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.1",
+    "@types/jsonwebtoken": "^9.0.9",
+    "@types/multer": "^1.4.12",
+    "@types/node": "^22.13.10",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
   }
 }
