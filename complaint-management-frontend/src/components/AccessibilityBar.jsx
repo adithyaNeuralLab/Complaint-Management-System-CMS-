@@ -42,7 +42,7 @@ export function AccessibilityBar({ onVoiceCommand, onFontScaleChange }) {
         aria-label="Decrease font size"
         title="Decrease text size"
       >
-        A-
+        <span aria-hidden="true">A-</span>
       </button>
       <button
         type="button"
@@ -51,7 +51,7 @@ export function AccessibilityBar({ onVoiceCommand, onFontScaleChange }) {
         aria-label="Reset font size"
         title="Reset text size"
       >
-        A
+        <span aria-hidden="true">A</span>
       </button>
       <button
         type="button"
@@ -60,7 +60,7 @@ export function AccessibilityBar({ onVoiceCommand, onFontScaleChange }) {
         aria-label="Increase font size"
         title="Increase text size"
       >
-        A+
+        <span aria-hidden="true">A+</span>
       </button>
       <button
         type="button"
