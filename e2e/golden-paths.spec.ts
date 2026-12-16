@@ -6,7 +6,7 @@ async function signIn(page: Page, email: string, password = "Password@123") {
   const dialog = page.locator("dialog[open]");
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("Campus Email").fill(email);
-  await dialog.getByLabel("Password").fill(password);
+  await dialog.getByLabel("Password", { exact: true }).fill(password);
   await dialog.getByRole("button", { name: "Sign In" }).click();
   await expect(dialog).toBeHidden();
 }
@@ -37,7 +37,10 @@ test.describe("Campus CMS Golden Paths", () => {
     await page.getByRole("button", { name: "Submit Complaint" }).click();
     const formDialog = page.locator("dialog[open]");
     await expect(formDialog).toBeVisible();
-    await formDialog.getByLabel(/Complaint Description/i).fill(uniqueDescription);
+    const descField = formDialog.getByLabel(/Complaint Description/i);
+    await descField.fill(uniqueDescription);
+    await descField.blur();
+    await expect(formDialog.getByText(/AI NLP Suggestion/i)).toBeVisible();
     await formDialog.getByRole("button", { name: "Submit Complaint" }).click();
     await expect(formDialog).toBeHidden();
 
@@ -149,7 +152,10 @@ test.describe("Campus CMS Golden Paths", () => {
     await expect(formDialog).toBeVisible();
 
     await formDialog.getByLabel(/Reporter Name/i).fill("Offline E2E Student");
-    await formDialog.getByLabel(/Complaint Description/i).fill(draftText);
+    const draftDesc = formDialog.getByLabel(/Complaint Description/i);
+    await draftDesc.fill(draftText);
+    await draftDesc.blur();
+    await expect(formDialog.getByText(/AI NLP Suggestion/i)).toBeVisible();
     await formDialog.getByRole("button", { name: "Save Offline Draft" }).click();
     await expect(formDialog).toBeHidden();
 

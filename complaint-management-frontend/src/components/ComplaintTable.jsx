@@ -271,7 +271,7 @@ export function ComplaintTable({
                           aria-label={`Upvote ${complaint.complaint_id} (${complaint.upvote_count || 1})`}
                         >
                           <IconThumbsUp size={13} />
-                          <span>{complaint.upvote_count || 1}</span>
+                          <span aria-hidden="true">{complaint.upvote_count || 1}</span>
                         </button>
 
                         {canManage && complaint.status === "Pending" && (
