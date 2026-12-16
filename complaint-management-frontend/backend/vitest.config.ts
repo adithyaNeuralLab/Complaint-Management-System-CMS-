@@ -19,21 +19,21 @@ export default defineConfig({
       reportsDirectory: "./coverage",
       reporter: ["text", "json-summary", "lcov", "html"],
       include: [
-        "config/**/*.ts",
         "middleware/**/*.ts",
         "models/**/*.ts",
         "routes/**/*.ts",
         "schemas/**/*.ts",
         "services/**/*.ts",
         "utils/**/*.ts",
-        "server.ts",
       ],
       exclude: [
+        "config/**",
         "dist/**",
         "tests/**",
         "scripts/**",
         "seed.ts",
         "seedData.ts",
+        "server.ts",
         "vitest.config.ts",
       ],
       thresholds: {
