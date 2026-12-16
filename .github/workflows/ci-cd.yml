@@ -8,8 +8,60 @@ on:
     branches: [main, develop]
 
 jobs:
-  lint-test-build:
+  lint-test-coverage:
+    name: Lint, Typecheck, Unit & Integration Tests (80% Coverage)
     runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install root tooling (Oxlint, Prettier, Husky, Commitlint, Playwright)
+        run: npm install --no-audit
+
+      - name: Install frontend dependencies
+        run: npm --prefix complaint-management-frontend install --no-audit
+
+      - name: Install backend dependencies
+        run: npm --prefix complaint-management-frontend/backend install --no-audit
+
+      - name: Lint frontend and backend (Oxlint)
+        run: npm run lint
+
+      - name: Typecheck and compile strict backend TypeScript
+        run: npm run build:backend
+
+      - name: Run frontend utils + RTL component tests with 80% coverage gate
+        run: npm run test:frontend
+
+      - name: Run backend unit + Vitest/Supertest/mongodb-memory-server integration tests with 80% coverage gate
+        env:
+          NODE_ENV: test
+          LOG_LEVEL: silent
+        run: npm run test:backend
+
+      - name: Build frontend production bundle
+        run: npm run build:frontend
+
+      - name: Upload Frontend & Backend Coverage Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-reports
+          path: |
+            complaint-management-frontend/coverage/
+            complaint-management-frontend/backend/coverage/
+          retention-days: 14
+
+  e2e-playwright:
+    name: Playwright E2E Golden Paths & axe-core Accessibility
+    runs-on: ubuntu-latest
+    needs: lint-test-coverage
     services:
       mongodb:
         image: mongo:8
@@ -25,37 +77,38 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install root tooling (Oxlint, Prettier, Husky, Commitlint)
-        run: npm install --no-audit
+      - name: Install root, frontend & backend dependencies
+        run: |
+          npm install --no-audit
+          npm --prefix complaint-management-frontend install --no-audit
+          npm --prefix complaint-management-frontend/backend install --no-audit
 
-      - name: Install frontend dependencies
-        run: npm --prefix complaint-management-frontend ci
+      - name: Install Playwright Chromium browser
+        run: npx playwright install --with-deps chromium
 
-      - name: Install backend dependencies
-        run: npm --prefix complaint-management-frontend/backend install --no-audit --no-fund
+      - name: Build backend & frontend production bundles
+        run: npm run build
 
-      - name: Lint frontend and backend (Oxlint)
-        run: npm run lint
-
-      - name: Typecheck and compile backend TypeScript
-        run: npm run build:backend
-
-      - name: Run frontend unit tests
-        run: npm run test:frontend
-
-      - name: Run backend hardening, unit & security integration tests
+      - name: Run Playwright E2E & axe-core WCAG accessibility tests
         env:
-          NODE_ENV: test
-          LOG_LEVEL: silent
-          MONGODB_URI: mongodb://127.0.0.1:27017/complaint_management
-        run: npm run test:backend
+          CI: "true"
+          MONGODB_URI: mongodb://127.0.0.1:27017/complaint_management_e2e
+        run: npm run test:e2e
 
-      - name: Build frontend production bundle
-        run: npm run build:frontend
+      - name: Upload Playwright HTML Report & Traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-and-traces
+          path: |
+            playwright-report/
+            playwright-results/
+          retention-days: 14
 
   docker-verify:
+    name: Production Docker Image Verification
     runs-on: ubuntu-latest
-    needs: lint-test-build
+    needs: lint-test-coverage
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

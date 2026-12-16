@@ -268,7 +268,7 @@ export function ComplaintTable({
                           className="btn btn-xs btn-ghost"
                           onClick={() => onUpvote(complaint.complaint_id)}
                           title="Upvote / report same issue"
-                          aria-label={`Upvote ${complaint.complaint_id} (${complaint.upvote_count || 1})`}
+                          aria-label={`Upvote ${complaint.complaint_id} · ${complaint.upvote_count || 1}`}
                         >
                           <IconThumbsUp size={13} />
                           <span>{complaint.upvote_count || 1}</span>

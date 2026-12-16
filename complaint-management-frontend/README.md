@@ -1,13 +1,13 @@
-# Smart Complaint Management Frontend & Embedded Backend (v4.2.0)
+# Smart Complaint Management Frontend & Embedded Backend (v4.3.0)
 
-React 19 + Vite 8 frontend and **100% strict TypeScript (`allowJs: false`)** Express 5 + Mongoose 9 + MongoDB backend (`backend/`) for the **Smart Complaint Management System & Campus Grievance Platform**.
+React 19 + Vite 8 frontend and **100% strict TypeScript (`allowJs: false`)** Express 5 + Mongoose 9 + MongoDB backend (`backend/`) for the **Smart Complaint Management System & Campus Grievance Platform**, backed by a full-stack testing strategy (Vitest + Supertest + `mongodb-memory-server`, React Testing Library, Playwright E2E + `axe-core` WCAG 2.1 A/AA, and enforced 80%+ coverage gates).
 
-For complete architecture, standalone Windows `.exe` installer instructions, RBAC accounts, security controls, and REST API reference, see the [root README](../README.md).
+For complete architecture, standalone Windows `.exe` installer instructions, RBAC accounts, security controls, testing strategy, and REST API reference, see the [root README](../README.md).
 
 ## Modular Structure & Local Debugging
-- **Frontend Modules**: `src/services/apiClient.js`, `src/services/offlineQueue.js`, `src/hooks/useToasts.js`, `src/i18n/translations.js` (EN/KN/HI/TA), `src/utils/` (`exporters.js`, `localIntelligence.js`), `src/constants/` (`catalog.js`, `demoData.js`), `src/styles/`, and `src/components/` (`AccessibilityBar.jsx`, `ChatbotWidget.jsx`, `EmergencySosDialog.jsx`, `GovernanceHubView.jsx`, etc.)
+- **Frontend Modules**: `src/services/apiClient.js`, `src/services/offlineQueue.js`, `src/hooks/useToasts.js`, `src/i18n/translations.js` (EN/KN/HI/TA), `src/utils/` (`exporters.js`, `localIntelligence.js`), `src/constants/` (`catalog.js`, `demoData.js`), `src/styles/`, `src/components/` (`AccessibilityBar.jsx`, `AuthDialog.jsx`, `ChatbotWidget.jsx`, `ComplaintFormDialog.jsx`, `ComplaintTable.jsx`, `EmergencySosDialog.jsx`, `FilterToolbar.jsx`, `GovernanceHubView.jsx`, etc.), and `tests/components/` (Vitest + React Testing Library + jsdom)
 - **Backend Modules (Strict TypeScript)**:
-  - `backend/server.ts`, `backend/seed.ts`, `backend/seedData.ts`, `backend/tsconfig.json` (`allowJs: false`), `backend/tsconfig.typecheck.json`
+  - `backend/server.ts`, `backend/seed.ts`, `backend/seedData.ts`, `backend/scripts/seedReset.ts`, `backend/tsconfig.json` (`allowJs: false`), `backend/tsconfig.typecheck.json`, `backend/vitest.config.ts`
   - `backend/config/db.ts` (MongoDB lifecycle, `waitForDatabaseReady()`, `requireDatabase`)
   - `backend/middleware/` (`requestLogger.ts` with `Express.Request` augmentation, `validate.ts`, `errorHandler.ts`)
   - `backend/schemas/` (`authSchemas.ts`, `complaintSchemas.ts`, `aiAndUploadSchemas.ts`, `kbAndNotificationSchemas.ts`, `adminSchemas.ts`, `governanceSchemas.ts`)
@@ -15,25 +15,31 @@ For complete architecture, standalone Windows `.exe` installer instructions, RBA
   - `backend/services/` (`complaintHelpers.ts`, `slaService.ts`, `opsAndBackupService.ts`)
   - `backend/routes/` (`authRoutes.ts`, `complaintRoutes.ts`, `aiAndUploadRoutes.ts`, `kbAndNotificationRoutes.ts`, `adminRoutes.ts`, `governanceRoutes.ts`)
   - `backend/utils/` (`errors.ts`, `logger.ts`, `security.ts`, `nlpEngine.ts`, `aiAdvancedEngine.ts`, `openapi.ts`, `notifications.ts`)
-  - `backend/tests/` (`hardening.test.ts`, `v4-upgrades.test.ts`, `security-and-api.test.ts`)
+  - `backend/tests/` (`hardening.test.ts`, `v4-upgrades.test.ts`, `security-and-api.test.ts`, and `integration/*.test.ts`)
 - **Environment & VS Code Debugging**: Copy `.env.example` / `backend/.env.example` as needed and use `.vscode/launch.json` to debug the TypeScript Express API (`localhost:5000` via `tsx`), tests, or Vite Chrome (`localhost:5173`).
 
 ## Scripts
 
 ```bash
 # Frontend
-npm run dev       # Start Vite dev server
-npm test          # Run frontend unit tests (tests/frontend-utils.test.js)
-npm run lint      # Run Oxlint checks
-npm run build     # Build production bundle to dist/
-npm run preview   # Preview production build locally
+npm run dev              # Start Vite dev server
+npm run test:utils       # Run frontend utility unit tests (tests/frontend-utils.test.js)
+npm run test:components  # Run React Testing Library component suite (Vitest + jsdom)
+npm run test:coverage    # Run RTL component suite with 80% coverage threshold gate
+npm test                 # Run test:utils + test:coverage
+npm run lint             # Run Oxlint checks
+npm run build            # Build production bundle to dist/
+npm run preview          # Preview production build locally
 
 # Backend (from ./backend)
-npm run seed      # Seed RBAC accounts, config, KB & sample tickets (tsx seed.ts)
-npm run dev       # Start Express API with tsx watch (server.ts) on port 5000
-npm run typecheck # Strict TypeScript typecheck across source + tests (tsconfig.typecheck.json)
-npm run build     # Compile strict TypeScript backend into dist/
-npm start         # Start compiled Express API (node dist/server.js)
-npm run test:unit # Run typecheck + unit & hardening tests (no MongoDB required)
-npm test          # Run typecheck + all unit, hardening & live API security tests
+npm run seed             # Seed RBAC accounts, config, KB & sample tickets (tsx seed.ts)
+npm run seed:reset       # Wipe all collections and re-seed a clean database (tsx scripts/seedReset.ts)
+npm run dev              # Start Express API with tsx watch (server.ts) on port 5000
+npm run typecheck        # Strict TypeScript typecheck across source + scripts + tests
+npm run build            # Compile strict TypeScript backend into dist/
+npm start                # Start compiled Express API (node dist/server.js)
+npm run test:unit        # Run typecheck + unit & hardening tests (no MongoDB required)
+npm run test:integration # Run Vitest + Supertest + mongodb-memory-server integration tests
+npm run test:coverage    # Run integration tests with 80% coverage threshold gate
+npm test                 # Run typecheck + unit tests + integration tests with coverage gate
 ```

@@ -84,7 +84,7 @@ const router = express.Router();
 
 const authRateLimiter = createRateLimiter({
   windowMs: 60_000,
-  max: 25,
+  max: Math.max(1, Number(process.env.AUTH_RATE_LIMIT_MAX || 25)),
   message: "Too many login attempts. Please wait a minute and try again.",
 });
 
