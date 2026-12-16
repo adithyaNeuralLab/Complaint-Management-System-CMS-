@@ -1,4 +1,5 @@
 const OFFLINE_QUEUE_KEY = "cms_offline_complaint_queue_v1";
+let draftSequence = 0;
 
 export function loadOfflineDrafts() {
   try {
@@ -21,7 +22,7 @@ export function saveOfflineDrafts(list) {
 export function enqueueOfflineDraft(payload) {
   const queue = loadOfflineDrafts();
   const entry = {
-    draftId: `DRAFT-${Date.now()}`,
+    draftId: `DRAFT-${Date.now()}-${++draftSequence}`,
     savedAt: new Date().toISOString(),
     payload,
   };
