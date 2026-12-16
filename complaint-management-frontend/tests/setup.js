@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
-import { afterEach, vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 
 // Polyfill HTMLDialogElement for jsdom (used by ModalDialog.jsx)
 if (typeof HTMLDialogElement !== "undefined") {
@@ -33,9 +33,11 @@ if (typeof window !== "undefined" && !window.matchMedia) {
   }));
 }
 
-if (typeof URL !== "undefined" && !URL.createObjectURL) {
-  URL.createObjectURL = vi.fn(() => "blob:mock-preview");
-}
+beforeEach(() => {
+  if (typeof URL !== "undefined") {
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:mock-preview");
+  }
+});
 
 afterEach(() => {
   cleanup();
