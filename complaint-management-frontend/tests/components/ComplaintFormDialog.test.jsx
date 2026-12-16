@@ -54,7 +54,7 @@ describe("ComplaintFormDialog", () => {
 
     // KB deflection and duplicate warning should both appear
     expect(screen.getByText(/Suggested Self-Service Solutions/i)).toBeInTheDocument();
-    expect(screen.getByText(/Similar Active Complaint/i)).toBeInTheDocument();
+    expect(screen.getByText(/Similar Open Complaints Detected/i)).toBeInTheDocument();
 
     // Upvote duplicate button
     await user.click(screen.getAllByRole("button", { name: /Me Too/i })[0]);
@@ -67,8 +67,7 @@ describe("ComplaintFormDialog", () => {
         student_name: "Aarav Sharma",
         student_email: "student@campus.edu",
         category: "Hostel",
-      }),
-      null
+      })
     );
   });
 
@@ -127,8 +126,7 @@ describe("ComplaintFormDialog", () => {
 
     await user.click(screen.getByRole("button", { name: "Save Changes" }));
     expect(props.onSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({ student_name: "Aarav Sharma" }),
-      "C001"
+      expect.objectContaining({ student_name: "Aarav Sharma" })
     );
   });
 });

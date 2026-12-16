@@ -50,7 +50,7 @@ describe("ChatbotWidget", () => {
 
     // 2. KB FAQ suggestion
     await user.click(screen.getByRole("button", { name: "AI Assistant" }));
-    await user.type(screen.getByPlaceholderText(/Ask about C001/i), "How to fix wifi disconnects?");
+    await user.type(screen.getByPlaceholderText(/Ask about C001/i), "How to fix projector signal?");
     await user.click(screen.getByRole("button", { name: "Send" }));
 
     const kbBtn = await screen.findByRole("button", { name: "Open Knowledge Base" });
@@ -85,7 +85,7 @@ describe("ChatbotWidget", () => {
     await user.click(screen.getByRole("button", { name: "Send" }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Tell me about a campus issue/i)).toBeInTheDocument();
+      expect(screen.getByText(/Ask me to draft a complaint/i)).toBeInTheDocument();
     });
 
     await user.click(screen.getByRole("button", { name: "Close" }));

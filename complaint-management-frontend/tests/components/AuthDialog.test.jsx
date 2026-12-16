@@ -94,7 +94,7 @@ describe("AuthDialog", () => {
     await user.click(screen.getByRole("button", { name: "Microsoft 365 SSO" }));
     expect(props.onSsoLogin).toHaveBeenCalledWith("microsoft", "student@campus.edu", undefined);
 
-    await user.click(screen.getByRole("button", { name: /Administrator/i }));
+    await user.click(screen.getByRole("button", { name: /Adithya M/i }));
     expect(props.onDemoSwitch).toHaveBeenCalled();
   });
 
