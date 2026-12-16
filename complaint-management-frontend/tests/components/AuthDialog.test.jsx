@@ -1,7 +1,12 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthDialog } from "../../src/components/AuthDialog.jsx";
+import { authApi } from "../../src/services/apiClient.js";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 function renderAuthDialog(overrides = {}) {
   const props = {
@@ -123,6 +128,97 @@ describe("AuthDialog", () => {
     await user.click(screen.getByRole("button", { name: "Revoke" }));
     await waitFor(() => {
       expect(screen.queryByText("Current Browser Session")).not.toBeInTheDocument();
+    });
+  });
+
+  it("handles live API 2FA/session actions, SSO errors, tab switching, and quick-role fallback", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(authApi, "getSessions").mockResolvedValue([
+      {
+        sessionId: "SES-LIVE01",
+        device: "Firefox Linux",
+        ip: "10.0.0.5",
+        loginAt: "2026-12-16T10:00:00.000Z",
+        suspicious: true,
+      },
+    ]);
+    vi.spyOn(authApi, "setup2fa").mockResolvedValue({
+      secret: "LIVE2FASECRETKEY",
+      backupCodes: ["11112222", "33334444"],
+    });
+    vi.spyOn(authApi, "verify2fa").mockResolvedValue({ success: true });
+    vi.spyOn(authApi, "disable2fa").mockResolvedValue({ success: true });
+    vi.spyOn(authApi, "revokeSession").mockResolvedValue([]);
+
+    const currentUser = {
+      name: "Aarav Sharma",
+      email: "student@campus.edu",
+      role: "Student",
+      twoFactorEnabled: true,
+    };
+
+    const onLogin = vi
+      .fn()
+      .mockResolvedValueOnce({ accessToken: "live-tok" })
+      .mockRejectedValueOnce(new Error("Backend unreachable"));
+    const onSsoLogin = vi.fn().mockRejectedValue(new Error("SSO domain rejected"));
+
+    const { props } = renderAuthDialog({
+      currentUser,
+      accessToken: "valid-jwt",
+      demoMode: false,
+      onLogin,
+      onSsoLogin,
+    });
+
+    // Sessions loaded from live authApi.getSessions
+    expect(await screen.findByText("Firefox Linux")).toBeInTheDocument();
+    expect(screen.getByText("Suspicious")).toBeInTheDocument();
+
+    // Live 2FA setup + verify + disable
+    await user.click(screen.getByRole("button", { name: "Setup 2FA Secret" }));
+    expect(await screen.findByText("LIVE2FASECRETKEY")).toBeInTheDocument();
+    await user.type(screen.getByPlaceholderText("Enter 6-digit OTP"), "123456");
+    await user.click(screen.getByRole("button", { name: /Verify & Enable/i }));
+    await waitFor(() => {
+      expect(props.onToast).toHaveBeenCalledWith("2FA enabled for your account.");
+    });
+
+    await user.click(screen.getByRole("button", { name: "Disable 2FA" }));
+    await waitFor(() => {
+      expect(props.onToast).toHaveBeenCalledWith("2FA disabled for account.");
+    });
+
+    // Live session revoke
+    await user.click(screen.getByRole("button", { name: "Revoke" }));
+    await waitFor(() => {
+      expect(screen.queryByText("Firefox Linux")).not.toBeInTheDocument();
+    });
+
+    // Tab switching & SSO error + Department input + quick-role live & fallback
+    await user.click(screen.getByRole("tab", { name: "Sign In" }));
+    await user.click(screen.getByRole("button", { name: "Google Campus SSO" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("SSO domain rejected");
+
+    await user.click(screen.getByRole("tab", { name: "Register" }));
+    const deptInput = screen.getByLabelText("Department");
+    await user.clear(deptInput);
+    await user.type(deptInput, "Mechanical Engineering");
+    expect(deptInput).toHaveValue("Mechanical Engineering");
+
+    await user.click(screen.getByRole("tab", { name: /2FA & Sessions/i }));
+    expect(screen.getByText(/Two-Factor Authentication/i)).toBeInTheDocument();
+
+    // Quick role switcher in live mode: first succeeds via onLogin, second falls back to onDemoSwitch
+    await user.click(screen.getByRole("button", { name: /Adithya M/i }));
+    expect(onLogin).toHaveBeenCalledWith({
+      email: "admin@campus.edu",
+      password: "Password@123",
+    });
+
+    await user.click(screen.getByRole("button", { name: /Adithya M/i }));
+    await waitFor(() => {
+      expect(props.onDemoSwitch).toHaveBeenCalled();
     });
   });
 });

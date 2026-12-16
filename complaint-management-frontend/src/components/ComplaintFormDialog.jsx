@@ -359,25 +359,27 @@ function ComplaintFormBody({
                 <span className="cell-sub">Masks identity from staff while issuing a QR tracking token.</span>
               </div>
             </label>
-            <label className="anonymous-toggle-card">
-              <input
-                type="checkbox"
-                checked={values.is_confidential}
-                onChange={(e) => handleFieldChange("is_confidential", e.target.checked)}
-              />
+            <div className="anonymous-toggle-card">
               <IconLock size={16} />
               <div>
-                <strong>Confidential Workflow &amp; Parent Consent</strong>
-                <div className="checkbox-inline" style={{ marginTop: "4px" }}>
+                <label className="checkbox-inline">
+                  <input
+                    type="checkbox"
+                    checked={values.is_confidential}
+                    onChange={(e) => handleFieldChange("is_confidential", e.target.checked)}
+                  />
+                  <strong>Confidential Workflow &amp; Parent Consent</strong>
+                </label>
+                <label className="checkbox-inline" style={{ marginTop: "4px" }}>
                   <input
                     type="checkbox"
                     checked={values.parent_consent_enabled}
                     onChange={(e) => handleFieldChange("parent_consent_enabled", e.target.checked)}
                   />
                   <span className="cell-sub">Allow Parent/Guardian Consent Code</span>
-                </div>
+                </label>
               </div>
-            </label>
+            </div>
           </div>
         )}
 
