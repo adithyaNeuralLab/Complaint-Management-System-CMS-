@@ -202,10 +202,10 @@ describe("Backend Core Services, Error Normalization, SSE & Security Branch Cove
 
   it("manages SSE client lifecycle, broadcast resilience, and multi-channel webhook dispatch", async () => {
     const chunks: string[] = [];
-    let closeListener: (() => void) | null = null;
+    const closeHandlers: Array<() => void> = [];
     const req1 = {
       on: (_ev: string, fn: () => void) => {
-        closeListener = fn;
+        closeHandlers.push(fn);
       },
     };
     const res1 = {
@@ -235,7 +235,7 @@ describe("Backend Core Services, Error Normalization, SSE & Security Branch Cove
     // Close all active SSE clients cleanly
     expect(closeAllSseClients()).toBe(1);
     expect(getActiveSseClientCount()).toBe(0);
-    closeListener?.();
+    for (const fn of closeHandlers) fn();
 
     // Multi-channel webhook dispatch (success & failed webhook paths)
     await SystemConfig.findOneAndUpdate(
