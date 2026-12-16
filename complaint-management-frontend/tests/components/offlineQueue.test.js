@@ -1,0 +1,63 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  enqueueOfflineDraft,
+  loadOfflineDrafts,
+  removeOfflineDraft,
+  saveOfflineDrafts,
+} from "../../src/services/offlineQueue.js";
+import { createTranslator, TRANSLATIONS } from "../../src/i18n/translations.js";
+
+describe("offlineQueue service & i18n translator", () => {
+  it("loads empty array initially and recovers gracefully from corrupt storage JSON", () => {
+    expect(loadOfflineDrafts()).toEqual([]);
+
+    localStorage.setItem("cms_offline_complaint_queue_v1", "{not-valid-json");
+    expect(loadOfflineDrafts()).toEqual([]);
+
+    localStorage.setItem("cms_offline_complaint_queue_v1", JSON.stringify({ not: "array" }));
+    expect(loadOfflineDrafts()).toEqual([]);
+  });
+
+  it("enqueues, persists, and removes offline complaint drafts", () => {
+    const afterFirst = enqueueOfflineDraft({
+      student_name: "Offline Student",
+      category: "Hostel",
+      description: "Water leakage in hostel corridor",
+    });
+    expect(afterFirst).toHaveLength(1);
+    expect(afterFirst[0].draftId).toMatch(/^DRAFT-/);
+    expect(loadOfflineDrafts()).toHaveLength(1);
+
+    const afterSecond = enqueueOfflineDraft({
+      student_name: "Offline Student 2",
+      category: "Library",
+      description: "Study desk lamp flickering",
+    });
+    expect(afterSecond).toHaveLength(2);
+
+    const remaining = removeOfflineDraft(afterFirst[0].draftId);
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0].payload.category).toBe("Library");
+  });
+
+  it("ignores localStorage quota errors when saving drafts", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    expect(() => saveOfflineDrafts([{ draftId: "D1", payload: {} }])).not.toThrow();
+  });
+
+  it("resolves nested EN/KN/HI/TA translations and falls back cleanly", () => {
+    const tEn = createTranslator("en");
+    const tKn = createTranslator("kn");
+    const tHi = createTranslator("hi");
+    const tTa = createTranslator("ta");
+
+    expect(tEn("appTitle")).toBe(TRANSLATIONS.en.appTitle);
+    expect(tKn("tabs.records")).toBe(TRANSLATIONS.kn.tabs.records);
+    expect(tHi("errors.validationFailed")).toBe(TRANSLATIONS.hi.errors.validationFailed);
+    expect(tTa("health.ready")).toBe(TRANSLATIONS.ta.health.ready);
+    expect(tEn("nonexistent.key", "Fallback Text")).toBe("Fallback Text");
+    expect(tEn("nonexistent.key")).toBe("nonexistent.key");
+  });
+});

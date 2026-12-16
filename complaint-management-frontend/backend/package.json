@@ -1,6 +1,6 @@
 {
   "name": "backend",
-  "version": "4.2.0",
+  "version": "4.3.0",
   "description": "Smart Complaint Management System REST API (Express 5 + TypeScript + MongoDB)",
   "main": "dist/server.js",
   "scripts": {
@@ -9,8 +9,12 @@
     "start": "node dist/server.js",
     "dev": "tsx watch server.ts",
     "seed": "tsx seed.ts",
+    "seed:reset": "tsx scripts/seedReset.ts",
     "test:unit": "npm run typecheck && node --import tsx --test tests/v4-upgrades.test.ts tests/hardening.test.ts",
-    "test": "npm run typecheck && node --import tsx --test tests/v4-upgrades.test.ts tests/hardening.test.ts tests/security-and-api.test.ts"
+    "test:integration": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:legacy": "node --import tsx --test tests/v4-upgrades.test.ts tests/hardening.test.ts tests/security-and-api.test.ts",
+    "test": "npm run typecheck && node --import tsx --test tests/v4-upgrades.test.ts tests/hardening.test.ts && vitest run --coverage"
   },
   "keywords": [
     "complaint-management",
@@ -19,7 +23,9 @@
     "mongoose",
     "typescript",
     "zod",
-    "pino"
+    "pino",
+    "vitest",
+    "supertest"
   ],
   "author": "Adithya M",
   "license": "MIT",
@@ -39,7 +45,12 @@
     "@types/jsonwebtoken": "^9.0.9",
     "@types/multer": "^1.4.12",
     "@types/node": "^22.13.10",
+    "@types/supertest": "^7.2.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "mongodb-memory-server": "^12.0.0",
+    "supertest": "^7.3.2",
     "tsx": "^4.19.3",
-    "typescript": "^5.8.2"
+    "typescript": "^5.8.2",
+    "vitest": "^5.1.2"
   }
 }

@@ -6,10 +6,14 @@ node_modules/
 uploads/
 **/uploads/
 
-# Build outputs
+# Build & test outputs
 dist/
 dist-ssr/
 **/dist/
+coverage/
+**/coverage/
+playwright-report/
+playwright-results/
 
 # Environment & auto-generated secrets
 .env
