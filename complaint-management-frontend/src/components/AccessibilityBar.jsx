@@ -39,28 +39,28 @@ export function AccessibilityBar({ onVoiceCommand, onFontScaleChange }) {
         type="button"
         className="btn btn-ghost btn-sm"
         onClick={() => setFontScale((s) => Math.max(0.85, Number((s - 0.08).toFixed(2))))}
-        aria-label="Decrease font size"
+        aria-label="A- Decrease font size"
         title="Decrease text size"
       >
-        <span aria-hidden="true">A-</span>
+        A-
       </button>
       <button
         type="button"
         className="btn btn-ghost btn-sm"
         onClick={() => setFontScale(1)}
-        aria-label="Reset font size"
+        aria-label="A Reset font size"
         title="Reset text size"
       >
-        <span aria-hidden="true">A</span>
+        A
       </button>
       <button
         type="button"
         className="btn btn-ghost btn-sm"
         onClick={() => setFontScale((s) => Math.min(1.3, Number((s + 0.08).toFixed(2))))}
-        aria-label="Increase font size"
+        aria-label="A+ Increase font size"
         title="Increase text size"
       >
-        <span aria-hidden="true">A+</span>
+        A+
       </button>
       <button
         type="button"
