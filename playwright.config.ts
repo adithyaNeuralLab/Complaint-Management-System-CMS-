@@ -44,6 +44,8 @@ export default defineConfig({
         process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/complaint_management_e2e",
       CLIENT_DIST_DIR: path.resolve(__dirname, "complaint-management-frontend", "dist"),
       CORS_ORIGINS: `${BASE_URL},http://localhost:${PORT}`,
+      RATE_LIMIT_MAX: "5000",
+      AUTH_RATE_LIMIT_MAX: "200",
     },
   },
 });

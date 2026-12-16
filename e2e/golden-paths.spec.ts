@@ -76,7 +76,7 @@ test.describe("Campus CMS Golden Paths", () => {
     await signIn(page, "student@campus.edu");
 
     const studentRow = page.locator("table.complaints-table tbody tr", { hasText: ticketId });
-    await studentRow.getByRole("button", { name: ticketId }).click();
+    await studentRow.getByRole("button", { name: ticketId, exact: true }).click();
     const detailDialog = page.locator("dialog[open]");
     await expect(detailDialog).toBeVisible();
     await detailDialog.getByRole("button", { name: "Overall 5 stars" }).click();
@@ -115,7 +115,7 @@ test.describe("Campus CMS Golden Paths", () => {
 
     // Open student's seeded complaint C001 and issue Parent Consent Code
     const row = page.locator("table.complaints-table tbody tr", { hasText: "C001" });
-    await row.getByRole("button", { name: "C001" }).click();
+    await row.getByRole("button", { name: "C001", exact: true }).click();
     const detailDialog = page.locator("dialog[open]");
     await expect(detailDialog).toBeVisible();
 

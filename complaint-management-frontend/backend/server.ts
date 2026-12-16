@@ -84,7 +84,12 @@ app.use(
 app.use(express.json({ limit: "2mb" }));
 app.use(opsMetricsMiddleware);
 app.use(sanitizeMiddleware);
-app.use(createRateLimiter({ windowMs: 60_000, max: 300 }));
+app.use(
+  createRateLimiter({
+    windowMs: 60_000,
+    max: Math.max(1, Number(process.env.RATE_LIMIT_MAX || 300)),
+  })
+);
 
 app.use(
   "/uploads",
