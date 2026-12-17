@@ -52,7 +52,9 @@ describe("Officer Suggest Reply & Admin Allow External AI Controls", () => {
         "Dear Aarav, our Hostel team is inspecting your geyser under our 24-hour SLA [POL-SLA-001]."
       );
     });
-    expect(screen.getByText(/\[POL-SLA-001\]/i)).toBeInTheDocument();
+    expect(
+      screen.getByText("[POL-SLA-001] Campus Grievance SLA Policy")
+    ).toBeInTheDocument();
 
     // Officer edits the draft before posting
     await user.type(commentBox, " Technician arrives at 3 PM.");
