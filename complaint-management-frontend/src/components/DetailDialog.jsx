@@ -45,6 +45,9 @@ function DetailBody({
 
   const [commentMessage, setCommentMessage] = useState("");
   const [postingComment, setPostingComment] = useState(false);
+  const [suggestingReply, setSuggestingReply] = useState(false);
+  const [replyTone, setReplyTone] = useState("empathetic");
+  const [replyCitations, setReplyCitations] = useState([]);
 
   const [reopenOpen, setReopenOpen] = useState(false);
   const [reopenReason, setReopenReason] = useState("");
@@ -62,10 +65,10 @@ function DetailBody({
 
   const canManage = Boolean(
     currentUser &&
-      ["Department Coordinator", "HOD", "Administrator"].includes(currentUser.role)
+      ["Department Coordinator", "HOD", "Administrator", "Super Administrator"].includes(currentUser.role)
   );
   const canApprove = Boolean(
-    currentUser && ["HOD", "Administrator"].includes(currentUser.role)
+    currentUser && ["HOD", "Administrator", "Super Administrator"].includes(currentUser.role)
   );
 
   const sentiment = complaint.sentiment?.label
@@ -92,8 +95,59 @@ function DetailBody({
         message: commentMessage.trim(),
       });
       setCommentMessage("");
+      setReplyCitations([]);
     } finally {
       setPostingComment(false);
+    }
+  };
+
+  const handleSuggestReply = async () => {
+    if (suggestingReply) return;
+    setSuggestingReply(true);
+    try {
+      const buildLocalDraft = () => {
+        const firstName =
+          complaint.is_anonymous || !complaint.student_name
+            ? "Student"
+            : complaint.student_name.split(" ")[0];
+        const slaHours =
+          complaint.priority === "High" ? 24 : complaint.priority === "Low" ? 120 : 72;
+        const opener =
+          replyTone === "formal"
+            ? `Dear ${firstName}, thank you for formally reporting ${complaint.complaint_id} (${complaint.category}).`
+            : replyTone === "concise"
+              ? `Hi ${firstName}, we have logged ${complaint.complaint_id} (${complaint.category}).`
+              : `Dear ${firstName}, thank you for raising ${complaint.complaint_id} (${complaint.category})—we understand the inconvenience this causes.`;
+        return `${opener} Our team is reviewing your request under our ${slaHours}-hour working-day SLA policy [POL-SLA-001] and will update you promptly once corrective action is completed.`;
+      };
+
+      if (demoMode || !accessToken) {
+        setCommentMessage(buildLocalDraft());
+        setReplyCitations([{ sourceId: "POL-SLA-001", title: "Campus Grievance SLA Policy" }]);
+        onToast?.("Drafted policy-aligned reply. Review and edit before posting.", "info");
+        return;
+      }
+
+      const data = await governanceApi
+        .suggestReply(accessToken, {
+          complaintId: complaint.complaint_id,
+          category: complaint.category,
+          description: complaint.description,
+          status: complaint.status,
+          priority: complaint.priority,
+          studentName: complaint.is_anonymous ? "Student" : complaint.student_name,
+          tone: replyTone,
+        })
+        .catch(() => ({
+          suggestedReply: buildLocalDraft(),
+          citations: [{ sourceId: "POL-SLA-001", title: "Campus Grievance SLA Policy" }],
+        }));
+
+      setCommentMessage(data.suggestedReply || buildLocalDraft());
+      setReplyCitations(Array.isArray(data.citations) ? data.citations : []);
+      onToast?.("AI reply draft ready — edit freely before posting.", "info");
+    } finally {
+      setSuggestingReply(false);
     }
   };
 
@@ -687,18 +741,52 @@ function DetailBody({
 
           {currentUser || demoMode ? (
             <form className="comment-form" onSubmit={handlePostComment}>
-              <span className="cell-sub">
-                Posting as <strong>{currentUser?.name || "Demo User"}</strong> ({currentUser?.role || "Student"})
-              </span>
+              <div className="suggest-reply-bar">
+                <span className="cell-sub">
+                  Posting as <strong>{currentUser?.name || "Demo User"}</strong> ({currentUser?.role || "Student"})
+                </span>
+                {canManage && (
+                  <div className="suggest-reply-controls">
+                    <select
+                      aria-label="Suggested reply tone"
+                      className="inline-select"
+                      value={replyTone}
+                      onChange={(e) => setReplyTone(e.target.value)}
+                    >
+                      <option value="empathetic">Empathetic</option>
+                      <option value="formal">Formal</option>
+                      <option value="concise">Concise</option>
+                    </select>
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-secondary"
+                      onClick={handleSuggestReply}
+                      disabled={suggestingReply}
+                    >
+                      {suggestingReply ? "Drafting..." : "Suggest Reply"}
+                    </button>
+                  </div>
+                )}
+              </div>
+              {replyCitations.length > 0 && (
+                <div className="chat-citations" aria-label="Policy citations for draft">
+                  <span className="cell-sub">Policy references:</span>
+                  {replyCitations.map((c) => (
+                    <span key={c.sourceId} className="meta-chip">
+                      [{c.sourceId}] {c.title}
+                    </span>
+                  ))}
+                </div>
+              )}
               <div className="comment-submit-row">
                 <label htmlFor={messageId} className="visually-hidden">Comment</label>
-                <input
+                <textarea
                   id={messageId}
-                  type="text"
+                  rows={2}
                   className="form-input form-input-sm"
                   value={commentMessage}
                   onChange={(e) => setCommentMessage(e.target.value)}
-                  placeholder="Write a follow-up note or reply..."
+                  placeholder="Write a follow-up note or click 'Suggest Reply' to draft..."
                   required
                 />
                 <button type="submit" className="btn btn-primary btn-sm" disabled={postingComment}>

@@ -26,6 +26,7 @@ export async function resetAndSeedDatabase(): Promise<void> {
     models.CampusAsset.deleteMany({}),
     models.BudgetEntry.deleteMany({}),
     models.PollSuggestion.deleteMany({}),
+    models.VectorDocument.deleteMany({}),
   ]);
 
   await ensureSeedData(models, { force: true });

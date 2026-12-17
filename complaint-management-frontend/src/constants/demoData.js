@@ -40,6 +40,13 @@ export const DEMO_CONFIG = {
     smsEnabled: true,
     whatsappEnabled: true,
   },
+  aiSettings: {
+    allowExternalAi: false,
+    piiMaskingEnabled: true,
+    ragEnabled: true,
+    preferredProvider: "local",
+    maxContextDocs: 4,
+  },
   erpIntegration: {
     enabled: true,
     providerName: "CampusSIS / Institutional ERP",

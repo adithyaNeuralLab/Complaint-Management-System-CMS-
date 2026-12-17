@@ -289,11 +289,93 @@ export const governanceApi = {
       headers: buildHeaders(accessToken, true),
       body: JSON.stringify(payload),
     }),
-  chatbot: (message) =>
+  chatbot: (message, options = {}) =>
     requestJson("/api/ai/chatbot", {
       method: "POST",
-      headers: buildHeaders("", true),
-      body: JSON.stringify({ message }),
+      headers: buildHeaders(options.accessToken || "", true),
+      body: JSON.stringify({
+        message,
+        sessionId: options.sessionId,
+        resetSession: Boolean(options.resetSession),
+        stream: false,
+      }),
+    }),
+  chatbotStream: async (payload, { onMeta, onToken, onDone, accessToken = "", signal } = {}) => {
+    const response = await fetch(`${API_BASE_URL}/api/ai/chatbot`, {
+      method: "POST",
+      headers: {
+        ...buildHeaders(accessToken, true),
+        Accept: "text/event-stream",
+      },
+      body: JSON.stringify({ ...payload, stream: true }),
+      signal,
+    });
+    if (!response.ok) {
+      const errData = await response.json().catch(() => ({}));
+      throw new Error(errData.message || `Chatbot stream failed (${response.status})`);
+    }
+    const contentType = response.headers?.get?.("content-type") || "";
+    if (!contentType.includes("text/event-stream") || !response.body?.getReader) {
+      const data = await response.json();
+      onMeta?.(data);
+      if (data.reply) onToken?.(data.reply);
+      onDone?.(data);
+      return data;
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let buffer = "";
+    let currentEvent = "message";
+    let finalPayload = null;
+
+    const processLine = (line) => {
+      if (line.startsWith("event:")) {
+        currentEvent = line.slice(6).trim();
+        return;
+      }
+      if (!line.startsWith("data:")) return;
+      const raw = line.slice(5).trim();
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (currentEvent === "meta") onMeta?.(parsed);
+        else if (currentEvent === "token" && parsed.token) onToken?.(parsed.token);
+        else if (currentEvent === "done") {
+          finalPayload = parsed;
+          onDone?.(parsed);
+        }
+      } catch {
+        // Ignore partial SSE keepalive lines
+      }
+    };
+
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop() || "";
+        for (const line of lines) processLine(line);
+      }
+      if (buffer.trim()) processLine(buffer);
+    } finally {
+      reader.releaseLock();
+    }
+    return finalPayload;
+  },
+  suggestReply: (accessToken, payload) =>
+    requestJson("/api/ai/suggest-reply", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  aiStatus: () => requestJson("/api/ai/status"),
+  reindexRag: (accessToken) =>
+    requestJson("/api/ai/rag/reindex", {
+      method: "POST",
+      headers: buildHeaders(accessToken, false),
     }),
   inspectMedia: (payload) =>
     requestJson("/api/ai/inspect-media", {

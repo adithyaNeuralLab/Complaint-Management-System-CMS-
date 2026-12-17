@@ -1029,6 +1029,7 @@ export default function App() {
       <ConfirmDialog open={Boolean(confirmState)} title={confirmState?.title || "Confirm Deletion"} message={confirmState?.message || ""} busy={deleteBusy} onCancel={() => setConfirmState(null)} onConfirm={handleConfirmDelete} />
       <ChatbotWidget
         demoMode={demoMode}
+        accessToken={auth.accessToken}
         complaints={complaints}
         kbArticles={kbArticles}
         onPrefillComplaint={(draft) => {

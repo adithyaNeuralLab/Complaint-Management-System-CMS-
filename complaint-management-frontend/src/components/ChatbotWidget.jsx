@@ -1,9 +1,21 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { governanceApi } from "../services/apiClient.js";
 import { generateLocalChatbotReply } from "../utils/localIntelligence.js";
 
+const WELCOME_MESSAGE = {
+  id: "welcome",
+  sender: "ai",
+  text: "Hi! I'm the Campus AI Assistant. Describe an issue to draft a ticket, enter a ticket ID like C001, ask an FAQ or policy question, or type 'SOS'.",
+  citations: [],
+};
+
+function createChatSessionId() {
+  return `CHAT-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+}
+
 export function ChatbotWidget({
   demoMode,
+  accessToken = "",
   complaints,
   kbArticles,
   onPrefillComplaint,
@@ -14,41 +26,129 @@ export function ChatbotWidget({
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const [messages, setMessages] = useState([
-    {
-      id: "welcome",
-      sender: "ai",
-      text: "Hi! I'm the Campus AI Assistant. Describe an issue to draft a ticket, enter a ticket ID like C001, ask an FAQ question, or type 'SOS'.",
-    },
-  ]);
+  const [sessionId, setSessionId] = useState(createChatSessionId);
+  const [messages, setMessages] = useState([WELCOME_MESSAGE]);
+  const msgSeqRef = useRef(0);
+
+  const nextId = (prefix) => {
+    msgSeqRef.current += 1;
+    return `${prefix}-${Date.now()}-${msgSeqRef.current}`;
+  };
+
+  const resetChat = () => {
+    setSessionId(createChatSessionId());
+    setMessages([WELCOME_MESSAGE]);
+  };
 
   const sendMessage = async (e) => {
     e?.preventDefault();
     const text = input.trim();
     if (!text || busy) return;
     setInput("");
-    setMessages((prev) => [...prev, { id: `u-${Date.now()}`, sender: "user", text }]);
+    const userMsgId = nextId("u");
+    const aiMsgId = nextId("ai");
+    setMessages((prev) => [...prev, { id: userMsgId, sender: "user", text }]);
     setBusy(true);
+
     try {
-      let res;
       if (demoMode) {
-        res = generateLocalChatbotReply(text, complaints, kbArticles);
-      } else {
-        res = await governanceApi.chatbot(text).catch(() =>
-          generateLocalChatbotReply(text, complaints, kbArticles)
-        );
+        const res = generateLocalChatbotReply(text, complaints, kbArticles);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: aiMsgId,
+            sender: "ai",
+            text: res.reply,
+            action: res.action,
+            ticketId: res.ticketId,
+            draftComplaint: res.draftComplaint,
+            citations: res.citations || [],
+            provider: "local",
+          },
+        ]);
+        return;
       }
+
+      // Live mode: create streaming placeholder and render SSE tokens incrementally
       setMessages((prev) => [
         ...prev,
         {
-          id: `ai-${Date.now()}`,
+          id: aiMsgId,
           sender: "ai",
-          text: res.reply,
-          action: res.action,
-          ticketId: res.ticketId,
-          draftComplaint: res.draftComplaint,
+          text: "",
+          streaming: true,
+          citations: [],
         },
       ]);
+
+      try {
+        await governanceApi.chatbotStream(
+          { message: text, sessionId },
+          {
+            accessToken,
+            onMeta: (meta) => {
+              if (meta.sessionId) setSessionId(meta.sessionId);
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === aiMsgId
+                    ? {
+                        ...m,
+                        citations: Array.isArray(meta.citations) ? meta.citations : m.citations,
+                        action: meta.action || m.action,
+                        ticketId: meta.ticketId || m.ticketId,
+                        draftComplaint: meta.draftComplaint || m.draftComplaint,
+                        guardrailBlocked: Boolean(meta.guardrailBlocked),
+                      }
+                    : m
+                )
+              );
+            },
+            onToken: (token) => {
+              setMessages((prev) =>
+                prev.map((m) => (m.id === aiMsgId ? { ...m, text: `${m.text}${token}` } : m))
+              );
+            },
+            onDone: (done) => {
+              if (done.sessionId) setSessionId(done.sessionId);
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === aiMsgId
+                    ? {
+                        ...m,
+                        text: done.reply || m.text,
+                        streaming: false,
+                        action: done.action ?? m.action,
+                        ticketId: done.ticketId ?? m.ticketId,
+                        draftComplaint: done.draftComplaint ?? m.draftComplaint,
+                        citations: Array.isArray(done.citations) ? done.citations : m.citations,
+                        provider: done.provider || "local",
+                        guardrailBlocked: Boolean(done.guardrailBlocked),
+                      }
+                    : m
+                )
+              );
+            },
+          }
+        );
+      } catch {
+        const localFallback = generateLocalChatbotReply(text, complaints, kbArticles);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === aiMsgId
+              ? {
+                  ...m,
+                  text: localFallback.reply,
+                  streaming: false,
+                  action: localFallback.action,
+                  ticketId: localFallback.ticketId,
+                  draftComplaint: localFallback.draftComplaint,
+                  citations: localFallback.citations || [],
+                  provider: "local",
+                }
+              : m
+          )
+        );
+      }
     } finally {
       setBusy(false);
     }
@@ -62,18 +162,55 @@ export function ChatbotWidget({
             <div>
               <strong>AI Campus Assistant</strong>
               <span className="cell-sub" style={{ display: "block" }}>
-                NLP Triage · Ticket Tracking · FAQ Help
+                RAG Citations · Streaming · Guardrails
               </span>
             </div>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>
-              Close
-            </button>
+            <div className="chatbot-header-actions">
+              <button type="button" className="btn btn-ghost btn-xs" onClick={resetChat}>
+                New Chat
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>
+                Close
+              </button>
+            </div>
           </header>
 
-          <div className="chatbot-messages">
+          <div className="chatbot-messages" aria-live="polite">
             {messages.map((m) => (
-              <div key={m.id} className={`chat-bubble chat-bubble-${m.sender}`}>
-                <p style={{ margin: 0 }}>{m.text}</p>
+              <div
+                key={m.id}
+                className={`chat-bubble chat-bubble-${m.sender}${m.guardrailBlocked ? " chat-bubble-guardrail" : ""}`}
+              >
+                <p style={{ margin: 0, whiteSpace: "pre-line" }}>
+                  {m.text}
+                  {m.streaming && <span className="streaming-cursor" aria-label="Streaming response">▍</span>}
+                </p>
+
+                {Array.isArray(m.citations) && m.citations.length > 0 && (
+                  <div className="chat-citations" aria-label="Retrieved sources">
+                    <span className="cell-sub">Sources:</span>
+                    {m.citations.map((cit) => (
+                      <button
+                        key={`${m.id}-${cit.sourceId}`}
+                        type="button"
+                        className="citation-chip"
+                        title={`${cit.title}: ${cit.snippet || ""}`}
+                        onClick={() => {
+                          if (cit.sourceType === "resolved_complaint" && onOpenTicket) {
+                            onOpenTicket(cit.sourceId);
+                            setOpen(false);
+                          } else if (cit.sourceType === "kb" && onOpenKb) {
+                            onOpenKb();
+                            setOpen(false);
+                          }
+                        }}
+                      >
+                        [{cit.sourceId}] {cit.title.slice(0, 28)}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 {m.action === "PREFILL_COMPLAINT" && m.draftComplaint && (
                   <button
                     type="button"

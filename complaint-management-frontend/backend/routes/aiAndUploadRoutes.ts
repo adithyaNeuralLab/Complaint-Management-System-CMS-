@@ -4,7 +4,7 @@ import crypto from "crypto";
 import express, { type Request, type Response } from "express";
 import multer from "multer";
 import { Complaint, KnowledgeArticle } from "../models";
-import { requireDatabase } from "../config/db";
+import { getSystemConfig, requireDatabase } from "../config/db";
 import { validate } from "../middleware/validate";
 import {
   classifySchema,
@@ -12,13 +12,37 @@ import {
   inspectMediaSchema,
   translateSchema,
   chatbotSchema,
+  suggestReplySchema,
   type ClassifyDto,
   type SentimentDto,
   type InspectMediaDto,
   type TranslateDto,
   type ChatbotDto,
+  type SuggestReplyDto,
 } from "../schemas/aiAndUploadSchemas";
 import { nowIso } from "../services/complaintHelpers";
+import {
+  buildIsolatedPrompt,
+  createLlmAdapter,
+  evaluateInputGuardrails,
+  generateWithFallback,
+  getLlmConfigFromEnv,
+  streamWithFallback,
+  type ChatMessage,
+  type LlmProviderName,
+} from "../services/llm";
+import {
+  appendSessionTurn,
+  buildLocalOfficerSuggestedReply,
+  clearSessionHistory,
+  enrichFallbackReplyWithCitations,
+  formatCitationsForPrompt,
+  getRagStats,
+  getSessionHistory,
+  reindexRagCorpus,
+  searchRagContext,
+  type RagCitation,
+} from "../services/rag";
 import { ValidationError } from "../utils/errors";
 import {
   classifyComplaint,
@@ -29,7 +53,10 @@ import {
   generateChatbotReply,
 } from "../utils/nlpEngine";
 import {
+  authenticateOptional,
   createRateLimiter,
+  requireAuth,
+  requireRoles,
   validateUploadMagicBytes,
   computeSha256,
 } from "../utils/security";
@@ -102,6 +129,61 @@ const uploadRateLimiter = createRateLimiter({
   message: "Too many file uploads. Please wait a minute and try again.",
 });
 
+async function loadAiRuntimeSettings(): Promise<{
+  allowExternalAi: boolean;
+  piiMaskingEnabled: boolean;
+  ragEnabled: boolean;
+  maxContextDocs: number;
+  preferredProvider?: LlmProviderName;
+}> {
+  try {
+    const cfg = await getSystemConfig();
+    return {
+      allowExternalAi: Boolean(cfg.aiSettings?.allowExternalAi),
+      piiMaskingEnabled: cfg.aiSettings?.piiMaskingEnabled !== false,
+      ragEnabled: cfg.aiSettings?.ragEnabled !== false,
+      maxContextDocs: Math.max(1, Math.min(8, Number(cfg.aiSettings?.maxContextDocs) || 4)),
+      preferredProvider: (cfg.aiSettings?.preferredProvider as LlmProviderName | undefined) || undefined,
+    };
+  } catch {
+    return {
+      allowExternalAi: false,
+      piiMaskingEnabled: true,
+      ragEnabled: true,
+      maxContextDocs: 4,
+    };
+  }
+}
+
+router.get("/ai/status", authenticateOptional, async (_req: Request, res: Response) => {
+  const envCfg = getLlmConfigFromEnv();
+  const runtime = await loadAiRuntimeSettings();
+  const adapter = createLlmAdapter();
+  const ragStats = getRagStats();
+  res.json({
+    provider: envCfg.provider,
+    model: envCfg.model,
+    isExternal: Boolean(adapter?.isExternal),
+    configured: adapter ? adapter.isConfigured() : true,
+    allowExternalAi: runtime.allowExternalAi,
+    piiMaskingEnabled: runtime.piiMaskingEnabled,
+    ragEnabled: runtime.ragEnabled,
+    ragStats,
+  });
+});
+
+router.post(
+  "/ai/rag/reindex",
+  requireDatabase,
+  requireAuth,
+  requireRoles("Administrator", "HOD"),
+  async (_req: Request, res: Response) => {
+    const runtime = await loadAiRuntimeSettings();
+    const stats = await reindexRagCorpus({ allowExternalAi: runtime.allowExternalAi });
+    res.json({ success: true, ...stats });
+  }
+);
+
 router.post("/ai/classify", validate(classifySchema), (req: Request, res: Response) => {
   const { description, location } = req.body as ClassifyDto;
   const classified = classifyComplaint(description, location);
@@ -124,38 +206,290 @@ router.post("/ai/translate", validate(translateSchema), (req: Request, res: Resp
   res.json(translateTextPhrase(text, targetLang));
 });
 
-router.post("/ai/chatbot", validate(chatbotSchema), async (req: Request, res: Response) => {
-  const { message } = req.body as ChatbotDto;
-  let complaints: Array<Record<string, unknown>> = [];
-  let kbArticles: Array<Record<string, unknown>> = [];
-  try {
-    [complaints, kbArticles] = await Promise.all([
-      Complaint.find(
-        { is_archived: { $ne: true }, is_confidential: { $ne: true } },
-        {
-          complaint_id: 1,
-          category: 1,
-          status: 1,
-          priority: 1,
-          location: 1,
-          campus_zone: 1,
-          assigned_to: 1,
-        }
-      ).lean(),
-      KnowledgeArticle.find({}, { title: 1, category: 1, tags: 1, summary: 1, steps: 1 }).lean(),
-    ]);
-  } catch {
-    // Allow stateless NLP/intent response if DB offline
-  }
-  res.json(
-    generateChatbotReply({
-      message,
+router.post(
+  "/ai/chatbot",
+  authenticateOptional,
+  validate(chatbotSchema),
+  async (req: Request, res: Response) => {
+    const { message, sessionId: requestedSessionId, stream, resetSession } = req.body as ChatbotDto;
+    const sessionId =
+      requestedSessionId || `CHAT-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
+    const wantsStream =
+      Boolean(stream) || String(req.headers.accept || "").includes("text/event-stream");
+
+    if (resetSession) {
+      clearSessionHistory(sessionId);
+    }
+
+    const runtime = await loadAiRuntimeSettings();
+
+    // 1. Prompt-injection input guardrails
+    const guardrail = evaluateInputGuardrails(message);
+    if (guardrail.blocked) {
+      const blockedPayload = {
+        intent: "guardrail_blocked",
+        reply: guardrail.refusalMessage || "Request blocked by campus AI safety guardrails.",
+        action: null,
+        citations: [] as RagCitation[],
+        sessionId,
+        provider: "local",
+        model: "cms-guardrails-v4",
+        fallbackUsed: true,
+        piiMaskedCount: 0,
+        guardrailBlocked: true,
+        matchedRules: guardrail.matchedRules,
+      };
+      if (wantsStream) {
+        res.writeHead(200, {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-cache",
+          Connection: "keep-alive",
+        });
+        res.write(`event: meta\ndata: ${JSON.stringify({ sessionId, provider: "local", citations: [], guardrailBlocked: true })}\n\n`);
+        res.write(`event: token\ndata: ${JSON.stringify({ token: blockedPayload.reply })}\n\n`);
+        res.write(`event: done\ndata: ${JSON.stringify(blockedPayload)}\n\n`);
+        res.end();
+        return;
+      }
+      res.json(blockedPayload);
+      return;
+    }
+
+    // 2. Gather structured campus data + RAG citations + multi-turn session history
+    let complaints: Array<Record<string, unknown>> = [];
+    let kbArticles: Array<Record<string, unknown>> = [];
+    try {
+      [complaints, kbArticles] = await Promise.all([
+        Complaint.find(
+          { is_archived: { $ne: true }, is_confidential: { $ne: true } },
+          {
+            complaint_id: 1,
+            category: 1,
+            status: 1,
+            priority: 1,
+            location: 1,
+            campus_zone: 1,
+            assigned_to: 1,
+          }
+        ).lean(),
+        KnowledgeArticle.find({}, { title: 1, category: 1, tags: 1, summary: 1, steps: 1 }).lean(),
+      ]);
+    } catch {
+      // Allow stateless NLP/RAG response if DB offline
+    }
+
+    const baseNlp = generateChatbotReply({
+      message: guardrail.sanitizedInput,
       complaints,
       kbArticles,
       classifyFn: classifyComplaint,
-    })
-  );
-});
+    });
+
+    const citations = runtime.ragEnabled
+      ? await searchRagContext(guardrail.sanitizedInput, {
+          topK: runtime.maxContextDocs,
+          allowExternalAi: runtime.allowExternalAi,
+        })
+      : [];
+
+    const history = getSessionHistory(sessionId);
+    const ragContextText = formatCitationsForPrompt(citations);
+    const { systemPrompt, userPrompt } = buildIsolatedPrompt({
+      rolePolicy:
+        "Assist students, faculty, and staff with campus grievance filing, ticket status lookups, FAQ troubleshooting, and institutional SLA policies. Cite relevant source IDs in square brackets.",
+      retrievedContext: ragContextText,
+      userQuery: guardrail.sanitizedInput,
+    });
+
+    const messages: ChatMessage[] = [
+      ...history,
+      { role: "user", content: userPrompt },
+    ];
+
+    const fallbackBuilder = (): string =>
+      enrichFallbackReplyWithCitations(baseNlp.reply, citations);
+
+    const knownNames = req.user?.name ? [req.user.name] : [];
+
+    // 3a. Streaming SSE mode (token-by-token)
+    if (wantsStream) {
+      res.writeHead(200, {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+      });
+
+      res.write(
+        `event: meta\ndata: ${JSON.stringify({
+          sessionId,
+          citations,
+          intent: baseNlp.intent,
+          action: baseNlp.action || null,
+          ticketId: baseNlp.ticketId,
+          draftComplaint: baseNlp.draftComplaint,
+        })}\n\n`
+      );
+
+      const gen = streamWithFallback({
+        messages,
+        systemPrompt,
+        allowExternalAi: runtime.allowExternalAi,
+        piiMaskingEnabled: runtime.piiMaskingEnabled,
+        knownNames,
+        fallbackFn: fallbackBuilder,
+      });
+
+      let finalResult;
+      while (true) {
+        const step = await gen.next();
+        if (step.done) {
+          finalResult = step.value;
+          break;
+        }
+        if (step.value) {
+          res.write(`event: token\ndata: ${JSON.stringify({ token: step.value })}\n\n`);
+        }
+      }
+
+      appendSessionTurn(sessionId, "user", guardrail.sanitizedInput);
+      appendSessionTurn(sessionId, "assistant", finalResult.text);
+
+      res.write(
+        `event: done\ndata: ${JSON.stringify({
+          ...baseNlp,
+          reply: finalResult.text,
+          citations,
+          sessionId,
+          provider: finalResult.provider,
+          model: finalResult.model,
+          fallbackUsed: finalResult.fallbackUsed,
+          fallbackReason: finalResult.fallbackReason,
+          piiMaskedCount: finalResult.piiMaskedCount || 0,
+          guardrailBlocked: Boolean(finalResult.guardrailBlocked),
+        })}\n\n`
+      );
+      res.end();
+      return;
+    }
+
+    // 3b. Standard JSON mode (100% backwards-compatible)
+    const llmResult = await generateWithFallback({
+      messages,
+      systemPrompt,
+      allowExternalAi: runtime.allowExternalAi,
+      piiMaskingEnabled: runtime.piiMaskingEnabled,
+      knownNames,
+      fallbackFn: fallbackBuilder,
+    });
+
+    appendSessionTurn(sessionId, "user", guardrail.sanitizedInput);
+    appendSessionTurn(sessionId, "assistant", llmResult.text);
+
+    res.json({
+      ...baseNlp,
+      reply: llmResult.text,
+      citations,
+      sessionId,
+      provider: llmResult.provider,
+      model: llmResult.model,
+      fallbackUsed: llmResult.fallbackUsed,
+      fallbackReason: llmResult.fallbackReason,
+      piiMaskedCount: llmResult.piiMaskedCount || 0,
+      guardrailBlocked: Boolean(llmResult.guardrailBlocked),
+      usage: llmResult.usage,
+    });
+  }
+);
+
+router.post(
+  "/ai/suggest-reply",
+  requireAuth,
+  requireRoles("Department Coordinator", "HOD", "Administrator"),
+  validate(suggestReplySchema),
+  async (req: Request, res: Response) => {
+    const body = req.body as SuggestReplyDto;
+    const runtime = await loadAiRuntimeSettings();
+
+    let category = body.category || "General";
+    let description = body.description;
+    let status = body.status || "In Progress";
+    let priority = body.priority || "Medium";
+    let studentName = body.studentName || "Student";
+
+    if (body.complaintId) {
+      try {
+        const existing = await Complaint.findOne({ complaint_id: body.complaintId }).lean();
+        if (existing) {
+          category = existing.category || category;
+          description = existing.description || description;
+          status = existing.status || status;
+          priority = existing.priority || priority;
+          studentName = existing.is_anonymous ? "Student" : existing.student_name || studentName;
+        }
+      } catch {
+        // Proceed with request body fields if DB unavailable
+      }
+    }
+
+    const citations = runtime.ragEnabled
+      ? await searchRagContext(`${category} ${description}`, {
+          topK: 3,
+          category,
+          allowExternalAi: runtime.allowExternalAi,
+        })
+      : [];
+
+    const ragContext = formatCitationsForPrompt(citations);
+    const { systemPrompt, userPrompt } = buildIsolatedPrompt({
+      rolePolicy: `Draft a polite, empathetic, policy-aligned officer response (${body.tone} tone) to a campus student regarding their grievance. Include realistic SLA/next-step guidance from campus policy without making unauthorized financial promises. Keep it ready for the officer to review and edit before sending.`,
+      retrievedContext: ragContext,
+      userQuery: [
+        `Complaint ID: ${body.complaintId || "Ticket"}`,
+        `Category: ${category} | Priority: ${priority} | Status: ${status}`,
+        `Issue Description: ${description}`,
+        body.officerNote ? `Officer Action Note: ${body.officerNote}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    });
+
+    const llmResult = await generateWithFallback({
+      messages: [{ role: "user", content: userPrompt }],
+      systemPrompt,
+      allowExternalAi: runtime.allowExternalAi,
+      piiMaskingEnabled: runtime.piiMaskingEnabled,
+      knownNames: [studentName, req.user?.name || ""].filter(Boolean),
+      maxTokens: 350,
+      temperature: 0.35,
+      scrubOutputPii: false,
+      fallbackFn: () =>
+        buildLocalOfficerSuggestedReply({
+          complaintId: body.complaintId,
+          studentName,
+          category,
+          status,
+          priority,
+          description,
+          officerName: req.user?.name,
+          officerNote: body.officerNote,
+          tone: body.tone,
+          citations,
+        }),
+    });
+
+    res.json({
+      suggestedReply: llmResult.text,
+      citations,
+      provider: llmResult.provider,
+      model: llmResult.model,
+      fallbackUsed: llmResult.fallbackUsed,
+      fallbackReason: llmResult.fallbackReason,
+      piiMaskedCount: llmResult.piiMaskedCount || 0,
+      guardrailBlocked: Boolean(llmResult.guardrailBlocked),
+      policyNotes: citations.map((c) => `[${c.sourceId}] ${c.title}`),
+    });
+  }
+);
 
 router.get("/ai/predictions", requireDatabase, async (_req: Request, res: Response) => {
   const all = await Complaint.find().lean();
