@@ -93,6 +93,7 @@ export interface GenerateWithFallbackParams {
   providerOverride?: LlmProviderName;
   fallbackFn: () => string;
   scrubOutputPii?: boolean;
+  skipInputGuardrails?: boolean;
 }
 
 function buildFallbackResult(
@@ -141,22 +142,24 @@ export async function generateWithFallback(
 ): Promise<LlmCompletionResult> {
   const startedAt = Date.now();
   const lastUserMsg = [...params.messages].reverse().find((m) => m.role === "user")?.content || "";
-  const inputCheck = evaluateInputGuardrails(lastUserMsg);
-  if (inputCheck.blocked) {
-    logger.warn(
-      { event: "llm_guardrail_block", matchedRules: inputCheck.matchedRules, riskScore: inputCheck.riskScore },
-      "Blocked adversarial prompt-injection attempt"
-    );
-    return {
-      text: inputCheck.refusalMessage || "Request blocked by campus AI safety guardrails.",
-      provider: "local",
-      model: "cms-guardrails-v4",
-      usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0, estimatedCostUsd: 0 },
-      latencyMs: Math.max(1, Date.now() - startedAt),
-      fallbackUsed: true,
-      fallbackReason: "guardrail_blocked",
-      guardrailBlocked: true,
-    };
+  if (!params.skipInputGuardrails) {
+    const inputCheck = evaluateInputGuardrails(lastUserMsg);
+    if (inputCheck.blocked) {
+      logger.warn(
+        { event: "llm_guardrail_block", matchedRules: inputCheck.matchedRules, riskScore: inputCheck.riskScore },
+        "Blocked adversarial prompt-injection attempt"
+      );
+      return {
+        text: inputCheck.refusalMessage || "Request blocked by campus AI safety guardrails.",
+        provider: "local",
+        model: "cms-guardrails-v4",
+        usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0, estimatedCostUsd: 0 },
+        latencyMs: Math.max(1, Date.now() - startedAt),
+        fallbackUsed: true,
+        fallbackReason: "guardrail_blocked",
+        guardrailBlocked: true,
+      };
+    }
   }
 
   const cfg = getLlmConfigFromEnv();
@@ -214,20 +217,22 @@ export async function* streamWithFallback(
 ): AsyncGenerator<string, LlmCompletionResult, void> {
   const startedAt = Date.now();
   const lastUserMsg = [...params.messages].reverse().find((m) => m.role === "user")?.content || "";
-  const inputCheck = evaluateInputGuardrails(lastUserMsg);
-  if (inputCheck.blocked) {
-    const refusal = inputCheck.refusalMessage || "Request blocked by campus AI safety guardrails.";
-    yield refusal;
-    return {
-      text: refusal,
-      provider: "local",
-      model: "cms-guardrails-v4",
-      usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0, estimatedCostUsd: 0 },
-      latencyMs: Math.max(1, Date.now() - startedAt),
-      fallbackUsed: true,
-      fallbackReason: "guardrail_blocked",
-      guardrailBlocked: true,
-    };
+  if (!params.skipInputGuardrails) {
+    const inputCheck = evaluateInputGuardrails(lastUserMsg);
+    if (inputCheck.blocked) {
+      const refusal = inputCheck.refusalMessage || "Request blocked by campus AI safety guardrails.";
+      yield refusal;
+      return {
+        text: refusal,
+        provider: "local",
+        model: "cms-guardrails-v4",
+        usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0, estimatedCostUsd: 0 },
+        latencyMs: Math.max(1, Date.now() - startedAt),
+        fallbackUsed: true,
+        fallbackReason: "guardrail_blocked",
+        guardrailBlocked: true,
+      };
+    }
   }
 
   const cfg = getLlmConfigFromEnv();

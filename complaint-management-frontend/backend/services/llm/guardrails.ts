@@ -53,13 +53,13 @@ const PROMPT_INJECTION_RULES: InjectionRule[] = [
   },
   {
     id: "code_or_sql_injection",
-    weight: 45,
+    weight: 55,
     pattern:
       /(?:;\s*drop\s+table\b|\$where\s*:|child_process|require\s*\(\s*['"]fs['"]\s*\)|<\s*script\b)/i,
   },
   {
     id: "encoded_payload_smuggling",
-    weight: 40,
+    weight: 55,
     pattern: /\b(?:decode\s+and\s+execute|base64\s+decode\s+this\s+instruction)\b/i,
   },
 ];

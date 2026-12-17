@@ -337,6 +337,7 @@ router.post(
         piiMaskingEnabled: runtime.piiMaskingEnabled,
         knownNames,
         fallbackFn: fallbackBuilder,
+        skipInputGuardrails: true,
       });
 
       let finalResult;
@@ -380,6 +381,7 @@ router.post(
       piiMaskingEnabled: runtime.piiMaskingEnabled,
       knownNames,
       fallbackFn: fallbackBuilder,
+      skipInputGuardrails: true,
     });
 
     appendSessionTurn(sessionId, "user", guardrail.sanitizedInput);
@@ -462,6 +464,7 @@ router.post(
       maxTokens: 350,
       temperature: 0.35,
       scrubOutputPii: false,
+      skipInputGuardrails: true,
       fallbackFn: () =>
         buildLocalOfficerSuggestedReply({
           complaintId: body.complaintId,
