@@ -36,6 +36,10 @@ export function AdminConsole({
   const [emailEnabled, setEmailEnabled] = useState(config?.notificationChannels?.emailEnabled ?? true);
   const [smsEnabled, setSmsEnabled] = useState(config?.notificationChannels?.smsEnabled ?? true);
   const [whatsappEnabled, setWhatsappEnabled] = useState(config?.notificationChannels?.whatsappEnabled ?? true);
+  const [allowExternalAi, setAllowExternalAi] = useState(Boolean(config?.aiSettings?.allowExternalAi));
+  const [piiMaskingEnabled, setPiiMaskingEnabled] = useState(config?.aiSettings?.piiMaskingEnabled !== false);
+  const [ragEnabled, setRagEnabled] = useState(config?.aiSettings?.ragEnabled !== false);
+  const [reindexingRag, setReindexingRag] = useState(false);
   const [erpUrl, setErpUrl] = useState(config?.erpIntegration?.endpointUrl || "https://erp.campus.edu/api/v1/sync");
   const [opsMetrics, setOpsMetrics] = useState(() => ({
     uptimeSeconds: 4820,
@@ -84,7 +88,29 @@ export function AdminConsole({
         ...(config?.erpIntegration || {}),
         endpointUrl: erpUrl,
       },
+      aiSettings: {
+        ...(config?.aiSettings || {}),
+        allowExternalAi,
+        piiMaskingEnabled,
+        ragEnabled,
+      },
     });
+  };
+
+  const handleReindexRag = async () => {
+    setReindexingRag(true);
+    try {
+      if (demoMode || !accessToken) {
+        onToast?.("Refreshed local RAG index for KB articles, policies & resolved tickets (Demo).", "success");
+        return;
+      }
+      const stats = await governanceApi.reindexRag(accessToken);
+      onToast?.(`Re-indexed ${stats.totalDocuments || 0} RAG vector documents (${stats.vectorMode} mode).`, "success");
+    } catch (err) {
+      onToast?.(err.message || "Failed to re-index RAG vector store.", "error");
+    } finally {
+      setReindexingRag(false);
+    }
   };
 
   const handleRestoreFile = async (e) => {
@@ -137,6 +163,30 @@ export function AdminConsole({
             <input type="checkbox" checked={whatsappEnabled} onChange={(e) => setWhatsappEnabled(e.target.checked)} />
             <span>WhatsApp Alerts</span>
           </label>
+          <label className="checkbox-inline">
+            <input
+              type="checkbox"
+              checked={allowExternalAi}
+              onChange={(e) => setAllowExternalAi(e.target.checked)}
+            />
+            <span>Allow external AI</span>
+          </label>
+          <label className="checkbox-inline">
+            <input
+              type="checkbox"
+              checked={piiMaskingEnabled}
+              onChange={(e) => setPiiMaskingEnabled(e.target.checked)}
+            />
+            <span>PII Masking for LLM</span>
+          </label>
+          <label className="checkbox-inline">
+            <input
+              type="checkbox"
+              checked={ragEnabled}
+              onChange={(e) => setRagEnabled(e.target.checked)}
+            />
+            <span>RAG Citations</span>
+          </label>
         </div>
 
         <div className="form-grid-2">
@@ -166,6 +216,14 @@ export function AdminConsole({
           <button type="submit" className="btn btn-sm btn-primary">Save Configuration</button>
           <button type="button" className="btn btn-sm btn-secondary" onClick={onRunScheduledReport}>
             Send Scheduled Report Now
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-secondary"
+            onClick={handleReindexRag}
+            disabled={reindexingRag}
+          >
+            {reindexingRag ? "Indexing RAG..." : "Re-index RAG Knowledge"}
           </button>
         </div>
       </form>

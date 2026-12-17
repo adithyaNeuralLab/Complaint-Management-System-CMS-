@@ -91,4 +91,90 @@ describe("ChatbotWidget", () => {
     await user.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("region", { name: "AI Grievance Assistant" })).not.toBeInTheDocument();
   });
+
+  it("streams SSE tokens incrementally, renders clickable RAG citation chips, and supports New Chat reset", async () => {
+    const user = userEvent.setup();
+    const encoder = new TextEncoder();
+    const sseBody = new ReadableStream({
+      start(controller) {
+        controller.enqueue(
+          encoder.encode(
+            `event: meta\ndata: ${JSON.stringify({
+              sessionId: "CHAT-LIVE-42",
+              citations: [
+                {
+                  sourceId: "C004",
+                  sourceType: "resolved_complaint",
+                  title: "Resolved C004 · Library",
+                  snippet: "Fixed study lamp",
+                },
+                {
+                  sourceId: "KB-001",
+                  sourceType: "kb",
+                  title: "Wi-Fi DHCP Guide",
+                  snippet: "Reset CampusNet profile",
+                },
+              ],
+            })}\n\n`
+          )
+        );
+        controller.enqueue(encoder.encode(`event: token\ndata: {"token":"Streamed "}\n\n`));
+        controller.enqueue(encoder.encode(`event: token\ndata: {"token":"RAG answer [KB-001]"}\n\n`));
+        controller.enqueue(
+          encoder.encode(
+            `event: done\ndata: ${JSON.stringify({
+              sessionId: "CHAT-LIVE-42",
+              reply: "Streamed RAG answer [KB-001]",
+              provider: "local",
+              citations: [
+                {
+                  sourceId: "C004",
+                  sourceType: "resolved_complaint",
+                  title: "Resolved C004 · Library",
+                  snippet: "Fixed study lamp",
+                },
+                {
+                  sourceId: "KB-001",
+                  sourceType: "kb",
+                  title: "Wi-Fi DHCP Guide",
+                  snippet: "Reset CampusNet profile",
+                },
+              ],
+            })}\n\n`
+          )
+        );
+        controller.close();
+      },
+    });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(sseBody, {
+        status: 200,
+        headers: { "Content-Type": "text/event-stream" },
+      })
+    );
+
+    const { props } = renderWidget({ demoMode: false });
+    await user.click(screen.getByRole("button", { name: "AI Assistant" }));
+    await user.type(screen.getByPlaceholderText(/Ask about C001/i), "How do I fix Wi-Fi?");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(await screen.findByText("Streamed RAG answer [KB-001]")).toBeInTheDocument();
+
+    // Click resolved complaint citation chip -> calls onOpenTicket("C004")
+    const ticketChip = await screen.findByRole("button", { name: /\[C004\]/i });
+    await user.click(ticketChip);
+    expect(props.onOpenTicket).toHaveBeenCalledWith("C004");
+
+    // Re-open panel, click KB citation chip -> calls onOpenKb
+    await user.click(screen.getByRole("button", { name: "AI Assistant" }));
+    const kbChip = await screen.findByRole("button", { name: /\[KB-001\]/i });
+    await user.click(kbChip);
+    expect(props.onOpenKb).toHaveBeenCalled();
+
+    // Re-open panel and click New Chat -> resets message list
+    await user.click(screen.getByRole("button", { name: "AI Assistant" }));
+    await user.click(screen.getByRole("button", { name: "New Chat" }));
+    expect(screen.queryByText("Streamed RAG answer [KB-001]")).not.toBeInTheDocument();
+  });
 });

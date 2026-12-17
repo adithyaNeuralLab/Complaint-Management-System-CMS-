@@ -188,6 +188,13 @@ export const DEFAULT_SYSTEM_CONFIG: ISystemConfig = {
     lastSyncAt: "2026-12-05T06:00:00.000Z",
     syncedRecords: 1420,
   },
+  aiSettings: {
+    allowExternalAi: false,
+    piiMaskingEnabled: true,
+    ragEnabled: true,
+    preferredProvider: "local",
+    maxContextDocs: 4,
+  },
 };
 
 export const DEFAULT_KB_ARTICLES = [

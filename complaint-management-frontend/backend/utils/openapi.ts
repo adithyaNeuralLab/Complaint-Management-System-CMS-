@@ -262,8 +262,40 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:5000"): OpenApiSpec
       },
       "/api/ai/chatbot": {
         post: {
-          summary: "Generative AI grievance & FAQ assistant",
-          responses: { 200: { description: "Assistant reply & optional complaint draft" } },
+          summary: "RAG-powered AI grievance & FAQ assistant with multi-turn memory, PII masking, prompt-injection guardrails & optional SSE streaming",
+          responses: {
+            200: { description: "JSON reply with source citations & sessionId, or text/event-stream SSE token stream when stream=true" },
+            400: standardErrors[400],
+          },
+        },
+      },
+      "/api/ai/suggest-reply": {
+        post: {
+          summary: "Draft a polite, policy-aligned editable officer response using RAG & LLM/nlpEngine fallback",
+          security: [{ bearerAuth: [] }],
+          responses: {
+            200: { description: "Suggested reply draft with campus policy & KB citations" },
+            400: standardErrors[400],
+            401: standardErrors[401],
+            403: standardErrors[403],
+          },
+        },
+      },
+      "/api/ai/status": {
+        get: {
+          summary: "Inspect active LLM provider, external AI toggle, PII masking & RAG index stats (no secrets)",
+          responses: { 200: { description: "AI runtime & RAG status" } },
+        },
+      },
+      "/api/ai/rag/reindex": {
+        post: {
+          summary: "Recompute embeddings and refresh RAG vector index (KB articles, resolved complaints & policies)",
+          security: [{ bearerAuth: [] }],
+          responses: {
+            200: { description: "Updated RAG index statistics" },
+            401: standardErrors[401],
+            403: standardErrors[403],
+          },
         },
       },
       "/api/ai/inspect-media": {

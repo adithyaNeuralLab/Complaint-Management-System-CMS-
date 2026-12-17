@@ -969,3 +969,61 @@ html.a11y-high-contrast *:focus-visible {
   border-radius: 999px;
   box-shadow: 0 8px 20px rgba(29, 78, 216, 0.35);
 }
+
+.chatbot-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.chat-bubble-guardrail {
+  border-color: var(--danger, #b91c1c);
+}
+
+.streaming-cursor {
+  display: inline-block;
+  margin-left: 2px;
+  animation: pulse-cursor 1s steps(2, start) infinite;
+}
+
+@keyframes pulse-cursor {
+  to {
+    visibility: hidden;
+  }
+}
+
+.chat-citations {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.45rem;
+}
+
+.citation-chip {
+  font-size: 0.72rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.citation-chip:hover {
+  border-color: var(--brand);
+}
+
+.suggest-reply-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+
+.suggest-reply-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
