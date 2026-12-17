@@ -76,6 +76,15 @@ export const updateConfigSchema = {
         emailService: z.string().trim().max(120).optional(),
       })
       .optional(),
+    aiSettings: z
+      .object({
+        allowExternalAi: z.boolean().optional(),
+        piiMaskingEnabled: z.boolean().optional(),
+        ragEnabled: z.boolean().optional(),
+        preferredProvider: z.enum(["local", "openai", "anthropic", "gemini", "ollama"]).optional(),
+        maxContextDocs: z.coerce.number().int().min(1).max(8).optional(),
+      })
+      .optional(),
   }),
 };
 

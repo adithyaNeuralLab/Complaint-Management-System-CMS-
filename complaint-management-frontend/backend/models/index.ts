@@ -272,6 +272,25 @@ export interface ISystemConfig {
     microsoftEnabled: boolean;
     allowedDomain: string;
   };
+  aiSettings?: {
+    allowExternalAi: boolean;
+    piiMaskingEnabled: boolean;
+    ragEnabled: boolean;
+    preferredProvider?: string;
+    maxContextDocs?: number;
+  };
+}
+
+export interface IVectorDocument {
+  docId: string;
+  sourceType: "kb" | "resolved_complaint" | "policy";
+  sourceId: string;
+  title: string;
+  content: string;
+  category: string;
+  embedding: number[];
+  contentHash: string;
+  updatedAt?: string;
 }
 
 export interface IAppointment {
@@ -347,6 +366,7 @@ export type AppointmentDocument = HydratedDocument<IAppointment>;
 export type CampusAssetDocument = HydratedDocument<ICampusAsset>;
 export type BudgetEntryDocument = HydratedDocument<IBudgetEntry>;
 export type PollSuggestionDocument = HydratedDocument<IPollSuggestion>;
+export type VectorDocumentDoc = HydratedDocument<IVectorDocument>;
 
 const sessionEntrySchema = new mongoose.Schema<ISessionEntry>(
   {
@@ -700,6 +720,13 @@ const systemConfigSchema = new mongoose.Schema<ISystemConfig>(
       microsoftEnabled: { type: Boolean, default: true },
       allowedDomain: { type: String, default: "campus.edu" },
     },
+    aiSettings: {
+      allowExternalAi: { type: Boolean, default: false },
+      piiMaskingEnabled: { type: Boolean, default: true },
+      ragEnabled: { type: Boolean, default: true },
+      preferredProvider: { type: String, default: "local" },
+      maxContextDocs: { type: Number, default: 4 },
+    },
   },
   { timestamps: true }
 );
@@ -790,6 +817,25 @@ const pollSuggestionSchema = new mongoose.Schema<IPollSuggestion>(
   { timestamps: true }
 );
 
+const vectorDocumentSchema = new mongoose.Schema<IVectorDocument>(
+  {
+    docId: { type: String, required: true, unique: true, index: true },
+    sourceType: {
+      type: String,
+      enum: ["kb", "resolved_complaint", "policy"],
+      required: true,
+      index: true,
+    },
+    sourceId: { type: String, required: true, index: true },
+    title: { type: String, required: true },
+    content: { type: String, required: true },
+    category: { type: String, default: "General" },
+    embedding: { type: [Number], required: true, default: [] },
+    contentHash: { type: String, required: true },
+  },
+  { timestamps: true }
+);
+
 export const User: Model<IUser> =
   (mongoose.models.User as Model<IUser> | undefined) || mongoose.model<IUser>("User", userSchema);
 
@@ -829,6 +875,10 @@ export const PollSuggestion: Model<IPollSuggestion> =
   (mongoose.models.PollSuggestion as Model<IPollSuggestion> | undefined) ||
   mongoose.model<IPollSuggestion>("PollSuggestion", pollSuggestionSchema);
 
+export const VectorDocument: Model<IVectorDocument> =
+  (mongoose.models.VectorDocument as Model<IVectorDocument> | undefined) ||
+  mongoose.model<IVectorDocument>("VectorDocument", vectorDocumentSchema);
+
 export interface BackendModels {
   ROLES: typeof ROLES;
   User: typeof User;
@@ -841,6 +891,7 @@ export interface BackendModels {
   CampusAsset: typeof CampusAsset;
   BudgetEntry: typeof BudgetEntry;
   PollSuggestion: typeof PollSuggestion;
+  VectorDocument: typeof VectorDocument;
 }
 
 export const models: BackendModels = {
@@ -855,4 +906,5 @@ export const models: BackendModels = {
   CampusAsset,
   BudgetEntry,
   PollSuggestion,
+  VectorDocument,
 };

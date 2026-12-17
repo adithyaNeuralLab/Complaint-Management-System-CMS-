@@ -62,6 +62,13 @@ router.get("/config", requireDatabase, authenticateOptional, async (req: Request
       smsEnabled: Boolean(cfg.notificationChannels?.smsEnabled),
       whatsappEnabled: Boolean(cfg.notificationChannels?.whatsappEnabled),
     },
+    aiSettings: {
+      allowExternalAi: Boolean(cfg.aiSettings?.allowExternalAi),
+      piiMaskingEnabled: cfg.aiSettings?.piiMaskingEnabled !== false,
+      ragEnabled: cfg.aiSettings?.ragEnabled !== false,
+      preferredProvider: cfg.aiSettings?.preferredProvider || "local",
+      maxContextDocs: cfg.aiSettings?.maxContextDocs ?? 4,
+    },
   });
 });
 
@@ -140,6 +147,15 @@ router.put(
         providerName: String(body.erpIntegration.providerName || "CampusSIS / Institutional ERP"),
         endpointUrl: String(body.erpIntegration.endpointUrl || ""),
         emailService: String(body.erpIntegration.emailService || "Institutional SMTP"),
+      };
+    }
+    if (body.aiSettings && typeof body.aiSettings === "object") {
+      configUpdates.aiSettings = {
+        allowExternalAi: Boolean(body.aiSettings.allowExternalAi),
+        piiMaskingEnabled: body.aiSettings.piiMaskingEnabled !== false,
+        ragEnabled: body.aiSettings.ragEnabled !== false,
+        preferredProvider: String(body.aiSettings.preferredProvider || "local"),
+        maxContextDocs: Math.max(1, Math.min(8, Number(body.aiSettings.maxContextDocs) || 4)),
       };
     }
 
