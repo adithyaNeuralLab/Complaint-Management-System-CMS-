@@ -110,7 +110,7 @@ complaint-management-system/
     ├── tests/
     │   ├── setup.js                      # jest-dom matchers, <dialog> & URL.createObjectURL mocks
     │   ├── frontend-utils.test.js        # CSV injection, local NLP & priority matrix unit tests
-    │   └── components/                   # RTL component suites (ComplaintFormDialog, ComplaintTable, AuthDialog, ChatbotWidget, FilterToolbar, offlineQueue)
+    │   └── components/                   # RTL suites (ComplaintFormDialog, ComplaintTable, AuthDialog, ChatbotWidget, FilterToolbar, OfficerSuggestReplyAndAiConfig, offlineQueue)
     ├── public/
     │   ├── favicon.svg
     │   ├── manifest.webmanifest          # PWA manifest
@@ -190,6 +190,7 @@ complaint-management-system/
 | :--- | :--- |
 | **Frontend** | React 19, Vite 8, CSS Custom Properties (`light-dark()`, `@container`, `<dialog>`, Popover API), `jspdf`, `jspdf-autotable`, `write-excel-file`, `qrcode` |
 | **Backend** | Node.js 22, Express 5, Mongoose 9, **Strict TypeScript (`allowJs: false` + `tsx`)**, **Zod**, **Pino**, `jsonwebtoken`, `multer`, Server-Sent Events (SSE), built-in `crypto.scryptSync` |
+| **AI & RAG** | Provider-agnostic LLM adapters (**OpenAI**, **Anthropic Claude**, **Google Gemini**, **local Ollama** + built-in **`nlpEngine`** fallback), **MongoDB Atlas Vector Search (`$vectorSearch`)** & local hybrid cosine index, PII masking, prompt-injection guardrails, SSE token streaming |
 | **Tooling & QA** | **Vitest 5**, **Supertest**, **`mongodb-memory-server`**, **React Testing Library + jsdom**, **Playwright**, **`@axe-core/playwright` (WCAG 2.1 A/AA)**, `node:test`, Oxlint, Prettier, Husky, Commitlint (Conventional Commits), Docker multi-stage builds, GitHub Actions CI/CD |
 | **Database** | MongoDB 8 (`mongodb://localhost:27017/complaint_management` by default) |
 
@@ -365,7 +366,7 @@ npm --prefix complaint-management-frontend/backend audit
 - **`feature/v4-ai-governance`**: v4.0.0 AI assistant, SOS, governance hub, 2FA/SSO & Docker/CI/CD
 - **`feature/modular-architecture`**: Modularization of backend routes/services, frontend API/hooks/CSS, and localhost debugging tooling
 - **`release/v4.4.0`**: Release stabilization branch for `v4.4.0` (alongside `release/v4.3.0`, `release/v4.2.0`, `release/v4.1.0`, `release/v4.0.0`, and `release/v3.3.0`)
-- **Tags**: `v2.0.0`, `v3.0.0`, `v3.0.1`, `v3.1.0`, `v3.1.1`, `v3.2.0`, `v3.3.0`, `v3.3.1`, `v4.0.0`, `v4.0.1`, `v4.1.0`, `v4.2.0`, `v4.3.0`, `v4.3.1`, `v4.4.0`
+- **Tags**: `v2.0.0`, `v3.0.0`, `v3.0.1`, `v3.1.0`, `v3.1.1`, `v3.2.0`, `v3.3.0`, `v3.3.1`, `v4.0.0`, `v4.0.1`, `v4.1.0`, `v4.2.0`, `v4.3.0`, `v4.3.1`, `v4.4.0`, `v4.4.1`
 
 ---
 
