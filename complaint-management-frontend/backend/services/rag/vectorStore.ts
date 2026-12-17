@@ -191,7 +191,14 @@ async function queryAtlasVectorSearch(
   }
   try {
     const indexName = process.env.VECTOR_INDEX_NAME || "cms_vector_index";
-    const vectorStage: Record<string, unknown> = {
+    const vectorStage: {
+      index: string;
+      path: string;
+      queryVector: number[];
+      numCandidates: number;
+      limit: number;
+      filter?: Record<string, unknown>;
+    } = {
       index: indexName,
       path: "embedding",
       queryVector,
