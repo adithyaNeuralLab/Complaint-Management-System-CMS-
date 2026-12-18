@@ -126,10 +126,16 @@ export function selectSmartAssignee(params: {
       officerSkills.length > 0 ? Math.min(1, matchedSkills.length / Math.min(3, officerSkills.length)) : 0;
     const skillPoints = Number((skillRatio * 35).toFixed(1));
 
-    // 2. Department Match (20 pts)
+    // 2. Department & Frontline Role Alignment (20 pts — prefer frontline Coordinators before HOD/Admin escalation tier)
     const deptMatch =
       expectedDept && u.department.toLowerCase().includes(expectedDept.toLowerCase().split(" ")[0]);
-    const deptPoints = deptMatch ? 20 : u.role === "Administrator" ? 8 : 0;
+    const deptPoints = deptMatch
+      ? u.role === "Department Coordinator"
+        ? 20
+        : 15
+      : u.role === "Administrator"
+        ? 8
+        : 0;
 
     // 3. Workload / Capacity Headroom (25 pts)
     const headroomRatio = Math.max(0, 1 - openLoad / maxCapacity);
