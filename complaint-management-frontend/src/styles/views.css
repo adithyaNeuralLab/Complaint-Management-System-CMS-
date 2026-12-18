@@ -812,6 +812,17 @@ html.a11y-high-contrast {
   filter: contrast(1.16);
 }
 
+html.a11y-high-contrast .btn {
+  transition: none;
+}
+
+html.a11y-high-contrast .btn-primary,
+html.a11y-high-contrast .btn-primary:hover:not(:disabled) {
+  background-color: #1d4ed8;
+  color: #ffffff;
+  border-color: #1e3a8a;
+}
+
 html.a11y-high-contrast *:focus-visible {
   outline: 3px solid #f59e0b !important;
   outline-offset: 2px;

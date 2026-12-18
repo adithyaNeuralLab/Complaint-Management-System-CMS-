@@ -117,7 +117,7 @@ complaint-management-system/
     ├── tests/
     │   ├── setup.js                      # jest-dom matchers, <dialog> & URL.createObjectURL mocks
     │   ├── frontend-utils.test.js        # CSV injection, local NLP & priority matrix unit tests
-    │   └── components/                   # RTL suites (ComplaintFormDialog, ComplaintTable, AuthDialog, ChatbotWidget, FilterToolbar, OfficerSuggestReplyAndAiConfig, offlineQueue)
+    │   └── components/                   # RTL suites (ComplaintFormDialog, ComplaintTable, AuthDialog, ChatbotWidget, FilterToolbar, OfficerSuggestReplyAndAiConfig, TriageHubView, offlineQueue)
     ├── public/
     │   ├── favicon.svg
     │   ├── manifest.webmanifest          # PWA manifest
@@ -328,17 +328,17 @@ VS Code debugging is pre-configured in [complaint-management-frontend/.vscode/la
 
 ---
 
-## 🧪 Testing Strategy & AI Guardrails Verification (v4.4.0)
+## 🧪 Testing Strategy, AI Guardrails & Triage Verification (v4.5.0)
 
-- **Backend Integration & AI Guardrails Eval (`Vitest` + `Supertest` + `mongodb-memory-server`)**: Isolated in-memory MongoDB suites in `backend/tests/integration/` covering Auth (login, 5-attempt lockout, refresh rotation, TOTP 2FA, SSO, sessions), Complaints (CRUD, confidential visibility, SLA escalation, duplicates, workflows), SOS & Governance (polls, appointments, assets, budgets, parent portal, AI, uploads, KB, admin, ops), Core Services (error normalization, SSE lifecycle, multi-channel webhooks, security & SLA utilities), **AI LLM/RAG/Guardrails** (`ai-llm-guardrails.test.ts`: OpenAI/Claude/Gemini/Ollama adapters, retries/backoff, fallback, PII masking, 7 adversarial prompt-injection vectors, Atlas/local RAG retrieval, SSE streaming & officer suggest-reply), and a full RBAC denial matrix (`401`/`403`).
-- **Frontend Component Tests (`Vitest` + `React Testing Library` + `jsdom`)**: Suites in `complaint-management-frontend/tests/components/` testing `ComplaintFormDialog`, `ComplaintTable`, `AuthDialog`, `ChatbotWidget` (SSE streaming, clickable RAG citations, New Chat), `FilterToolbar`, `DetailDialog` (officer Suggest Reply), `AdminConsole` (Allow external AI toggle & RAG re-index), and `offlineQueue` + EN/KN/HI/TA i18n.
+- **Backend Integration, AI Guardrails & Triage Eval (`Vitest` + `Supertest` + `mongodb-memory-server`)**: Isolated in-memory MongoDB suites in `backend/tests/integration/` covering Auth (login, 5-attempt lockout, refresh rotation, TOTP 2FA, SSO, sessions), Complaints (CRUD, confidential visibility, SLA escalation, duplicates, workflows), SOS & Governance (polls, appointments, assets, budgets, parent portal, AI, uploads, KB, admin, ops), Core Services (error normalization, SSE lifecycle, multi-channel webhooks, security & SLA utilities), **AI LLM/RAG/Guardrails** (`ai-llm-guardrails.test.ts`: OpenAI/Claude/Gemini/Ollama adapters, retries/backoff, fallback, PII masking, 7 adversarial prompt-injection vectors, Atlas/local RAG retrieval, SSE streaming & officer suggest-reply), **Advanced Smart Triage** (`triage.integration.test.ts`: embedding incident clusters + bulk propagation, skill/shift/leave/capacity weighted auto-assignment + "Why assigned", logistic-regression SLA breach prediction + At-Risk queue, 6-signal dynamic priority re-scoring, no-code IF-THEN rules + historical dry-run simulation, model evaluation metrics & RBAC denial), and a full RBAC denial matrix (`401`/`403`).
+- **Frontend Component Tests (`Vitest` + `React Testing Library` + `jsdom`)**: Suites in `complaint-management-frontend/tests/components/` testing `ComplaintFormDialog`, `ComplaintTable` (SLA Risk badges & cluster chips), `AuthDialog`, `ChatbotWidget` (SSE streaming, clickable RAG citations, New Chat), `FilterToolbar`, `DetailDialog` (officer Suggest Reply & "Why Assigned" card), `AdminConsole` (Allow external AI toggle & RAG re-index), `TriageHubView` (At-Risk SLA Queue, Incident Clusters propagation, Triage Rules + historical simulator, Model Evaluation), and `offlineQueue` + EN/KN/HI/TA i18n.
 - **E2E & Accessibility (`Playwright` + `@axe-core/playwright`)**: Golden-path browser tests in `e2e/golden-paths.spec.ts` (student submit → coordinator assign/resolve → student rate, SOS flow, parent consent portal, offline draft sync, EN/KN/HI/TA switching, font/contrast toggles) and WCAG 2.0/2.1 A/AA automated audits in `e2e/accessibility.spec.ts`.
 - **Deterministic DB Reset & 80% Coverage Gate**: `npm run seed:reset` wipes and re-seeds all collections before tests; CI enforces **≥ 80% lines/statements, ≥ 75% functions, ≥ 65% branches** on both backend and frontend and uploads `coverage-reports` and `playwright-report-and-traces` as GitHub Actions artifacts.
 
 | Suite | Runner & Tools | Verified Coverage / Result | CI Gate |
 | :--- | :--- | :--- | :--- |
-| **Frontend Unit & Components** | `node:test` + Vitest 5 + RTL + jsdom | **98.03% lines** · 96.44% stmts · 96.53% funcs · 85.57% branches (36/36 passing) | ≥ 80% lines/stmts, ≥ 75% funcs, ≥ 65% branches |
-| **Backend Unit, Integration & AI Eval** | `node:test` + Vitest 5 + Supertest + `mongodb-memory-server` | **93.00% lines** · 89.63% stmts · 93.01% funcs · 68.35% branches (43/43 passing) | ≥ 80% lines/stmts, ≥ 75% funcs, ≥ 65% branches |
+| **Frontend Unit & Components** | `node:test` + Vitest 5 + RTL + jsdom | **98.03% lines** · 96.44% stmts · 96.53% funcs · 85.49% branches (8 RTL suites / 32 RTL + utils passing) | ≥ 80% lines/stmts, ≥ 75% funcs, ≥ 65% branches |
+| **Backend Unit, Integration, AI & Triage** | `node:test` + Vitest 5 + Supertest + `mongodb-memory-server` | **92.89% lines** · 89.89% stmts · 93.37% funcs · 68.35% branches (7 integration suites / 33 integration + unit passing) | ≥ 80% lines/stmts, ≥ 75% funcs, ≥ 65% branches |
 | **E2E Golden Paths & WCAG** | Playwright (Chromium) + `@axe-core/playwright` + MongoDB 8 | **9/9 passing** (6 golden paths + 3 WCAG 2.0/2.1 A/AA audits) | 0 critical/serious axe violations |
 | **Container Build** | Docker 3-stage build | **Passing** | Image builds cleanly |
 
