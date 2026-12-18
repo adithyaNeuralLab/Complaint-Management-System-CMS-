@@ -33,6 +33,14 @@ export interface IUser {
   phone: string;
   whatsapp: string;
   isAvailable: boolean;
+  skills?: string[];
+  shiftHours?: {
+    startHour: number;
+    endHour: number;
+    timezone?: string;
+  };
+  onLeave?: boolean;
+  maxCapacity?: number;
   failedLoginAttempts: number;
   lockUntil: Date | null;
   refreshTokens: string[];
@@ -80,6 +88,74 @@ export interface ISubtask {
   updatedAt: string;
 }
 
+export interface IAssignmentFactor {
+  factor: string;
+  weight: number;
+  points: number;
+  detail: string;
+}
+
+export interface IAssignmentExplanation {
+  score: number;
+  summary: string;
+  factors: IAssignmentFactor[];
+  candidatesEvaluated: number;
+  assignedAt: string;
+}
+
+export interface IIncidentCluster {
+  cluster_id: string;
+  title: string;
+  category: string;
+  campus_zone: string;
+  master_ticket_id: string;
+  member_ticket_ids: string[];
+  centroid_embedding: number[];
+  avg_similarity: number;
+  status: "Open" | "In Progress" | "Escalated" | "Resolved";
+  resolution_note: string;
+  created_by: string;
+}
+
+export interface ITriageCondition {
+  field:
+    | "category"
+    | "campus_zone"
+    | "priority"
+    | "status"
+    | "description"
+    | "location"
+    | "sentiment_label"
+    | "upvote_count"
+    | "age_hours"
+    | "is_emergency"
+    | "is_confidential";
+  operator: "equals" | "not_equals" | "contains" | "gte" | "lte" | "in";
+  value: string | number | boolean | string[];
+}
+
+export interface ITriageRuleActions {
+  assignTo?: string;
+  setPriority?: "High" | "Medium" | "Low";
+  setDepartment?: string;
+  escalate?: boolean;
+  addTag?: string;
+  notifyRole?: string;
+}
+
+export interface ITriageRule {
+  rule_id: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+  priorityOrder: number;
+  matchMode: "ALL" | "ANY";
+  conditions: ITriageCondition[];
+  actions: ITriageRuleActions;
+  createdBy: string;
+  lastTestedAt?: string;
+}
+
 export interface IComplaint {
   complaint_id: string;
   tracking_token: string;
@@ -112,6 +188,15 @@ export interface IComplaint {
   status: string;
   assigned_to: string;
   assigned_user_email?: string;
+  cluster_id?: string;
+  is_master_ticket?: boolean;
+  assignment_explanation?: IAssignmentExplanation;
+  dynamic_priority?: {
+    score: number;
+    tier: string;
+    rescoredAt: string;
+    breakdown: Array<{ signal: string; points: number; detail: string }>;
+  };
   date_submitted: string;
   resolution_date: string | null;
   sla_hours: number;
@@ -367,6 +452,8 @@ export type CampusAssetDocument = HydratedDocument<ICampusAsset>;
 export type BudgetEntryDocument = HydratedDocument<IBudgetEntry>;
 export type PollSuggestionDocument = HydratedDocument<IPollSuggestion>;
 export type VectorDocumentDoc = HydratedDocument<IVectorDocument>;
+export type IncidentClusterDocument = HydratedDocument<IIncidentCluster>;
+export type TriageRuleDocument = HydratedDocument<ITriageRule>;
 
 const sessionEntrySchema = new mongoose.Schema<ISessionEntry>(
   {
@@ -393,6 +480,14 @@ const userSchema = new mongoose.Schema<IUser>(
     phone: { type: String, default: "" },
     whatsapp: { type: String, default: "" },
     isAvailable: { type: Boolean, default: true },
+    skills: { type: [String], default: [] },
+    shiftHours: {
+      startHour: { type: Number, default: 8 },
+      endHour: { type: Number, default: 18 },
+      timezone: { type: String, default: "Asia/Kolkata" },
+    },
+    onLeave: { type: Boolean, default: false },
+    maxCapacity: { type: Number, default: 10 },
     failedLoginAttempts: { type: Number, default: 0 },
     lockUntil: { type: Date, default: null },
     refreshTokens: { type: [String], default: [] },
@@ -489,6 +584,40 @@ const complaintSchema = new mongoose.Schema<IComplaint>(
     status: { type: String, default: "Pending" },
     assigned_to: { type: String, default: "", trim: true },
     assigned_user_email: { type: String, default: "" },
+    cluster_id: { type: String, default: "", index: true },
+    is_master_ticket: { type: Boolean, default: false },
+    assignment_explanation: {
+      score: { type: Number, default: 0 },
+      summary: { type: String, default: "" },
+      factors: {
+        type: [
+          {
+            factor: String,
+            weight: Number,
+            points: Number,
+            detail: String,
+          },
+        ],
+        default: [],
+      },
+      candidatesEvaluated: { type: Number, default: 0 },
+      assignedAt: { type: String, default: "" },
+    },
+    dynamic_priority: {
+      score: { type: Number, default: 0 },
+      tier: { type: String, default: "" },
+      rescoredAt: { type: String, default: "" },
+      breakdown: {
+        type: [
+          {
+            signal: String,
+            points: Number,
+            detail: String,
+          },
+        ],
+        default: [],
+      },
+    },
     date_submitted: { type: String, default: "" },
     resolution_date: { type: String, default: null },
     sla_hours: { type: Number, default: 72 },
@@ -836,6 +965,59 @@ const vectorDocumentSchema = new mongoose.Schema<IVectorDocument>(
   { timestamps: true }
 );
 
+const incidentClusterSchema = new mongoose.Schema<IIncidentCluster>(
+  {
+    cluster_id: { type: String, required: true, unique: true, trim: true },
+    title: { type: String, required: true, trim: true },
+    category: { type: String, required: true, trim: true },
+    campus_zone: { type: String, default: "Main Campus", trim: true },
+    master_ticket_id: { type: String, required: true, trim: true },
+    member_ticket_ids: { type: [String], default: [] },
+    centroid_embedding: { type: [Number], default: [] },
+    avg_similarity: { type: Number, default: 0 },
+    status: {
+      type: String,
+      enum: ["Open", "In Progress", "Escalated", "Resolved"],
+      default: "Open",
+    },
+    resolution_note: { type: String, default: "" },
+    created_by: { type: String, default: "Triage Engine" },
+  },
+  { timestamps: true }
+);
+
+const triageRuleSchema = new mongoose.Schema<ITriageRule>(
+  {
+    rule_id: { type: String, required: true, unique: true, trim: true },
+    name: { type: String, required: true, trim: true },
+    description: { type: String, default: "" },
+    enabled: { type: Boolean, default: true },
+    priorityOrder: { type: Number, default: 10 },
+    matchMode: { type: String, enum: ["ALL", "ANY"], default: "ALL" },
+    conditions: {
+      type: [
+        {
+          field: { type: String, required: true },
+          operator: { type: String, required: true },
+          value: { type: mongoose.Schema.Types.Mixed, required: true },
+        },
+      ],
+      default: [],
+    },
+    actions: {
+      assignTo: { type: String, default: "" },
+      setPriority: { type: String, default: "" },
+      setDepartment: { type: String, default: "" },
+      escalate: { type: Boolean, default: false },
+      addTag: { type: String, default: "" },
+      notifyRole: { type: String, default: "" },
+    },
+    createdBy: { type: String, default: "System" },
+    lastTestedAt: { type: String, default: "" },
+  },
+  { timestamps: true }
+);
+
 export const User: Model<IUser> =
   (mongoose.models.User as Model<IUser> | undefined) || mongoose.model<IUser>("User", userSchema);
 
@@ -879,6 +1061,14 @@ export const VectorDocument: Model<IVectorDocument> =
   (mongoose.models.VectorDocument as Model<IVectorDocument> | undefined) ||
   mongoose.model<IVectorDocument>("VectorDocument", vectorDocumentSchema);
 
+export const IncidentCluster: Model<IIncidentCluster> =
+  (mongoose.models.IncidentCluster as Model<IIncidentCluster> | undefined) ||
+  mongoose.model<IIncidentCluster>("IncidentCluster", incidentClusterSchema);
+
+export const TriageRule: Model<ITriageRule> =
+  (mongoose.models.TriageRule as Model<ITriageRule> | undefined) ||
+  mongoose.model<ITriageRule>("TriageRule", triageRuleSchema);
+
 export interface BackendModels {
   ROLES: typeof ROLES;
   User: typeof User;
@@ -892,6 +1082,8 @@ export interface BackendModels {
   BudgetEntry: typeof BudgetEntry;
   PollSuggestion: typeof PollSuggestion;
   VectorDocument: typeof VectorDocument;
+  IncidentCluster: typeof IncidentCluster;
+  TriageRule: typeof TriageRule;
 }
 
 export const models: BackendModels = {
@@ -907,4 +1099,6 @@ export const models: BackendModels = {
   BudgetEntry,
   PollSuggestion,
   VectorDocument,
+  IncidentCluster,
+  TriageRule,
 };

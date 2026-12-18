@@ -1027,3 +1027,17 @@ html.a11y-high-contrast *:focus-visible {
   align-items: center;
   gap: 0.35rem;
 }
+
+.why-assigned-box {
+  padding: 0.65rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-subtle);
+}
+
+.sla-risk-chip {
+  border-color: var(--danger);
+  background-color: var(--danger-bg);
+  color: var(--danger);
+  font-weight: 600;
+}

@@ -1,4 +1,4 @@
-# Smart Complaint Management System (CMS) & Campus Governance Platform (v4.4.0)
+# Smart Complaint Management System (CMS) & Campus Governance Platform (v4.5.0)
 
 A comprehensive, intelligent, and scalable **AI-Driven Campus Governance, Infrastructure Monitoring, Student Support & Institutional Quality Management Platform** built with **React 19 + Vite 8**, **Node.js + Express 5 + Strict TypeScript (`allowJs: false`) + MongoDB (Mongoose 9)**, **Zod + Pino**, **Docker / GitHub Actions CI/CD**, **Capacitor Android/iOS Companion**, and a **Standalone Windows `.exe` Installer**.
 
@@ -19,6 +19,13 @@ A comprehensive, intelligent, and scalable **AI-Driven Campus Governance, Infras
 - **PII Masking & Admin Governance Toggle**: Automatically masks names, emails, phone numbers, and student/staff roll IDs (`[EMAIL_1]`, `[PHONE_1]`, `[ROLL_ID_1]`, `[NAME_1]`) before any text leaves to an external LLM, gated by the Admin Console **"Allow external AI"** toggle (`aiSettings.allowExternalAi`, default `false`).
 - **Prompt-Injection Defenses & AI Guardrails**: Multi-rule input filtering (instruction overrides, jailbreaks, system-prompt extraction, delimiter spoofing, base64 smuggling), XML **system-prompt isolation** (`<untrusted_context>` / `<untrusted_user_query>`), and output validation (canary leak blocking, `<script>` stripping, credential/PII redaction).
 - **Officer "Suggest Reply" (`POST /api/ai/suggest-reply` + `DetailDialog`)**: RBAC-protected (`Department Coordinator`, `HOD`, `Administrator`, `Super Administrator`) draft generator with tone selector (`Empathetic`, `Formal`, `Concise`) and policy citations — populates an editable textarea before posting.
+- **Advanced Smart Triage Engine (`backend/services/triage/` + `TriageHubView`, v4.5.0)**:
+  - **Embedding-Based Incident Clusters**: Groups near-duplicate complaints (e.g. a water-pipe burst generating dozens of tickets) into a single **Incident Cluster** (`INC-001`) with a Master Ticket and 1-click **bulk status & resolution propagation** across all member tickets (`POST /api/triage/clusters/run`, `POST /api/triage/clusters/:clusterId/propagate`).
+  - **Skill & Workload-Aware Auto-Assignment**: Evaluates officers across **Skills (35%)**, **Department Alignment (20%)**, **Capacity/Workload Headroom (25%)**, **Shift Hours (20%)**, and **Leave Status**, persisting a transparent **"Why Assigned"** factor breakdown on every ticket (`POST /api/triage/assign`).
+  - **Logistic-Regression SLA-Breach Prediction & "At Risk" Queue**: Predicts breach probability within the next `N` hours (`GET /api/triage/at-risk`), rendering SLA Risk badges in `ComplaintTable` and a dedicated **At-Risk Queue** for coordinators.
+  - **Dynamic 6-Signal Priority Re-Scoring**: Continuously re-scores open tickets combining **sentiment/frustration**, **repeat/cluster count**, **category severity**, **reporter & reopen history**, **safety keywords**, and **ticket age** (`POST /api/triage/rescore`).
+  - **No-Code IF-THEN Triage Rules + Historical Simulation**: Admin builder (`POST/PATCH/DELETE /api/triage/rules`) with dry-run **Test Simulation** against historical complaints (`POST /api/triage/rules/simulate`).
+  - **Historical Model Evaluation**: Computes precision, recall, F1, accuracy, Brier score, and confusion matrix on historical tickets across the SLA Breach Model, NLP Category Classifier, and Incident Clustering (`GET /api/triage/evaluate`).
 - **Voice, Sentiment & Visual Defect Inspection**: Real-time emotion/frustration scoring, browser voice-to-text dictation & voice navigation, image/video defect scans stamped with **SHA-256 checksums**, duplicate **Me Too (+1)** deflection, AI executive summaries, and predictive hotspots.
 
 ### 3. Emergency SOS, Confidential Workflows, Parent Portal & Campus Governance
@@ -136,26 +143,29 @@ complaint-management-system/
     │   │   ├── aiAndUploadSchemas.ts     # Zod schemas & DTOs for /api/ai/* & /api/upload
     │   │   ├── kbAndNotificationSchemas.ts # Zod schemas & DTOs for /api/kb* & /api/notifications*
     │   │   ├── adminSchemas.ts           # Zod schemas & DTOs for /api/admin/* & SSRF URL checks
-    │   │   └── governanceSchemas.ts      # Zod schemas & DTOs for SOS, parent, assets, budgets & DR
+    │   │   ├── governanceSchemas.ts      # Zod schemas & DTOs for SOS, parent, assets, budgets & DR
+    │   │   └── triageSchemas.ts          # Zod schemas & DTOs for /api/triage/* (clusters, assign, rules, eval)
     │   ├── models/index.ts               # Typed Mongoose 9 schemas & HydratedDocument interfaces
     │   ├── services/
     │   │   ├── complaintHelpers.ts       # Redaction, sorting, ID gen, load balancer, audit
     │   │   ├── slaService.ts             # Working-day SLA sweep, escalation & scheduler stop
     │   │   ├── opsAndBackupService.ts    # Real-time ops metrics, NAAC/NBA/IQAC & DR snapshots
     │   │   ├── llm/                      # Provider-agnostic LLM adapters (OpenAI/Claude/Gemini/Ollama), PII masker, pricing & guardrails
-    │   │   └── rag/                      # Embeddings, policy docs, Atlas/local vector store & multi-turn session memory
+    │   │   ├── rag/                      # Embeddings, policy docs, Atlas/local vector store & multi-turn session memory
+    │   │   └── triage/                   # Incident clustering, skill/shift auto-assign, logistic SLA predictor, dynamic priority, IF-THEN rules & model eval
     │   ├── routes/
     │   │   ├── authRoutes.ts             # /api/auth/* (JWT, 2FA, SSO, sessions, lockout)
     │   │   ├── complaintRoutes.ts        # /api/complaints/* & /complaints/* CRUD + workflows
     │   │   ├── aiAndUploadRoutes.ts      # /api/ai/* & /api/upload (multer + magic bytes)
     │   │   ├── kbAndNotificationRoutes.ts # /api/kb*, /api/notifications*, /api/events (SSE)
     │   │   ├── adminRoutes.ts            # /api/config & /api/admin/* (backup, archive, ERP)
-    │   │   └── governanceRoutes.ts       # SOS, bulletin, parent portal, polls, assets, budgets
+    │   │   ├── governanceRoutes.ts       # SOS, bulletin, parent portal, polls, assets, budgets
+    │   │   └── triageRoutes.ts           # /api/triage/* (clusters, smart assign, at-risk, rescore, rules, eval)
     │   ├── tests/
     │   │   ├── hardening.test.ts         # Errors, Zod (all 6 modules), Pino, probes & shutdown tests
     │   │   ├── v4-upgrades.test.ts       # TOTP, AI, SLA working-day, DR & OpenAPI unit tests
     │   │   ├── security-and-api.test.ts  # Live API RBAC, PII, SSRF, upload & contract tests
-    │   │   └── integration/              # Vitest + Supertest + mongodb-memory-server suites (auth, complaints, sos-and-governance, rbac, core-services, ai-llm-guardrails)
+    │   │   └── integration/              # Vitest + Supertest + mongodb-memory-server suites (auth, complaints, sos-and-governance, rbac, core-services, ai-llm-guardrails, triage)
     │   └── utils/
     │       ├── errors.ts                 # Typed AppError hierarchy, ErrorCode & ErrorDetail
     │       ├── logger.ts                 # Pino structured JSON logger with redaction
@@ -302,6 +312,7 @@ VS Code debugging is pre-configured in [complaint-management-frontend/.vscode/la
 - **Complaints & Workflows**: `GET/POST /api/complaints`, `PUT/PATCH/DELETE /api/complaints/:id`, `GET /api/complaints/stats`, `GET /api/complaints/track/:ticketId`, `POST /api/complaints/check-duplicates`, `POST /api/complaints/:id/subtasks`, `PATCH /api/complaints/:id/subtasks/:subId`, `POST /api/complaints/:id/esign`, `POST /api/complaints/:id/evidence`, `POST /api/complaints/:id/ai-summary`, `POST /api/complaints/:id/parent-consent`
 - **SOS, Governance & Compliance**: `POST /api/sos`, `GET /api/public/bulletin`, `GET /api/parent/track`, `GET/POST/PATCH /api/appointments`, `GET/POST /api/polls`, `POST /api/polls/:id/vote`, `GET/POST/PATCH /api/assets`, `GET/POST /api/budgets`, `GET/POST /api/campuses`, `GET /api/compliance/report`, `GET /api/analytics/evaluation`
 - **AI, RAG & Uploads**: `POST /api/ai/classify`, `POST /api/ai/sentiment`, `POST /api/ai/inspect-media`, `POST /api/ai/translate`, `POST /api/ai/chatbot` (JSON + SSE streaming, RAG citations & session memory), `POST /api/ai/suggest-reply` (officer-only editable draft), `GET /api/ai/status`, `POST /api/ai/rag/reindex`, `GET /api/ai/predictions`, `POST /api/upload`
+- **Advanced Smart Triage**: `GET /api/triage/clusters`, `POST /api/triage/clusters/run`, `POST /api/triage/clusters/:clusterId/propagate`, `POST /api/triage/assign`, `GET /api/triage/at-risk`, `POST /api/triage/rescore`, `GET/POST/PATCH/DELETE /api/triage/rules`, `POST /api/triage/rules/simulate`, `GET /api/triage/evaluate`
 - **Knowledge Base & Notifications**: `GET/POST /api/kb`, `POST /api/kb/:id/helpful`, `GET /api/notifications`, `POST /api/notifications/read-all`, `POST /api/notifications/test`, `GET /api/events` (SSE)
 - **Admin, Ops & DR**: `GET /api/config`, `PUT /api/admin/config`, `GET /api/admin/users`, `PATCH /api/admin/users/:id`, `GET /api/admin/audit-logs`, `POST /api/admin/reports/run`, `POST /api/admin/archive`, `GET /api/ops/metrics`, `GET /api/ops/backup`, `POST /api/ops/restore`, `POST /api/admin/erp-sync`
 
@@ -357,16 +368,17 @@ npm --prefix complaint-management-frontend/backend audit
 ## 🌿 Branches & Release Tags
 
 - **Repository**: https://github.com/adithyaNeuralLab/Complaint-Management-System-CMS-.git
-- **`main`**: Production-ready stable branch (`v4.4.0` provider-agnostic LLM/RAG/guardrails, full testing strategy, strict TypeScript backend, hardened API, modular source, Docker/CI/CD, `mobile-app/`, & `installer/`)
+- **`main`**: Production-ready stable branch (`v4.5.0` advanced smart triage, provider-agnostic LLM/RAG/guardrails, full testing strategy, strict TypeScript backend, hardened API, modular source, Docker/CI/CD, `mobile-app/`, & `installer/`)
 - **`develop`**: Active integration branch
+- **`feature/advanced-triage`**: Embedding Incident Clusters + bulk propagation, skill/shift/leave/capacity auto-assignment with "Why assigned", logistic-regression SLA breach prediction & At-Risk queue, 6-signal dynamic priority re-scoring, no-code IF-THEN triage rules + historical simulation, and model-evaluation endpoint
 - **`feature/llm-rag-guardrails`**: Provider-agnostic LLM adapters (OpenAI/Claude/Gemini/Ollama), Atlas/local RAG pipeline, SSE streaming chatbot with citations & session memory, PII masking, prompt-injection guardrails & officer "Suggest Reply"
 - **`feature/testing-strategy`**: Backend Vitest/Supertest/`mongodb-memory-server`, Frontend RTL, Playwright E2E + `axe-core`, seed-reset, 80% coverage & CI artifacts
 - **`feature/backend-ts-migration`**: Full backend TypeScript migration (Phases 2–6: utilities, middleware, Zod schemas + `governanceSchemas.ts`, Mongoose 9 models, services, all 6 routes, `server.ts`, `allowJs: false`, & `.test.ts`)
 - **`feature/backend-hardening`**: Zod validation, centralized errors, Pino logging, graceful shutdown, health probes, tooling & Phase 1 TypeScript setup
 - **`feature/v4-ai-governance`**: v4.0.0 AI assistant, SOS, governance hub, 2FA/SSO & Docker/CI/CD
 - **`feature/modular-architecture`**: Modularization of backend routes/services, frontend API/hooks/CSS, and localhost debugging tooling
-- **`release/v4.4.0`**: Release stabilization branch for `v4.4.0` (alongside `release/v4.3.0`, `release/v4.2.0`, `release/v4.1.0`, `release/v4.0.0`, and `release/v3.3.0`)
-- **Tags**: `v2.0.0`, `v3.0.0`, `v3.0.1`, `v3.1.0`, `v3.1.1`, `v3.2.0`, `v3.3.0`, `v3.3.1`, `v4.0.0`, `v4.0.1`, `v4.1.0`, `v4.2.0`, `v4.3.0`, `v4.3.1`, `v4.4.0`, `v4.4.1`
+- **`release/v4.5.0`**: Release stabilization branch for `v4.5.0` (alongside `release/v4.4.0`, `release/v4.3.0`, `release/v4.2.0`, `release/v4.1.0`, `release/v4.0.0`, and `release/v3.3.0`)
+- **Tags**: `v2.0.0`, `v3.0.0`, `v3.0.1`, `v3.1.0`, `v3.1.1`, `v3.2.0`, `v3.3.0`, `v3.3.1`, `v4.0.0`, `v4.0.1`, `v4.1.0`, `v4.2.0`, `v4.3.0`, `v4.3.1`, `v4.4.0`, `v4.4.1`, `v4.5.0`
 
 ---
 

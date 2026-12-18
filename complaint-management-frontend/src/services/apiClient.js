@@ -473,3 +473,65 @@ export const governanceApi = {
     requestJson(`/api/compliance/report?framework=${encodeURIComponent(framework || "NAAC")}`),
   getStaffEvaluation: () => requestJson("/api/analytics/evaluation"),
 };
+
+export const triageApi = {
+  getClusters: () => requestJson("/api/triage/clusters"),
+  runClusters: (accessToken, payload = {}) =>
+    requestJson("/api/triage/clusters/run", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  propagateCluster: (accessToken, clusterId, payload) =>
+    requestJson(`/api/triage/clusters/${encodeURIComponent(clusterId)}/propagate`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  smartAssign: (accessToken, payload) =>
+    requestJson("/api/triage/assign", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  getAtRisk: (accessToken, horizonHours = 12, minProbability = 0.45) =>
+    requestJson(
+      `/api/triage/at-risk?horizonHours=${encodeURIComponent(horizonHours)}&minProbability=${encodeURIComponent(minProbability)}`,
+      { headers: buildHeaders(accessToken, false) }
+    ),
+  rescore: (accessToken, payload = { apply: true }) =>
+    requestJson("/api/triage/rescore", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  getRules: (accessToken) =>
+    requestJson("/api/triage/rules", { headers: buildHeaders(accessToken, false) }),
+  createRule: (accessToken, payload) =>
+    requestJson("/api/triage/rules", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  updateRule: (accessToken, ruleId, payload) =>
+    requestJson(`/api/triage/rules/${encodeURIComponent(ruleId)}`, {
+      method: "PATCH",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  deleteRule: (accessToken, ruleId) =>
+    requestJson(`/api/triage/rules/${encodeURIComponent(ruleId)}`, {
+      method: "DELETE",
+      headers: buildHeaders(accessToken, false),
+    }),
+  simulateRule: (accessToken, payload) =>
+    requestJson("/api/triage/rules/simulate", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  evaluateModels: (accessToken, horizonHours = 12) =>
+    requestJson(`/api/triage/evaluate?horizonHours=${encodeURIComponent(horizonHours)}`, {
+      headers: buildHeaders(accessToken, false),
+    }),
+};

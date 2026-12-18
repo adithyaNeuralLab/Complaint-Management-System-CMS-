@@ -21,6 +21,9 @@ const SAMPLE_COMPLAINTS = [
     department: "Hostel & Residential",
     date_submitted: "2026-12-01",
     upvote_count: 3,
+    cluster_id: "INC-001",
+    is_master_ticket: true,
+    sla_due_at: "2026-12-01T12:00:00.000Z",
     approval: { status: "Pending HOD Approval" },
     attachments: [{ originalName: "leak.png" }],
     comments: [{ message: "Please check soon" }],
@@ -86,6 +89,8 @@ describe("ComplaintTable", () => {
     const { props } = renderTable();
 
     expect(screen.getByText("TRK-11AA22")).toBeInTheDocument();
+    expect(screen.getByText("INC-001 · Master")).toBeInTheDocument();
+    expect(screen.getByText("SLA Breach Risk: Critical")).toBeInTheDocument();
     expect(screen.getByText("Pending HOD Approval")).toBeInTheDocument();
     expect(screen.getByText("5/5")).toBeInTheDocument();
     expect(screen.getByText("Reopened ×1")).toBeInTheDocument();

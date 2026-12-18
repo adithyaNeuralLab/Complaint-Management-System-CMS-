@@ -41,6 +41,10 @@ export function getDefaultUsers(): Array<Partial<IUser> & { email: string }> {
       phone: "+91-98450-10003",
       whatsapp: "+91-98450-10003",
       isAvailable: true,
+      skills: ["hostel", "plumbing", "water", "geyser", "electrical", "sanitation", "mess", "pipe"],
+      shiftHours: { startHour: 7, endHour: 21, timezone: "Asia/Kolkata" },
+      onLeave: false,
+      maxCapacity: 12,
     },
     {
       name: "Suresh Babu (IT Support Desk)",
@@ -52,6 +56,10 @@ export function getDefaultUsers(): Array<Partial<IUser> & { email: string }> {
       phone: "+91-98450-10004",
       whatsapp: "+91-98450-10004",
       isAvailable: true,
+      skills: ["wifi", "wi-fi", "network", "dhcp", "router", "projector", "hdmi", "computer", "portal"],
+      shiftHours: { startHour: 8, endHour: 20, timezone: "Asia/Kolkata" },
+      onLeave: false,
+      maxCapacity: 10,
     },
     {
       name: "Prof. Raghavendra Kulkarni",
@@ -63,6 +71,10 @@ export function getDefaultUsers(): Array<Partial<IUser> & { email: string }> {
       phone: "+91-98450-10005",
       whatsapp: "+91-98450-10005",
       isAvailable: true,
+      skills: ["classroom", "academic", "it", "wifi", "escalation", "library", "budget"],
+      shiftHours: { startHour: 9, endHour: 18, timezone: "Asia/Kolkata" },
+      onLeave: false,
+      maxCapacity: 8,
     },
     {
       name: "Adithya M (System Admin)",
@@ -75,6 +87,10 @@ export function getDefaultUsers(): Array<Partial<IUser> & { email: string }> {
       phone: "+91-98450-10000",
       whatsapp: "+91-98450-10000",
       isAvailable: true,
+      skills: ["safety", "security", "transport", "canteen", "administration", "emergency", "policy"],
+      shiftHours: { startHour: 0, endHour: 23, timezone: "Asia/Kolkata" },
+      onLeave: false,
+      maxCapacity: 15,
     },
     {
       name: "Chancellor Office (Super Admin)",
@@ -694,6 +710,7 @@ export async function ensureSeedData(
     CampusAsset,
     BudgetEntry,
     PollSuggestion,
+    TriageRule,
   } = models;
 
   const existingConfig = await SystemConfig.findOne({ key: "default" }).lean();
@@ -887,6 +904,68 @@ export async function ensureSeedData(
         upvotes: 64,
         status: "Planned",
         authorName: "Aarav Sharma",
+      },
+    ]);
+  }
+
+  if (TriageRule && (await TriageRule.countDocuments()) === 0) {
+    await TriageRule.create([
+      {
+        rule_id: "RULE-001",
+        name: "Safety & Emergency Auto-Escalation",
+        description: "Automatically escalate Safety & Ethics or Emergency SOS tickets to Administrator with High priority.",
+        enabled: true,
+        priorityOrder: 1,
+        matchMode: "ANY",
+        conditions: [
+          { field: "category", operator: "equals", value: "Safety & Ethics" },
+          { field: "is_emergency", operator: "equals", value: true },
+        ],
+        actions: {
+          setPriority: "High",
+          escalate: true,
+          assignTo: "Adithya M (System Admin)",
+          notifyRole: "Administrator",
+          addTag: "safety-priority",
+        },
+        createdBy: "Adithya M (System Admin)",
+      },
+      {
+        rule_id: "RULE-002",
+        name: "Library & Campus Wi-Fi Fast-Track",
+        description: "Route IT & Wi-Fi complaints mentioning Wi-Fi or router directly to IT Support Desk.",
+        enabled: true,
+        priorityOrder: 2,
+        matchMode: "ALL",
+        conditions: [
+          { field: "category", operator: "equals", value: "IT & Wi-Fi" },
+          { field: "description", operator: "contains", value: "wi-fi" },
+        ],
+        actions: {
+          assignTo: "Suresh Babu (IT Support Desk)",
+          setDepartment: "IT & Network Services",
+          addTag: "network-fasttrack",
+        },
+        createdBy: "Adithya M (System Admin)",
+      },
+      {
+        rule_id: "RULE-003",
+        name: "High-Impact Hostel Utility Burst",
+        description: "Boost Hostel complaints with 3+ Me-Too upvotes to High priority and alert HOD.",
+        enabled: true,
+        priorityOrder: 3,
+        matchMode: "ALL",
+        conditions: [
+          { field: "category", operator: "equals", value: "Hostel" },
+          { field: "upvote_count", operator: "gte", value: 3 },
+        ],
+        actions: {
+          setPriority: "High",
+          assignTo: "Vikram Menon (Hostel Manager)",
+          notifyRole: "HOD",
+          addTag: "hostel-surge",
+        },
+        createdBy: "Adithya M (System Admin)",
       },
     ]);
   }
