@@ -198,13 +198,25 @@ router.patch(
     if (!req.user) throw new AuthError();
     const id = String(req.params.id);
     const body = req.body as UpdateUserDto;
-    const allowed: Partial<{ role: Role; department: string; isAvailable: boolean }> = {};
+    const allowed: Partial<{
+      role: Role;
+      department: string;
+      isAvailable: boolean;
+      onLeave: boolean;
+      skills: string[];
+      maxCapacity: number;
+      shiftHours: { startHour: number; endHour: number; timezone?: string };
+    }> = {};
     const canAssignRole = ["Administrator", "Super Administrator"].includes(req.user.role);
     if (body.role && ROLES.includes(body.role) && canAssignRole) {
       allowed.role = body.role;
     }
     if (body.department !== undefined) allowed.department = body.department;
     if (body.isAvailable !== undefined) allowed.isAvailable = Boolean(body.isAvailable);
+    if (body.onLeave !== undefined) allowed.onLeave = Boolean(body.onLeave);
+    if (Array.isArray(body.skills)) allowed.skills = body.skills.map(String);
+    if (body.maxCapacity !== undefined) allowed.maxCapacity = Math.max(1, Number(body.maxCapacity));
+    if (body.shiftHours) allowed.shiftHours = body.shiftHours;
 
     const updated = await User.findByIdAndUpdate(
       id,

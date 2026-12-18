@@ -61,6 +61,10 @@ describe("offlineQueue service & i18n translator", () => {
     expect(tKn("ai.suggestReply")).toBe(TRANSLATIONS.kn.ai.suggestReply);
     expect(tHi("ai.sources")).toBe(TRANSLATIONS.hi.ai.sources);
     expect(tTa("ai.piiProtected")).toBe(TRANSLATIONS.ta.ai.piiProtected);
+    expect(tEn("tabs.triage")).toBe("Smart Triage");
+    expect(tKn("triage.incidentClusters")).toBe(TRANSLATIONS.kn.triage.incidentClusters);
+    expect(tHi("triage.triageRules")).toBe(TRANSLATIONS.hi.triage.triageRules);
+    expect(tTa("triage.modelEvaluation")).toBe(TRANSLATIONS.ta.triage.modelEvaluation);
     expect(tEn("nonexistent.key", "Fallback Text")).toBe("Fallback Text");
     expect(tEn("nonexistent.key")).toBe("nonexistent.key");
   });

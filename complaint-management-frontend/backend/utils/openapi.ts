@@ -298,6 +298,73 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:5000"): OpenApiSpec
           },
         },
       },
+      "/api/triage/clusters": {
+        get: {
+          summary: "List embedding-based Incident Clusters with master & member tickets",
+          responses: { 200: { description: "Incident clusters array" } },
+        },
+      },
+      "/api/triage/clusters/run": {
+        post: {
+          summary: "Run embedding-based duplicate/near-duplicate clustering across active complaints",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Persisted incident clusters" }, 401: standardErrors[401], 403: standardErrors[403] },
+        },
+      },
+      "/api/triage/clusters/{clusterId}/propagate": {
+        post: {
+          summary: "Bulk propagate status and resolution feedback from master ticket to all cluster members",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Cluster propagation summary" }, 404: standardErrors[404] },
+        },
+      },
+      "/api/triage/assign": {
+        post: {
+          summary: "Skill, shift, leave & capacity-aware weighted auto-assignment with 'Why assigned' explanation",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Selected officer, score, and factor breakdown" }, 401: standardErrors[401], 403: standardErrors[403] },
+        },
+      },
+      "/api/triage/at-risk": {
+        get: {
+          summary: "Logistic-regression SLA breach prediction returning At-Risk coordinator queue",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "At-risk tickets sorted by breach probability" }, 401: standardErrors[401], 403: standardErrors[403] },
+        },
+      },
+      "/api/triage/rescore": {
+        post: {
+          summary: "Dynamic 6-signal priority re-scoring (sentiment, repeat count, category severity, reporter history, safety keywords, age)",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Updated priority scores and signal breakdowns" }, 401: standardErrors[401], 403: standardErrors[403] },
+        },
+      },
+      "/api/triage/rules": {
+        get: {
+          summary: "List no-code IF-THEN triage routing rules",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Triage rules array" }, 401: standardErrors[401], 403: standardErrors[403] },
+        },
+        post: {
+          summary: "Create a no-code IF-THEN triage routing rule",
+          security: [{ bearerAuth: [] }],
+          responses: { 201: { description: "Created triage rule" }, 400: standardErrors[400], 403: standardErrors[403] },
+        },
+      },
+      "/api/triage/rules/simulate": {
+        post: {
+          summary: "Dry-run test-simulate a draft or saved IF-THEN triage rule against historical tickets",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Simulation match count, rate & matched tickets preview" }, 400: standardErrors[400], 403: standardErrors[403] },
+        },
+      },
+      "/api/triage/evaluate": {
+        get: {
+          summary: "Evaluate triage models (precision, recall, F1, accuracy & confusion matrix on historical tickets)",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Historical model evaluation report" }, 401: standardErrors[401], 403: standardErrors[403] },
+        },
+      },
       "/api/ai/inspect-media": {
         post: {
           summary: "Image/video infrastructure defect AI inspection",
