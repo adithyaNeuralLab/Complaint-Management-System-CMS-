@@ -46,7 +46,7 @@ function jaccardTokens(a: string[], b: string[]): number {
 function averageVectors(vectors: number[][]): number[] {
   if (vectors.length === 0) return [];
   const dim = vectors[0].length;
-  const sum = new Array<number>(dim).fill(0);
+  const sum: number[] = Array.from({ length: dim }, () => 0);
   for (const v of vectors) {
     for (let i = 0; i < dim; i += 1) {
       sum[i] += v[i] || 0;

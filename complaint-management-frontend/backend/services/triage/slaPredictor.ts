@@ -154,7 +154,7 @@ export function fitLogisticRegression(
 
   for (let epoch = 0; epoch < epochs; epoch += 1) {
     let gradBias = 0;
-    const gradW = new Array<number>(dim).fill(0);
+    const gradW: number[] = Array.from({ length: dim }, () => 0);
 
     for (const sample of samples) {
       let z = bias;
