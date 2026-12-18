@@ -151,13 +151,13 @@ export function computeIncidentClusters(
 
   const validGroups = groups
     .filter((g) => g.members.length >= minClusterSize)
-    .toSorted((a, b) => b.members.length - a.members.length);
+    .sort((a, b) => b.members.length - a.members.length);
 
   return validGroups.map((group, idx) => {
     // Master ticket = highest priority_score, then highest upvote_count, then earliest ticket ID
     const ordered = group.members
       .map((m) => m.complaint)
-      .toSorted((a, b) => {
+      .sort((a, b) => {
         const scoreDiff = (b.priority_score || 0) - (a.priority_score || 0);
         if (scoreDiff !== 0) return scoreDiff;
         const upDiff = (b.upvote_count || 0) - (a.upvote_count || 0);

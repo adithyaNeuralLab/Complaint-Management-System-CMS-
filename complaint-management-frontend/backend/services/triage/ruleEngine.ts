@@ -126,7 +126,7 @@ export function applyMatchingRules(
 } {
   const active = rules
     .filter((r) => r.enabled)
-    .toSorted((a, b) => (a.priorityOrder || 10) - (b.priorityOrder || 10));
+    .sort((a, b) => (a.priorityOrder || 10) - (b.priorityOrder || 10));
 
   const matchedRuleIds: string[] = [];
   const mergedActions: ITriageRuleActions = {};
