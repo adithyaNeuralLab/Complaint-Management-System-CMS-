@@ -198,7 +198,7 @@ export function selectSmartAssignee(params: {
     };
   });
 
-  const ranked = evaluated.toSorted((a, b) => b.score - a.score);
+  const ranked = [...evaluated].sort((a, b) => b.score - a.score);
   const winner = ranked[0];
 
   const skillSummary =

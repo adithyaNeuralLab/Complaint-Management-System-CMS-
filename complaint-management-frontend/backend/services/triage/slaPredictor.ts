@@ -289,7 +289,7 @@ export function buildAtRiskQueue(params: {
 
   const queue = predictions
     .filter((p) => p.breachProbability >= minProbability || p.hoursToDue <= horizonHours)
-    .toSorted((a, b) => b.breachProbability - a.breachProbability);
+    .sort((a, b) => b.breachProbability - a.breachProbability);
 
   return {
     horizonHours,
