@@ -244,6 +244,16 @@ export function ComplaintTable({
                         <span className={`cell-sub ${sla.overdue ? "sla-overdue-text" : ""}`}>
                           <IconClock size={11} /> {sla.label}
                         </span>
+                        {complaint.status !== "Resolved" && (sla.overdue || (sla.hoursLeft !== null && sla.hoursLeft <= 12)) && (
+                          <span className="meta-chip sla-risk-chip">
+                            {sla.overdue ? "SLA Breach Risk: Critical" : "At Risk (<12h)"}
+                          </span>
+                        )}
+                        {complaint.cluster_id && (
+                          <span className="meta-chip">
+                            {complaint.cluster_id}{complaint.is_master_ticket ? " · Master" : ""}
+                          </span>
+                        )}
                       </div>
                     </td>
 

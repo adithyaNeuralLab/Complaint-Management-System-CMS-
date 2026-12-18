@@ -54,6 +54,7 @@ test.describe("Automated Accessibility Audit (axe-core WCAG 2.1 A/AA)", () => {
     await expectNoCriticalOrSeriousViolations(page, "Governance Hub");
 
     await page.getByRole("button", { name: "Contrast" }).click();
+    await expect(page.locator("html")).toHaveClass(/a11y-high-contrast/);
     await expectNoCriticalOrSeriousViolations(page, "Governance Hub (High Contrast)");
   });
 });

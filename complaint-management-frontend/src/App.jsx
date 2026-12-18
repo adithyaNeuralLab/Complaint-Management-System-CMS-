@@ -21,6 +21,7 @@ import { ResolveDialog } from "./components/ResolveDialog.jsx";
 import { StatsGrid } from "./components/StatsGrid.jsx";
 import { TicketTrackerDialog } from "./components/TicketTrackerDialog.jsx";
 import { ToastContainer } from "./components/ToastContainer.jsx";
+import { TriageHubView } from "./components/TriageHubView.jsx";
 import {
   API_BASE_URL,
   DEMO_APPOINTMENTS,
@@ -663,6 +664,7 @@ export default function App() {
               ["analytics", t("tabs.analytics")],
               ["kb", t("tabs.kb")],
               ["ai", t("tabs.ai")],
+              ...(canManage || demoMode ? [["triage", t("tabs.triage")]] : []),
               ["governance", t("tabs.governance")],
               ...(canViewAdmin ? [["admin", t("tabs.admin")]] : []),
             ].map(([key, label]) => (
@@ -827,6 +829,17 @@ export default function App() {
             complaints={complaints}
             serverPredictions={serverPredictions}
             onFilterCategory={(cat) => { setCategoryFilter(cat); setActiveView("records"); }}
+          />
+        )}
+        {activeView === "triage" && (canManage || demoMode) && (
+          <TriageHubView
+            complaints={complaints}
+            currentUser={currentUser}
+            demoMode={demoMode}
+            accessToken={auth.accessToken}
+            onOpenTicket={(id) => setDetailId(id)}
+            onRefreshComplaints={handleRefresh}
+            onToast={addToast}
           />
         )}
         {activeView === "admin" && canViewAdmin && (

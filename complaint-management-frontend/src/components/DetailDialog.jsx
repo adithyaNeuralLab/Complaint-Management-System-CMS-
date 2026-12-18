@@ -9,7 +9,7 @@ import {
   summarizeLocalThread,
   translateLocalText,
 } from "../constants/complaints.js";
-import { governanceApi } from "../services/apiClient.js";
+import { governanceApi, triageApi } from "../services/apiClient.js";
 import {
   IconClock,
   IconClose,
@@ -48,6 +48,10 @@ function DetailBody({
   const [suggestingReply, setSuggestingReply] = useState(false);
   const [replyTone, setReplyTone] = useState("empathetic");
   const [replyCitations, setReplyCitations] = useState([]);
+  const [smartAssigning, setSmartAssigning] = useState(false);
+  const [assignmentExplain, setAssignmentExplain] = useState(
+    complaint.assignment_explanation?.summary ? complaint.assignment_explanation : null
+  );
 
   const [reopenOpen, setReopenOpen] = useState(false);
   const [reopenReason, setReopenReason] = useState("");
@@ -98,6 +102,48 @@ function DetailBody({
       setReplyCitations([]);
     } finally {
       setPostingComment(false);
+    }
+  };
+
+  const handleSmartAssign = async () => {
+    if (smartAssigning) return;
+    setSmartAssigning(true);
+    try {
+      if (demoMode || !accessToken) {
+        const mockExplain = {
+          score: 88,
+          summary: `Assigned to ${complaint.assigned_to || "Department Coordinator"} (score 88/100): matched ${complaint.category} skills, workload headroom 75%, on active shift.`,
+          factors: [
+            { factor: "Skill Match", weight: 35, points: 32, detail: `Matched ${complaint.category} keywords` },
+            { factor: "Department Alignment", weight: 20, points: 20, detail: `Aligned with ${complaint.department || complaint.category}` },
+            { factor: "Workload & Capacity", weight: 25, points: 18, detail: "3/12 active tickets (75% headroom)" },
+            { factor: "Shift & Availability", weight: 20, points: 18, detail: "On active campus shift" },
+          ],
+          candidatesEvaluated: 4,
+          assignedAt: new Date().toISOString(),
+        };
+        setAssignmentExplain(mockExplain);
+        onToast?.("Smart skill-aware assignment evaluated (Demo).", "info");
+        return;
+      }
+      const res = await triageApi.smartAssign(accessToken, {
+        complaintId: complaint.complaint_id,
+        apply: true,
+      });
+      setAssignmentExplain(res.explanation || null);
+      if (res.officer?.name) {
+        onReplaceComplaint?.({
+          ...complaint,
+          assigned_to: res.officer.name,
+          assigned_user_email: res.officer.email,
+          assignment_explanation: res.explanation,
+        });
+      }
+      onToast?.(res.explanation?.summary || `Assigned to ${res.officer?.name}.`, "success");
+    } catch (err) {
+      onToast?.(err.message || "Smart assignment failed.", "error");
+    } finally {
+      setSmartAssigning(false);
     }
   };
 
@@ -741,6 +787,39 @@ function DetailBody({
 
           {currentUser || demoMode ? (
             <form className="comment-form" onSubmit={handlePostComment}>
+              {canManage && (
+                <div className="why-assigned-box">
+                  <div className="suggest-reply-bar">
+                    <strong>Why Assigned (Skill &amp; Workload Score)</strong>
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-secondary"
+                      onClick={handleSmartAssign}
+                      disabled={smartAssigning}
+                    >
+                      {smartAssigning ? "Scoring..." : "Smart Auto-Assign"}
+                    </button>
+                  </div>
+                  {assignmentExplain ? (
+                    <>
+                      <p className="cell-sub" style={{ margin: "4px 0" }}>
+                        {assignmentExplain.summary}
+                      </p>
+                      <div className="chat-citations">
+                        {(assignmentExplain.factors || []).map((f) => (
+                          <span key={f.factor} className="meta-chip" title={f.detail}>
+                            {f.factor}: {f.points}/{f.weight}
+                          </span>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <p className="cell-sub" style={{ margin: "4px 0 0" }}>
+                      Click &ldquo;Smart Auto-Assign&rdquo; to evaluate officer skills, shift hours, leave status &amp; capacity.
+                    </p>
+                  )}
+                </div>
+              )}
               <div className="suggest-reply-bar">
                 <span className="cell-sub">
                   Posting as <strong>{currentUser?.name || "Demo User"}</strong> ({currentUser?.role || "Student"})

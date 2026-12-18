@@ -20,6 +20,7 @@ import { router as aiAndUploadRoutes, UPLOAD_DIR } from "./routes/aiAndUploadRou
 import kbAndNotificationRoutes from "./routes/kbAndNotificationRoutes";
 import adminRoutes from "./routes/adminRoutes";
 import governanceRoutes from "./routes/governanceRoutes";
+import { router as triageRoutes } from "./routes/triageRoutes";
 
 export interface ShutdownHandlerOptions {
   server?: Pick<Server, "close"> | null;
@@ -224,6 +225,7 @@ app.use("/api", aiAndUploadRoutes);
 app.use("/api", kbAndNotificationRoutes);
 app.use("/api", adminRoutes);
 app.use("/api", governanceRoutes);
+app.use("/api/triage", triageRoutes);
 
 // SPA fallback for standalone client bundle
 if (CLIENT_DIR) {

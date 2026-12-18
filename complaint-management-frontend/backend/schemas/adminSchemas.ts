@@ -96,6 +96,16 @@ export const updateUserSchema = {
     role: z.enum(ROLES).optional(),
     department: z.string().trim().max(120).optional(),
     isAvailable: z.boolean().optional(),
+    onLeave: z.boolean().optional(),
+    skills: z.array(z.string().trim().min(1).max(40)).max(25).optional(),
+    maxCapacity: z.coerce.number().int().min(1).max(100).optional(),
+    shiftHours: z
+      .object({
+        startHour: z.coerce.number().int().min(0).max(23),
+        endHour: z.coerce.number().int().min(0).max(23),
+        timezone: z.string().trim().max(64).optional(),
+      })
+      .optional(),
   }),
 };
 
