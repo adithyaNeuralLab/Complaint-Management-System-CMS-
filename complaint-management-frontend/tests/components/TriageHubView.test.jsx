@@ -145,7 +145,7 @@ describe("TriageHubView (Clusters, Smart Auto-Assign, At-Risk SLA, Rules & Evalu
     await user.click(screen.getByRole("button", { name: "Run Embedding Clustering" }));
     expect(await screen.findByText(/INC-001/i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /Propagate "Resolved" to 3 Tickets/i }));
+    await user.click(screen.getByRole("button", { name: /Propagate .*Resolved.* to 3 Tickets/i }));
     await waitFor(() => {
       expect(onToast).toHaveBeenCalledWith(
         expect.stringContaining('Propagated "Resolved" across 3 ticket(s)'),
