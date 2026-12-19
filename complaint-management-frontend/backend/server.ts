@@ -21,12 +21,20 @@ import kbAndNotificationRoutes from "./routes/kbAndNotificationRoutes";
 import adminRoutes from "./routes/adminRoutes";
 import governanceRoutes from "./routes/governanceRoutes";
 import { router as triageRoutes } from "./routes/triageRoutes";
+import notificationSystemRoutes from "./routes/notificationSystemRoutes";
+import {
+  closeNotificationQueue,
+  initNotificationQueue,
+  startDigestScheduler,
+  stopDigestScheduler,
+} from "./services/notifications";
 
 export interface ShutdownHandlerOptions {
   server?: Pick<Server, "close"> | null;
   closeDb?: () => Promise<void>;
   closeSse?: () => number;
   stopScheduler?: () => void;
+  closeQueue?: () => Promise<void>;
   timeoutMs?: number;
   exitFn?: (code: number) => void;
 }
@@ -110,6 +118,8 @@ app.use(
 if (process.env.SKIP_AUTO_DB_CONNECT !== "true") {
   connectDatabase(runSlaSweep);
   startSlaScheduler();
+  initNotificationQueue();
+  startDigestScheduler();
 }
 
 // ===============================
@@ -222,6 +232,7 @@ app.use("/api/auth", authRoutes);
 app.use("/complaints", complaintRoutes);
 app.use("/api/complaints", complaintRoutes);
 app.use("/api", aiAndUploadRoutes);
+app.use("/api/notifications", notificationSystemRoutes);
 app.use("/api", kbAndNotificationRoutes);
 app.use("/api", adminRoutes);
 app.use("/api", governanceRoutes);
@@ -255,7 +266,11 @@ export function createShutdownHandler({
   server = httpServer,
   closeDb = disconnectDatabase,
   closeSse = closeAllSseClients,
-  stopScheduler = stopSlaScheduler,
+  stopScheduler = () => {
+    stopSlaScheduler();
+    stopDigestScheduler();
+  },
+  closeQueue = closeNotificationQueue,
   timeoutMs = SHUTDOWN_TIMEOUT_MS,
   exitFn = (code: number) => process.exit(code),
 }: ShutdownHandlerOptions = {}): (signal?: string) => Promise<void> {
@@ -279,6 +294,7 @@ export function createShutdownHandler({
 
       try {
         stopScheduler();
+        await closeQueue();
         const closedSse = closeSse();
         logger.info({ closedSse }, "Closed active SSE clients");
 

@@ -535,3 +535,107 @@ export const triageApi = {
       headers: buildHeaders(accessToken, false),
     }),
 };
+
+export const notificationSystemApi = {
+  getPreferences: (accessToken) =>
+    requestJson("/api/notifications/preferences", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  updatePreferences: (accessToken, payload) =>
+    requestJson("/api/notifications/preferences", {
+      method: "PUT",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  getVapidPublicKey: () => requestJson("/api/notifications/push/vapid-public-key"),
+  subscribePush: (accessToken, payload) =>
+    requestJson("/api/notifications/push/subscribe", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  unsubscribePush: (accessToken, endpoint) =>
+    requestJson("/api/notifications/push/subscribe", {
+      method: "DELETE",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify({ endpoint }),
+    }),
+  listTemplates: (accessToken) =>
+    requestJson("/api/notifications/templates", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  createTemplate: (accessToken, payload) =>
+    requestJson("/api/notifications/templates", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  updateTemplate: (accessToken, templateKey, payload) =>
+    requestJson(`/api/notifications/templates/${encodeURIComponent(templateKey)}`, {
+      method: "PUT",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  deleteTemplate: (accessToken, templateKey) =>
+    requestJson(`/api/notifications/templates/${encodeURIComponent(templateKey)}`, {
+      method: "DELETE",
+      headers: buildHeaders(accessToken, false),
+    }),
+  previewTemplate: (accessToken, payload) =>
+    requestJson("/api/notifications/templates/preview", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  getDeliveryLogs: (accessToken, params = {}) => {
+    const sp = new URLSearchParams();
+    if (params.channel && params.channel !== "All") sp.set("channel", params.channel);
+    if (params.status && params.status !== "All") sp.set("status", params.status);
+    if (params.eventType && params.eventType !== "All") sp.set("eventType", params.eventType);
+    if (params.q) sp.set("q", params.q);
+    if (params.limit) sp.set("limit", String(params.limit));
+    const qs = sp.toString();
+    return requestJson(`/api/notifications/delivery-logs${qs ? `?${qs}` : ""}`, {
+      headers: buildHeaders(accessToken, false),
+    });
+  },
+  getQueueStats: (accessToken) =>
+    requestJson("/api/notifications/queue/stats", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  listFailedJobs: (accessToken, status = "failed") =>
+    requestJson(`/api/notifications/failed-jobs?status=${encodeURIComponent(status)}`, {
+      headers: buildHeaders(accessToken, false),
+    }),
+  retryFailedJob: (accessToken, dlqId) =>
+    requestJson(`/api/notifications/failed-jobs/${encodeURIComponent(dlqId)}/retry`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, false),
+    }),
+  retryAllFailedJobs: (accessToken) =>
+    requestJson("/api/notifications/failed-jobs/retry-all", {
+      method: "POST",
+      headers: buildHeaders(accessToken, false),
+    }),
+  discardFailedJob: (accessToken, dlqId) =>
+    requestJson(`/api/notifications/failed-jobs/${encodeURIComponent(dlqId)}`, {
+      method: "DELETE",
+      headers: buildHeaders(accessToken, false),
+    }),
+  previewDigest: (accessToken, frequency = "daily") =>
+    requestJson(`/api/notifications/digests/preview?frequency=${encodeURIComponent(frequency)}`, {
+      headers: buildHeaders(accessToken, false),
+    }),
+  runDigest: (accessToken, payload) =>
+    requestJson("/api/notifications/digests/run", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  dispatch: (accessToken, payload) =>
+    requestJson("/api/notifications/dispatch", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+};

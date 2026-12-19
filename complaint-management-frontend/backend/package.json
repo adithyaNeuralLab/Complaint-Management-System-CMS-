@@ -1,6 +1,6 @@
 {
   "name": "backend",
-  "version": "4.5.0",
+  "version": "4.6.0",
   "description": "Smart Complaint Management System REST API (Express 5 + TypeScript + MongoDB)",
   "main": "dist/server.js",
   "scripts": {
@@ -31,11 +31,14 @@
   "license": "MIT",
   "type": "commonjs",
   "dependencies": {
+    "bullmq": "^6.7.16",
     "cors": "^2.8.6",
     "express": "^5.2.1",
+    "ioredis": "^6.2.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.11.1",
     "multer": "^2.5.0",
+    "nodemailer": "^10.6.7",
     "pino": "^9.6.0",
     "zod": "^3.24.2"
   },
@@ -45,6 +48,7 @@
     "@types/jsonwebtoken": "^9.0.9",
     "@types/multer": "^1.4.12",
     "@types/node": "^22.13.10",
+    "@types/nodemailer": "^8.0.2",
     "@types/supertest": "^7.2.1",
     "@vitest/coverage-v8": "^5.1.2",
     "mongodb-memory-server": "^12.0.0",
