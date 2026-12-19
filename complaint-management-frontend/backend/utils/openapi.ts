@@ -365,6 +365,116 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:5000"): OpenApiSpec
           responses: { 200: { description: "Historical model evaluation report" }, 401: standardErrors[401], 403: standardErrors[403] },
         },
       },
+      "/api/notifications/preferences": {
+        get: {
+          summary: "Fetch current user notification preferences (channel toggles per event, quiet hours, language, digest mode)",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Notification preferences" }, 401: standardErrors[401] },
+        },
+        put: {
+          summary: "Update current user notification preferences",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Updated preferences" }, 400: standardErrors[400], 401: standardErrors[401] },
+        },
+      },
+      "/api/notifications/push/vapid-public-key": {
+        get: {
+          summary: "Return VAPID public key for browser Web Push subscription",
+          responses: { 200: { description: "VAPID public key metadata" } },
+        },
+      },
+      "/api/notifications/push/subscribe": {
+        post: {
+          summary: "Register a browser Web Push subscription for the authenticated user",
+          security: [{ bearerAuth: [] }],
+          responses: { 201: { description: "Push subscription stored" }, 400: standardErrors[400], 401: standardErrors[401] },
+        },
+        delete: {
+          summary: "Remove a browser Web Push subscription",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Push subscription removed" }, 401: standardErrors[401] },
+        },
+      },
+      "/api/notifications/templates": {
+        get: {
+          summary: "List multilingual notification templates (EN/KN/HI/TA)",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Templates array" }, 401: standardErrors[401] },
+        },
+        post: {
+          summary: "Create a new multilingual notification template (Admin)",
+          security: [{ bearerAuth: [] }],
+          responses: { 201: { description: "Created template" }, 400: standardErrors[400], 403: standardErrors[403], 409: standardErrors[409] },
+        },
+      },
+      "/api/notifications/templates/preview": {
+        post: {
+          summary: "Render a live preview of a template in EN/KN/HI/TA with placeholder variables",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Rendered Email HTML, Text, SMS & Push preview" }, 400: standardErrors[400], 403: standardErrors[403] },
+        },
+      },
+      "/api/notifications/delivery-logs": {
+        get: {
+          summary: "Query notification delivery logs (queued/sent/delivered/opened/failed) with summary metrics",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Delivery logs & KPI summary" }, 401: standardErrors[401] },
+        },
+      },
+      "/api/notifications/track/open/{deliveryId}": {
+        get: {
+          summary: "1x1 transparent GIF tracking pixel marking email delivery as opened",
+          responses: { 200: { description: "image/gif tracking pixel" } },
+        },
+      },
+      "/api/notifications/webhooks/delivery": {
+        post: {
+          summary: "Provider delivery receipt callback (Twilio, MSG91, WhatsApp Cloud API, generic)",
+          responses: { 200: { description: "Updated delivery tracking status" }, 403: standardErrors[403], 404: standardErrors[404] },
+        },
+      },
+      "/api/notifications/queue/stats": {
+        get: {
+          summary: "Inspect BullMQ/Redis or in-process fallback queue stats, DLQ counts & provider readiness",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Queue & provider metrics" }, 401: standardErrors[401], 403: standardErrors[403] },
+        },
+      },
+      "/api/notifications/failed-jobs": {
+        get: {
+          summary: "Admin Dead-Letter Queue (Failed Jobs) list",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Failed notification jobs" }, 401: standardErrors[401], 403: standardErrors[403] },
+        },
+      },
+      "/api/notifications/failed-jobs/{dlqId}/retry": {
+        post: {
+          summary: "Retry a single failed notification job from the Dead-Letter Queue (Admin)",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Replayed job status" }, 403: standardErrors[403], 404: standardErrors[404] },
+        },
+      },
+      "/api/notifications/digests/preview": {
+        get: {
+          summary: "Preview daily or weekly digest email tailored to the signed-in officer or student",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Digest preview & rendered email" }, 401: standardErrors[401] },
+        },
+      },
+      "/api/notifications/digests/run": {
+        post: {
+          summary: "Run daily or weekly digest batch across eligible users (Admin)",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Batch dispatch summary" }, 401: standardErrors[401], 403: standardErrors[403] },
+        },
+      },
+      "/api/notifications/dispatch": {
+        post: {
+          summary: "Enqueue a templated multi-channel notification through BullMQ / fallback queue",
+          security: [{ bearerAuth: [] }],
+          responses: { 202: { description: "Queued & suppressed channel results" }, 400: standardErrors[400], 403: standardErrors[403] },
+        },
+      },
       "/api/ai/inspect-media": {
         post: {
           summary: "Image/video infrastructure defect AI inspection",

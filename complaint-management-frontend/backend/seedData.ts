@@ -1,5 +1,6 @@
 import { hashPassword } from "./utils/security";
 import type { BackendModels, IComplaint, ISystemConfig, IUser } from "./models";
+import { DEFAULT_NOTIFICATION_TEMPLATES } from "./services/notifications/templateEngine";
 
 function addHoursIso(dateStr: string, hours: number): string {
   const base = Date.parse(dateStr) || Date.now();
@@ -711,6 +712,7 @@ export async function ensureSeedData(
     BudgetEntry,
     PollSuggestion,
     TriageRule,
+    NotificationTemplate,
   } = models;
 
   const existingConfig = await SystemConfig.findOne({ key: "default" }).lean();
@@ -968,5 +970,9 @@ export async function ensureSeedData(
         createdBy: "Adithya M (System Admin)",
       },
     ]);
+  }
+
+  if (NotificationTemplate && (await NotificationTemplate.countDocuments()) === 0) {
+    await NotificationTemplate.create(DEFAULT_NOTIFICATION_TEMPLATES);
   }
 }
