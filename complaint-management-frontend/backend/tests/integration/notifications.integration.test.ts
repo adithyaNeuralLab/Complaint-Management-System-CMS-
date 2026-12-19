@@ -395,7 +395,7 @@ describe("Production Notification System Integration (Queue/DLQ, Providers, Pref
       });
     expect(createRes.status).toBe(201);
 
-    // Live preview in Hindi + verify XSS HTML escaping
+    // Live preview in Hindi + verify defense-in-depth XSS sanitization & HTML escaping
     const previewRes = await request(app)
       .post("/api/notifications/templates/preview")
       .set("Authorization", `Bearer ${admin.accessToken}`)
@@ -403,13 +403,13 @@ describe("Production Notification System Integration (Queue/DLQ, Providers, Pref
         templateKey: "custom_maintenance_notice",
         locale: "hi",
         variables: {
-          recipientName: "<script>alert(1)</script>Aarav",
+          recipientName: "<b>Aarav</b><script>alert(1)</script>",
           location: "Block A",
         },
       });
     expect(previewRes.status).toBe(200);
     expect(previewRes.body.preview.subject).toBe("Block A पर रखरखाव सूचना");
-    expect(previewRes.body.preview.htmlBody).toContain("&lt;script&gt;alert(1)&lt;/script&gt;Aarav");
+    expect(previewRes.body.preview.htmlBody).toContain("&lt;b&gt;Aarav&lt;/b&gt;");
     expect(previewRes.body.preview.htmlBody).not.toContain("<script>");
 
     // Update Tamil locale & delete template
