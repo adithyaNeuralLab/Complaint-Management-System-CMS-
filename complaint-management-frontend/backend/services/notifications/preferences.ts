@@ -77,8 +77,8 @@ export function mergeNotificationPreferences(
   for (const evt of NOTIFICATION_EVENT_TYPES) {
     mergedChannels[evt] = {
       ...defaults.channels[evt],
-      ...(base.channels?.[evt] || {}),
-      ...(patch?.channels?.[evt] || {}),
+      ...base.channels?.[evt],
+      ...patch?.channels?.[evt],
     };
   }
 
@@ -87,8 +87,8 @@ export function mergeNotificationPreferences(
     digestMode: patch?.digestMode || base.digestMode || defaults.digestMode,
     quietHours: {
       ...defaults.quietHours,
-      ...(base.quietHours || {}),
-      ...(patch?.quietHours || {}),
+      ...base.quietHours,
+      ...patch?.quietHours,
     },
     channels: mergedChannels,
   };
