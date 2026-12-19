@@ -1,12 +1,23 @@
 import crypto from "crypto";
-import nodemailer, { type Transporter } from "nodemailer";
+import nodemailer from "nodemailer";
 import { isSafeExternalUrl } from "../../utils/security";
 import { logger } from "../../utils/logger";
 import type { IPushSubscription } from "../../models";
 import type { NotificationJobPayload, ProviderDeliveryResult } from "./types";
 
+export interface MinimalSmtpTransport {
+  sendMail: (mail: {
+    from?: string;
+    to?: string;
+    subject?: string;
+    text?: string;
+    html?: string;
+    headers?: Record<string, string>;
+  }) => Promise<{ messageId?: string }>;
+}
+
 export interface NotificationProviderOverrides {
-  smtpTransport?: Pick<Transporter, "sendMail">;
+  smtpTransport?: MinimalSmtpTransport;
   fetchImpl?: typeof fetch;
   emailSender?: (payload: NotificationJobPayload) => Promise<ProviderDeliveryResult>;
   smsSender?: (payload: NotificationJobPayload) => Promise<ProviderDeliveryResult>;
@@ -122,7 +133,7 @@ export function createVapidJwt(audienceOrigin: string, vapid: VapidKeyPair): str
 // 1. SMTP EMAIL VIA NODEMAILER
 // ===============================
 
-function buildSmtpTransporter(): Pick<Transporter, "sendMail"> {
+function buildSmtpTransporter(): MinimalSmtpTransport {
   if (overrides.smtpTransport) return overrides.smtpTransport;
 
   const host = (process.env.SMTP_HOST || "").trim();
