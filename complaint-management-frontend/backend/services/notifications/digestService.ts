@@ -113,20 +113,23 @@ export async function buildUserDigestPreview(
       }
     }
 
-    const atRisk = buildAtRiskQueue(relevant, complaints, {
+    const atRisk = buildAtRiskQueue({
+      complaints: relevant,
       horizonHours: frequency === "weekly" ? 48 : 12,
-      minRiskScore: 0.45,
-      now,
+      minProbability: 0.45,
+      nowMs: now.getTime(),
     });
-    for (const entry of atRisk) {
+    const byId = new Map(relevant.map((c) => [c.complaint_id, c]));
+    for (const entry of atRisk.queue) {
+      const ticket = byId.get(entry.complaint_id);
       atRiskItems.push({
         complaint_id: entry.complaint_id,
         category: entry.category,
-        location: entry.location,
+        location: ticket?.location || "Campus",
         priority: entry.priority,
         status: entry.status,
         sla_due_at: entry.sla_due_at,
-        breachProbability: entry.prediction.breachProbability,
+        breachProbability: entry.breachProbability,
       });
     }
   } else {
