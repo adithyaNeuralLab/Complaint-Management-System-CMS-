@@ -207,7 +207,7 @@ export function isPrivateOrLocalHost(hostname: string): boolean {
   if (m172 && Number(m172[1]) >= 16 && Number(m172[1]) <= 31) {
     return true;
   }
-  if (/^(fc|fd|fe80)/i.test(h)) {
+  if (h.includes(":") && /^\[?(fc|fd|fe80)/i.test(h)) {
     return true;
   }
   return false;

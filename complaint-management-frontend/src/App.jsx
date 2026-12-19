@@ -17,6 +17,7 @@ import { GovernanceHubView } from "./components/GovernanceHubView.jsx";
 import { IconAlert } from "./components/Icons.jsx";
 import { KanbanBoard } from "./components/KanbanBoard.jsx";
 import { KnowledgeBaseView } from "./components/KnowledgeBaseView.jsx";
+import { NotificationCenterView } from "./components/NotificationCenterView.jsx";
 import { ResolveDialog } from "./components/ResolveDialog.jsx";
 import { StatsGrid } from "./components/StatsGrid.jsx";
 import { TicketTrackerDialog } from "./components/TicketTrackerDialog.jsx";
@@ -665,6 +666,7 @@ export default function App() {
               ["kb", t("tabs.kb")],
               ["ai", t("tabs.ai")],
               ...(canManage || demoMode ? [["triage", t("tabs.triage")]] : []),
+              ["notifications", t("tabs.notifications", "Notifications")],
               ["governance", t("tabs.governance")],
               ...(canViewAdmin ? [["admin", t("tabs.admin")]] : []),
             ].map(([key, label]) => (
@@ -840,6 +842,15 @@ export default function App() {
             onOpenTicket={(id) => setDetailId(id)}
             onRefreshComplaints={handleRefresh}
             onToast={addToast}
+          />
+        )}
+        {activeView === "notifications" && (
+          <NotificationCenterView
+            currentUser={currentUser}
+            accessToken={auth.accessToken}
+            demoMode={demoMode}
+            onToast={addToast}
+            t={t}
           />
         )}
         {activeView === "admin" && canViewAdmin && (

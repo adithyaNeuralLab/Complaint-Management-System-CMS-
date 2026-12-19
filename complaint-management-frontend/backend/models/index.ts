@@ -12,6 +12,119 @@ export const ROLES = [
 
 export type Role = (typeof ROLES)[number];
 
+export type NotificationLocale = "en" | "kn" | "hi" | "ta";
+export type DigestMode = "instant" | "daily" | "weekly";
+export type NotificationEventType =
+  | "complaint_created"
+  | "status_updated"
+  | "assigned"
+  | "comment_added"
+  | "sla_warning"
+  | "sla_escalated"
+  | "sos_alert"
+  | "digest";
+
+export interface IEventChannelPrefs {
+  inApp: boolean;
+  email: boolean;
+  sms: boolean;
+  whatsapp: boolean;
+  webPush: boolean;
+}
+
+export interface IQuietHours {
+  enabled: boolean;
+  start: string;
+  end: string;
+  timezone: string;
+}
+
+export interface INotificationPreferences {
+  language: NotificationLocale;
+  digestMode: DigestMode;
+  quietHours: IQuietHours;
+  channels: Record<NotificationEventType, IEventChannelPrefs>;
+}
+
+export interface IPushSubscription {
+  endpoint: string;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+  userAgent?: string;
+  createdAt: string;
+}
+
+export interface INotificationTemplateLocale {
+  subject: string;
+  htmlBody: string;
+  textBody: string;
+  smsBody: string;
+  pushTitle: string;
+  pushBody: string;
+}
+
+export interface INotificationTemplate {
+  templateKey: string;
+  name: string;
+  description: string;
+  eventType: NotificationEventType | string;
+  variables: string[];
+  enabled: boolean;
+  locales: Record<NotificationLocale, INotificationTemplateLocale>;
+  updatedBy?: string;
+}
+
+export interface INotificationDeliveryLog {
+  deliveryId: string;
+  jobId: string;
+  queueMode: "bullmq" | "in-memory";
+  recipientId?: string;
+  recipientEmail: string;
+  recipientPhone: string;
+  recipientRole: string;
+  channel: "In-App" | "Email" | "SMS" | "WhatsApp" | "WebPush";
+  eventType: string;
+  templateKey: string;
+  language: NotificationLocale;
+  ticketId: string;
+  provider: string;
+  providerMessageId?: string;
+  status: "queued" | "sent" | "delivered" | "failed" | "opened" | "suppressed";
+  attempts: number;
+  maxAttempts: number;
+  lastError?: string;
+  subject: string;
+  preview: string;
+  sentAt?: Date | null;
+  deliveredAt?: Date | null;
+  openedAt?: Date | null;
+  failedAt?: Date | null;
+  metadata?: Record<string, unknown>;
+}
+
+export interface INotificationDeadLetter {
+  dlqId: string;
+  originalJobId: string;
+  deliveryId: string;
+  queueName: string;
+  channel: "In-App" | "Email" | "SMS" | "WhatsApp" | "WebPush";
+  eventType: string;
+  recipientEmail: string;
+  recipientPhone: string;
+  ticketId: string;
+  payload: Record<string, unknown>;
+  attemptsMade: number;
+  lastError: string;
+  stack?: string;
+  status: "failed" | "retrying" | "replayed" | "discarded";
+  failedAt: Date;
+  replayedAt?: Date | null;
+  discardedAt?: Date | null;
+  resolvedBy?: string;
+}
+
 export interface ISessionEntry {
   sessionId: string;
   device: string;
@@ -49,6 +162,8 @@ export interface IUser {
   twoFactorSecret: string;
   twoFactorBackupCodes: string[];
   activeSessions: ISessionEntry[];
+  notificationPreferences?: INotificationPreferences;
+  pushSubscriptions?: IPushSubscription[];
 }
 
 export interface IHistoryEntry {
@@ -454,6 +569,9 @@ export type PollSuggestionDocument = HydratedDocument<IPollSuggestion>;
 export type VectorDocumentDoc = HydratedDocument<IVectorDocument>;
 export type IncidentClusterDocument = HydratedDocument<IIncidentCluster>;
 export type TriageRuleDocument = HydratedDocument<ITriageRule>;
+export type NotificationTemplateDocument = HydratedDocument<INotificationTemplate>;
+export type NotificationDeliveryLogDocument = HydratedDocument<INotificationDeliveryLog>;
+export type NotificationDeadLetterDocument = HydratedDocument<INotificationDeadLetter>;
 
 const sessionEntrySchema = new mongoose.Schema<ISessionEntry>(
   {
@@ -496,6 +614,21 @@ const userSchema = new mongoose.Schema<IUser>(
     twoFactorSecret: { type: String, default: "" },
     twoFactorBackupCodes: { type: [String], default: [] },
     activeSessions: { type: [sessionEntrySchema], default: [] },
+    notificationPreferences: { type: mongoose.Schema.Types.Mixed, default: undefined },
+    pushSubscriptions: {
+      type: [
+        {
+          endpoint: { type: String, required: true },
+          keys: {
+            p256dh: { type: String, required: true },
+            auth: { type: String, required: true },
+          },
+          userAgent: { type: String, default: "" },
+          createdAt: { type: String, default: () => new Date().toISOString() },
+        },
+      ],
+      default: [],
+    },
   },
   { timestamps: true }
 );
@@ -1018,6 +1151,94 @@ const triageRuleSchema = new mongoose.Schema<ITriageRule>(
   { timestamps: true }
 );
 
+const notificationTemplateSchema = new mongoose.Schema<INotificationTemplate>(
+  {
+    templateKey: { type: String, required: true, unique: true, trim: true, index: true },
+    name: { type: String, required: true, trim: true },
+    description: { type: String, default: "" },
+    eventType: { type: String, required: true, trim: true, index: true },
+    variables: { type: [String], default: [] },
+    enabled: { type: Boolean, default: true },
+    locales: { type: mongoose.Schema.Types.Mixed, required: true },
+    updatedBy: { type: String, default: "System" },
+  },
+  { timestamps: true }
+);
+
+const notificationDeliveryLogSchema = new mongoose.Schema<INotificationDeliveryLog>(
+  {
+    deliveryId: { type: String, required: true, unique: true, index: true },
+    jobId: { type: String, default: "", index: true },
+    queueMode: { type: String, enum: ["bullmq", "in-memory"], default: "in-memory" },
+    recipientId: { type: String, default: "" },
+    recipientEmail: { type: String, default: "", index: true },
+    recipientPhone: { type: String, default: "" },
+    recipientRole: { type: String, default: "Student" },
+    channel: {
+      type: String,
+      enum: ["In-App", "Email", "SMS", "WhatsApp", "WebPush"],
+      required: true,
+      index: true,
+    },
+    eventType: { type: String, required: true, index: true },
+    templateKey: { type: String, default: "" },
+    language: { type: String, enum: ["en", "kn", "hi", "ta"], default: "en" },
+    ticketId: { type: String, default: "SYSTEM", index: true },
+    provider: { type: String, default: "sandbox" },
+    providerMessageId: { type: String, default: "", index: true },
+    status: {
+      type: String,
+      enum: ["queued", "sent", "delivered", "failed", "opened", "suppressed"],
+      default: "queued",
+      index: true,
+    },
+    attempts: { type: Number, default: 0 },
+    maxAttempts: { type: Number, default: 3 },
+    lastError: { type: String, default: "" },
+    subject: { type: String, default: "" },
+    preview: { type: String, default: "" },
+    sentAt: { type: Date, default: null },
+    deliveredAt: { type: Date, default: null },
+    openedAt: { type: Date, default: null },
+    failedAt: { type: Date, default: null },
+    metadata: { type: mongoose.Schema.Types.Mixed, default: {} },
+  },
+  { timestamps: true }
+);
+
+const notificationDeadLetterSchema = new mongoose.Schema<INotificationDeadLetter>(
+  {
+    dlqId: { type: String, required: true, unique: true, index: true },
+    originalJobId: { type: String, required: true },
+    deliveryId: { type: String, required: true, index: true },
+    queueName: { type: String, default: "notifications-outbound" },
+    channel: {
+      type: String,
+      enum: ["In-App", "Email", "SMS", "WhatsApp", "WebPush"],
+      required: true,
+    },
+    eventType: { type: String, required: true },
+    recipientEmail: { type: String, default: "" },
+    recipientPhone: { type: String, default: "" },
+    ticketId: { type: String, default: "SYSTEM" },
+    payload: { type: mongoose.Schema.Types.Mixed, required: true },
+    attemptsMade: { type: Number, default: 1 },
+    lastError: { type: String, required: true },
+    stack: { type: String, default: "" },
+    status: {
+      type: String,
+      enum: ["failed", "retrying", "replayed", "discarded"],
+      default: "failed",
+      index: true,
+    },
+    failedAt: { type: Date, default: () => new Date() },
+    replayedAt: { type: Date, default: null },
+    discardedAt: { type: Date, default: null },
+    resolvedBy: { type: String, default: "" },
+  },
+  { timestamps: true }
+);
+
 export const User: Model<IUser> =
   (mongoose.models.User as Model<IUser> | undefined) || mongoose.model<IUser>("User", userSchema);
 
@@ -1069,6 +1290,18 @@ export const TriageRule: Model<ITriageRule> =
   (mongoose.models.TriageRule as Model<ITriageRule> | undefined) ||
   mongoose.model<ITriageRule>("TriageRule", triageRuleSchema);
 
+export const NotificationTemplate: Model<INotificationTemplate> =
+  (mongoose.models.NotificationTemplate as Model<INotificationTemplate> | undefined) ||
+  mongoose.model<INotificationTemplate>("NotificationTemplate", notificationTemplateSchema);
+
+export const NotificationDeliveryLog: Model<INotificationDeliveryLog> =
+  (mongoose.models.NotificationDeliveryLog as Model<INotificationDeliveryLog> | undefined) ||
+  mongoose.model<INotificationDeliveryLog>("NotificationDeliveryLog", notificationDeliveryLogSchema);
+
+export const NotificationDeadLetter: Model<INotificationDeadLetter> =
+  (mongoose.models.NotificationDeadLetter as Model<INotificationDeadLetter> | undefined) ||
+  mongoose.model<INotificationDeadLetter>("NotificationDeadLetter", notificationDeadLetterSchema);
+
 export interface BackendModels {
   ROLES: typeof ROLES;
   User: typeof User;
@@ -1084,6 +1317,9 @@ export interface BackendModels {
   VectorDocument: typeof VectorDocument;
   IncidentCluster: typeof IncidentCluster;
   TriageRule: typeof TriageRule;
+  NotificationTemplate: typeof NotificationTemplate;
+  NotificationDeliveryLog: typeof NotificationDeliveryLog;
+  NotificationDeadLetter: typeof NotificationDeadLetter;
 }
 
 export const models: BackendModels = {
@@ -1101,4 +1337,7 @@ export const models: BackendModels = {
   VectorDocument,
   IncidentCluster,
   TriageRule,
+  NotificationTemplate,
+  NotificationDeliveryLog,
+  NotificationDeadLetter,
 };

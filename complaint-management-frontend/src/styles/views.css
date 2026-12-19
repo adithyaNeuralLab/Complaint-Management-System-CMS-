@@ -1052,3 +1052,175 @@ html.a11y-high-contrast *:focus-visible {
   color: var(--danger);
   font-weight: 600;
 }
+
+/* Production Notification Center (v4.6.0) */
+.notif-center-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.notif-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.notif-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1rem;
+}
+
+.notif-template-layout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 1rem;
+}
+
+.notif-card {
+  padding: 1rem 1.1rem;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.notif-card h3 {
+  margin: 0;
+  font-size: 0.98rem;
+}
+
+.notif-time-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+}
+
+.notif-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.notif-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.75rem;
+}
+
+.notif-kpi {
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.notif-kpi span {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.notif-kpi strong {
+  font-size: 1.05rem;
+}
+
+.notif-filter-bar,
+.notif-dlq-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.notif-matrix-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.notif-matrix-table th,
+.notif-matrix-table td {
+  padding: 0.55rem 0.65rem;
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: left;
+  vertical-align: top;
+}
+
+.notif-var-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.notif-var-chips code {
+  font-size: 0.75rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 6px;
+  background-color: var(--bg-subtle);
+}
+
+.notif-live-preview-box {
+  padding: 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  font-size: 0.86rem;
+}
+
+.notif-preview-pre {
+  margin: 0;
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  white-space: pre-wrap;
+  font-size: 0.82rem;
+}
+
+.delivery-pill {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  border: 1px solid var(--border-subtle);
+}
+
+.delivery-pill-delivered,
+.delivery-pill-opened,
+.delivery-pill-replayed {
+  background-color: #dcfce7;
+  color: #166534;
+  border-color: #86efac;
+}
+
+.delivery-pill-sent,
+.delivery-pill-queued {
+  background-color: #dbeafe;
+  color: #1e40af;
+  border-color: #93c5fd;
+}
+
+.delivery-pill-failed {
+  background-color: #fee2e2;
+  color: #991b1b;
+  border-color: #fca5a5;
+}
+
+.delivery-pill-suppressed,
+.delivery-pill-discarded {
+  background-color: var(--bg-subtle);
+  color: var(--text-secondary);
+}

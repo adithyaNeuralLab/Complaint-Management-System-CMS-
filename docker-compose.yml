@@ -13,6 +13,18 @@ services:
     volumes:
       - cms_mongo_data:/data/db
 
+  redis:
+    image: redis:7-alpine
+    container_name: campus-cms-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
   campus-cms:
     build:
       context: .
@@ -23,6 +35,8 @@ services:
     depends_on:
       mongodb:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     ports:
       - "5000:5000"
     environment:
@@ -31,6 +45,7 @@ services:
       LOG_LEVEL: "info"
       SHUTDOWN_TIMEOUT_MS: "10000"
       MONGODB_URI: "mongodb://mongodb:27017/complaint_management"
+      REDIS_URL: "redis://redis:6379"
       CORS_ORIGINS: "http://localhost:5000,http://127.0.0.1:5000"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/api/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]

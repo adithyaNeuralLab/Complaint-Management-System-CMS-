@@ -65,6 +65,10 @@ describe("offlineQueue service & i18n translator", () => {
     expect(tKn("triage.incidentClusters")).toBe(TRANSLATIONS.kn.triage.incidentClusters);
     expect(tHi("triage.triageRules")).toBe(TRANSLATIONS.hi.triage.triageRules);
     expect(tTa("triage.modelEvaluation")).toBe(TRANSLATIONS.ta.triage.modelEvaluation);
+    expect(tEn("tabs.notifications")).toBe("Notifications");
+    expect(tKn("notifications.preferences")).toBe(TRANSLATIONS.kn.notifications.preferences);
+    expect(tHi("notifications.deliveryLogs")).toBe(TRANSLATIONS.hi.notifications.deliveryLogs);
+    expect(tTa("notifications.failedJobs")).toBe(TRANSLATIONS.ta.notifications.failedJobs);
     expect(tEn("nonexistent.key", "Fallback Text")).toBe("Fallback Text");
     expect(tEn("nonexistent.key")).toBe("nonexistent.key");
   });
