@@ -473,10 +473,10 @@ describe("Production Notification System Integration (Queue/DLQ, Providers, Pref
     const sentEmails: Array<{ to: string; html: string }> = [];
     setNotificationProviderOverrides({
       smtpTransport: {
-        sendMail: (async (mail: { to?: unknown; html?: unknown }) => {
+        sendMail: async (mail) => {
           sentEmails.push({ to: String(mail.to || ""), html: String(mail.html || "") });
           return { messageId: `digest-msg-${sentEmails.length}` };
-        }) as unknown as { sendMail: ReturnType<typeof vi.fn> }["sendMail"],
+        },
       },
     });
 
