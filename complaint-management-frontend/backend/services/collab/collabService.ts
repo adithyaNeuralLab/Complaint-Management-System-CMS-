@@ -6,18 +6,21 @@ import {
   type IComment,
   type IComplaint,
   type IWatcher,
+  type Role,
 } from "../../models";
 import { logger } from "../../utils/logger";
 import { emitToUserRoom } from "./socketHub";
 
 export const ALLOWED_REACTION_EMOJIS = ["👍", "✅", "👀", "🙏", "🔥", "❤️"] as const;
 
-export const STAFF_ROLES = new Set([
+export const STAFF_ROLE_LIST: Role[] = [
   "Department Coordinator",
   "HOD",
   "Administrator",
   "Super Administrator",
-]);
+];
+
+export const STAFF_ROLES = new Set<string>(STAFF_ROLE_LIST);
 
 export const DEFAULT_CANNED_RESPONSES: ICannedResponse[] = [
   {
@@ -119,7 +122,7 @@ export function buildUserHandle(name: string, email: string): string {
 
 export async function getMentionableStaffDirectory(): Promise<MentionableUser[]> {
   const staff = await User.find(
-    { role: { $in: Array.from(STAFF_ROLES) } },
+    { role: { $in: STAFF_ROLE_LIST } },
     { name: 1, email: 1, role: 1, department: 1 }
   ).lean();
 

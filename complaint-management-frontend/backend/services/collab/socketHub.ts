@@ -4,7 +4,7 @@ import { Complaint } from "../../models";
 import { canViewerAccessConfidential, isPrivilegeStaff } from "../complaintHelpers";
 import { logger } from "../../utils/logger";
 import { broadcastEvent } from "../../utils/notifications";
-import { verifyAccessToken, type AuthUser } from "../../utils/security";
+import { verifyAccessToken, type AccessTokenClaims } from "../../utils/security";
 
 export interface TicketViewerPresence {
   userId: string;
@@ -21,7 +21,7 @@ export interface TypingUserInfo {
 }
 
 interface SocketData {
-  user?: AuthUser;
+  user?: AccessTokenClaims;
   joinedTickets?: Set<string>;
 }
 
@@ -156,16 +156,15 @@ export function attachSocketServer(
       return;
     }
 
-    const decoded = verifyAccessToken(rawToken);
-    if (!decoded) {
+    try {
+      const decoded = verifyAccessToken(rawToken);
+      const data = socket.data as SocketData;
+      data.user = decoded;
+      data.joinedTickets = new Set<string>();
+      next();
+    } catch {
       next(new Error("AUTH_INVALID: Invalid or expired JWT access token"));
-      return;
     }
-
-    const data = socket.data as SocketData;
-    data.user = decoded;
-    data.joinedTickets = new Set<string>();
-    next();
   });
 
   io.on("connection", (socket) => {
