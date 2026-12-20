@@ -475,6 +475,70 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:5000"): OpenApiSpec
           responses: { 202: { description: "Queued & suppressed channel results" }, 400: standardErrors[400], 403: standardErrors[403] },
         },
       },
+      "/api/collab/tickets/{complaint_id}/presence": {
+        get: {
+          summary: "List live viewers currently viewing a ticket (REST fallback for Socket.IO presence)",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Viewer count & list" }, 401: standardErrors[401], 403: standardErrors[403] },
+        },
+      },
+      "/api/collab/tickets/{complaint_id}/comments/{comment_id}": {
+        patch: {
+          summary: "Edit a comment and append previous text to immutable edit_history",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Updated complaint with edit history" }, 403: standardErrors[403], 404: standardErrors[404] },
+        },
+        delete: {
+          summary: "Soft-delete a comment while preserving audit history",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Updated complaint with deleted marker" }, 403: standardErrors[403], 404: standardErrors[404] },
+        },
+      },
+      "/api/collab/tickets/{complaint_id}/comments/{comment_id}/reactions": {
+        post: {
+          summary: "Toggle an emoji reaction (👍 ✅ 👀 🙏 🔥 ❤️) on a comment",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Updated reaction counts" }, 400: standardErrors[400], 403: standardErrors[403] },
+        },
+      },
+      "/api/collab/tickets/{complaint_id}/read": {
+        post: {
+          summary: "Record read receipt for the ticket thread and broadcast thread:read",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Updated thread read receipts" }, 401: standardErrors[401] },
+        },
+      },
+      "/api/collab/tickets/{complaint_id}/watch": {
+        post: {
+          summary: "Follow a ticket as a watcher with notification rules (all | status_only | mentions_only)",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Updated watchers list" }, 401: standardErrors[401] },
+        },
+        delete: {
+          summary: "Unfollow a watched ticket",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Updated watchers list" }, 401: standardErrors[401] },
+        },
+      },
+      "/api/collab/mentionables": {
+        get: {
+          summary: "List staff directory for @mention autocomplete",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Staff mentionables list" }, 401: standardErrors[401] },
+        },
+      },
+      "/api/collab/canned-responses": {
+        get: {
+          summary: "List canned response templates with slash shortcuts (e.g. /closing, /ack)",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Canned responses array" }, 401: standardErrors[401] },
+        },
+        post: {
+          summary: "Create a new canned response shortcut (Staff)",
+          security: [{ bearerAuth: [] }],
+          responses: { 201: { description: "Created canned response" }, 403: standardErrors[403], 409: standardErrors[409] },
+        },
+      },
       "/api/ai/inspect-media": {
         post: {
           summary: "Image/video infrastructure defect AI inspection",

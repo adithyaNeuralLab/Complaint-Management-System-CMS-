@@ -1224,3 +1224,229 @@ html.a11y-high-contrast *:focus-visible {
   background-color: var(--bg-subtle);
   color: var(--text-secondary);
 }
+
+/* Real-Time Collaboration Thread & Conflict UI (v4.7.0) */
+.collab-header-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.65rem;
+}
+
+.collab-presence-group,
+.watcher-controls,
+.visibility-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.presence-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  background-color: #dcfce7;
+  color: #166534;
+  border: 1px solid #86efac;
+}
+
+.presence-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #16a34a;
+}
+
+.comment-internal {
+  border-left: 3px solid #d97706;
+  background-color: #fffbeb;
+}
+
+.comment-optimistic {
+  opacity: 0.7;
+}
+
+.internal-note-pill {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background-color: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+}
+
+.comment-actions-inline {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.markdown-body .md-p {
+  margin: 0.2rem 0;
+}
+
+.markdown-body .md-list {
+  margin: 0.25rem 0 0.25rem 1.2rem;
+  padding: 0;
+}
+
+.markdown-body .md-quote {
+  margin: 0.25rem 0;
+  padding: 0.2rem 0.6rem;
+  border-left: 3px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.mention-chip {
+  display: inline-block;
+  padding: 0.05rem 0.35rem;
+  border-radius: 6px;
+  font-weight: 600;
+  background-color: #dbeafe;
+  color: #1e40af;
+}
+
+.comment-attachments-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.4rem;
+}
+
+.comment-attachment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  font-size: 0.78rem;
+  text-decoration: none;
+  color: var(--text-primary);
+}
+
+.comment-inline-thumb {
+  width: 34px;
+  height: 34px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.comment-history-drawer {
+  margin-top: 0.45rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 8px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.78rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.comment-edit-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
+}
+
+.reaction-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.4rem;
+}
+
+.reaction-chip {
+  font-size: 0.76rem;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--brand);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.reaction-picker-inline {
+  display: inline-flex;
+  gap: 0.15rem;
+}
+
+.reaction-add-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  padding: 0.08rem 0.25rem;
+  font-size: 0.8rem;
+}
+
+.reaction-add-btn:hover {
+  border-color: var(--border-subtle);
+  background-color: var(--bg-subtle);
+}
+
+.read-receipts-bar {
+  margin: 0.35rem 0 0.2rem;
+}
+
+.typing-indicator-bar {
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--brand);
+  margin: 0.25rem 0 0.4rem;
+}
+
+.collab-autocomplete-menu {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background-color: var(--bg-surface);
+  overflow: hidden;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+}
+
+.collab-autocomplete-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.65rem;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: left;
+  cursor: pointer;
+  font-size: 0.82rem;
+  color: var(--text-primary);
+}
+
+.collab-autocomplete-item:hover {
+  background-color: var(--bg-subtle);
+}
+
+.conflict-alert-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: 10px;
+  border: 1px solid #f59e0b;
+  background-color: #fffbeb;
+  color: #92400e;
+  margin-bottom: 0.75rem;
+}

@@ -174,6 +174,9 @@ export function redactComplaintForViewer<T extends Partial<IComplaint>>(
   if (!isStaff) {
     delete doc.upvoted_by;
     delete doc.assigned_user_email;
+    if (Array.isArray(doc.comments)) {
+      doc.comments = doc.comments.filter((c) => c.visibility !== "internal");
+    }
   }
 
   return doc;

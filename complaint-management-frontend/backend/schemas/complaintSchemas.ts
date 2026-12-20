@@ -148,6 +148,7 @@ export const updateComplaintSchema = {
       .optional(),
     attachments: z.array(attachmentInputSchema).max(10).optional(),
     actor: z.string().trim().max(120).optional(),
+    expected_version: z.coerce.number().int().min(1).optional(),
   }),
 };
 
@@ -186,6 +187,22 @@ export const surveySchema = {
   }),
 };
 
+const commentAttachmentSchema = z.object({
+  filename: z.string().trim().min(1).max(200),
+  originalName: z.string().trim().min(1).max(200),
+  mimeType: z.string().trim().min(1).max(120),
+  size: z.coerce.number().min(0).max(20 * 1024 * 1024),
+  url: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .refine(
+      (u) => u.startsWith("/uploads/") || u.startsWith("https://"),
+      "Attachment URL must be a local /uploads/ path or HTTPS URL"
+    ),
+});
+
 export const commentSchema = {
   params: complaintIdParamsSchema.params,
   body: z.object({
@@ -193,7 +210,9 @@ export const commentSchema = {
       .string({ required_error: "Comment message is required" })
       .trim()
       .min(1, "Comment message is required")
-      .max(1000, "Comment must be at most 1000 characters"),
+      .max(2000, "Comment must be at most 2000 characters"),
+    visibility: z.enum(["public", "internal"]).optional(),
+    attachments: z.array(commentAttachmentSchema).max(5).optional(),
   }),
 };
 

@@ -22,6 +22,7 @@ import {
   IconThumbsUp,
 } from "./Icons.jsx";
 import { ModalDialog } from "./ModalDialog.jsx";
+import { LiveTicketThread } from "./LiveTicketThread.jsx";
 import { QrCodeBadge } from "./QrCodeBadge.jsx";
 
 function DetailBody({
@@ -41,13 +42,11 @@ function DetailBody({
   onReplaceComplaint,
   onToast,
 }) {
-  const messageId = useId();
-
-  const [commentMessage, setCommentMessage] = useState("");
-  const [postingComment, setPostingComment] = useState(false);
+  const [externalDraft, setExternalDraft] = useState("");
   const [suggestingReply, setSuggestingReply] = useState(false);
   const [replyTone, setReplyTone] = useState("empathetic");
   const [replyCitations, setReplyCitations] = useState([]);
+  const [conflictState, setConflictState] = useState(null);
   const [smartAssigning, setSmartAssigning] = useState(false);
   const [assignmentExplain, setAssignmentExplain] = useState(
     complaint.assignment_explanation?.summary ? complaint.assignment_explanation : null
@@ -88,20 +87,21 @@ function DetailBody({
       ? `${window.location.origin}/?ticket=${encodeURIComponent(complaint.complaint_id)}`
       : complaint.complaint_id;
 
-  const handlePostComment = async (event) => {
-    event.preventDefault();
-    if (!commentMessage.trim()) return;
-    setPostingComment(true);
-    try {
-      await onAddComment(complaint.complaint_id, {
-        author: currentUser?.name || "Demo User",
-        role: currentUser?.role || "Student",
-        message: commentMessage.trim(),
+  const handleOptimisticUpdate = async (fields) => {
+    const res = await onUpdateFields(complaint.complaint_id, {
+      ...fields,
+      expected_version: complaint.version || 1,
+    });
+    if (res && res.conflict && res.serverState) {
+      setConflictState({
+        pendingFields: fields,
+        serverState: res.serverState,
+        message:
+          res.error?.message ||
+          "Another officer updated this ticket while you were editing.",
       });
-      setCommentMessage("");
-      setReplyCitations([]);
-    } finally {
-      setPostingComment(false);
+    } else if (res?.ok !== false) {
+      setConflictState(null);
     }
   };
 
@@ -168,7 +168,7 @@ function DetailBody({
       };
 
       if (demoMode || !accessToken) {
-        setCommentMessage(buildLocalDraft());
+        setExternalDraft(buildLocalDraft());
         setReplyCitations([{ sourceId: "POL-SLA-001", title: "Campus Grievance SLA Policy" }]);
         onToast?.("Drafted policy-aligned reply. Review and edit before posting.", "info");
         return;
@@ -189,7 +189,7 @@ function DetailBody({
           citations: [{ sourceId: "POL-SLA-001", title: "Campus Grievance SLA Policy" }],
         }));
 
-      setCommentMessage(data.suggestedReply || buildLocalDraft());
+      setExternalDraft(data.suggestedReply || buildLocalDraft());
       setReplyCitations(Array.isArray(data.citations) ? data.citations : []);
       onToast?.("AI reply draft ready — edit freely before posting.", "info");
     } finally {
@@ -610,11 +610,58 @@ function DetailBody({
         </div>
       )}
 
+      {/* Concurrent Officer Edit Conflict Banner */}
+      {conflictState && (
+        <div className="conflict-alert-banner" role="alert">
+          <div>
+            <strong>Concurrent Edit Conflict Detected</strong>
+            <p className="cell-sub" style={{ margin: "2px 0 0" }}>
+              {conflictState.message} Latest server status:{" "}
+              <strong>{conflictState.serverState?.status}</strong> · Priority:{" "}
+              <strong>{conflictState.serverState?.priority}</strong> (v
+              {conflictState.serverState?.version || 1}).
+            </p>
+          </div>
+          <div className="notif-inline-actions">
+            <button
+              type="button"
+              className="btn btn-xs btn-secondary"
+              onClick={() => {
+                if (conflictState.serverState) {
+                  onReplaceComplaint?.(conflictState.serverState);
+                }
+                setConflictState(null);
+                onToast?.("Reloaded latest server version.", "info");
+              }}
+            >
+              Reload Latest
+            </button>
+            {conflictState.pendingFields && (
+              <button
+                type="button"
+                className="btn btn-xs btn-primary"
+                onClick={async () => {
+                  const res = await onUpdateFields(complaint.complaint_id, {
+                    ...conflictState.pendingFields,
+                    expected_version: conflictState.serverState?.version,
+                  });
+                  if (res?.ok !== false) setConflictState(null);
+                }}
+              >
+                Overwrite with My Changes
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Approval & Workflow Controls */}
       {canManage && (
         <div className="detail-controls-row">
           <div className="detail-control-group">
-            <span className="detail-meta-label">Workflow Status</span>
+            <span className="detail-meta-label">
+              Workflow Status (v{complaint.version || 1})
+            </span>
             <div className="status-pills-row">
               {STATUSES.map((status) => (
                 <button
@@ -629,7 +676,7 @@ function DetailBody({
                       onClose();
                       onOpenResolve(complaint);
                     } else {
-                      onUpdateFields(complaint.complaint_id, { status });
+                      void handleOptimisticUpdate({ status });
                     }
                   }}
                 >
@@ -650,9 +697,7 @@ function DetailBody({
                     complaint.priority === priority ? "btn-primary" : "btn-secondary"
                   }`}
                   disabled={complaint.priority === priority}
-                  onClick={() =>
-                    onUpdateFields(complaint.complaint_id, { priority })
-                  }
+                  onClick={() => void handleOptimisticUpdate({ priority })}
                 >
                   {priority}
                 </button>
@@ -761,122 +806,33 @@ function DetailBody({
       )}
 
       <div className="detail-two-col">
-        <div className="detail-section">
-          <h2 className="detail-section-title">
-            Comments ({complaint.comments?.length || 0})
-          </h2>
-
-          <div className="comments-list">
-            {(!complaint.comments || complaint.comments.length === 0) ? (
-              <p className="cell-sub">No follow-up comments yet.</p>
-            ) : (
-              complaint.comments.map((c, idx) => (
-                <div key={c._id || idx} className="comment-item">
-                  <div className="comment-header">
-                    <strong>{c.author}</strong>
-                    <span className="comment-role-tag">{c.role}</span>
-                    <span className="cell-sub">
-                      {c.created_at ? c.created_at.slice(0, 10) : ""}
-                    </span>
-                  </div>
-                  <p className="comment-text">{c.message}</p>
-                </div>
-              ))
-            )}
-          </div>
-
-          {currentUser || demoMode ? (
-            <form className="comment-form" onSubmit={handlePostComment}>
-              {canManage && (
-                <div className="why-assigned-box">
-                  <div className="suggest-reply-bar">
-                    <strong>Why Assigned (Skill &amp; Workload Score)</strong>
-                    <button
-                      type="button"
-                      className="btn btn-xs btn-secondary"
-                      onClick={handleSmartAssign}
-                      disabled={smartAssigning}
-                    >
-                      {smartAssigning ? "Scoring..." : "Smart Auto-Assign"}
-                    </button>
-                  </div>
-                  {assignmentExplain ? (
-                    <>
-                      <p className="cell-sub" style={{ margin: "4px 0" }}>
-                        {assignmentExplain.summary}
-                      </p>
-                      <div className="chat-citations">
-                        {(assignmentExplain.factors || []).map((f) => (
-                          <span key={f.factor} className="meta-chip" title={f.detail}>
-                            {f.factor}: {f.points}/{f.weight}
-                          </span>
-                        ))}
-                      </div>
-                    </>
-                  ) : (
-                    <p className="cell-sub" style={{ margin: "4px 0 0" }}>
-                      Click &ldquo;Smart Auto-Assign&rdquo; to evaluate officer skills, shift hours, leave status &amp; capacity.
-                    </p>
-                  )}
-                </div>
-              )}
-              <div className="suggest-reply-bar">
-                <span className="cell-sub">
-                  Posting as <strong>{currentUser?.name || "Demo User"}</strong> ({currentUser?.role || "Student"})
-                </span>
-                {canManage && (
-                  <div className="suggest-reply-controls">
-                    <select
-                      aria-label="Suggested reply tone"
-                      className="inline-select"
-                      value={replyTone}
-                      onChange={(e) => setReplyTone(e.target.value)}
-                    >
-                      <option value="empathetic">Empathetic</option>
-                      <option value="formal">Formal</option>
-                      <option value="concise">Concise</option>
-                    </select>
-                    <button
-                      type="button"
-                      className="btn btn-xs btn-secondary"
-                      onClick={handleSuggestReply}
-                      disabled={suggestingReply}
-                    >
-                      {suggestingReply ? "Drafting..." : "Suggest Reply"}
-                    </button>
-                  </div>
-                )}
-              </div>
-              {replyCitations.length > 0 && (
-                <div className="chat-citations" aria-label="Policy citations for draft">
-                  <span className="cell-sub">Policy references:</span>
-                  {replyCitations.map((c) => (
-                    <span key={c.sourceId} className="meta-chip">
-                      [{c.sourceId}] {c.title}
-                    </span>
-                  ))}
-                </div>
-              )}
-              <div className="comment-submit-row">
-                <label htmlFor={messageId} className="visually-hidden">Comment</label>
-                <textarea
-                  id={messageId}
-                  rows={2}
-                  className="form-input form-input-sm"
-                  value={commentMessage}
-                  onChange={(e) => setCommentMessage(e.target.value)}
-                  placeholder="Write a follow-up note or click 'Suggest Reply' to draft..."
-                  required
-                />
-                <button type="submit" className="btn btn-primary btn-sm" disabled={postingComment}>
-                  {postingComment ? "Posting..." : "Post"}
-                </button>
-              </div>
-            </form>
-          ) : (
-            <p className="cell-sub">Sign in to post follow-up comments.</p>
-          )}
-        </div>
+        <LiveTicketThread
+          complaint={complaint}
+          currentUser={currentUser}
+          accessToken={accessToken}
+          demoMode={demoMode}
+          canManage={canManage}
+          onAddComment={onAddComment}
+          onReplaceComplaint={onReplaceComplaint}
+          onRemoteVersionDrift={(drift) => {
+            setConflictState({
+              pendingFields: null,
+              serverState: drift.ticket,
+              message: `${drift.updatedBy || "Another officer"} updated this ticket to v${drift.version}.`,
+            });
+          }}
+          onToast={onToast}
+          assignmentExplain={assignmentExplain}
+          smartAssigning={smartAssigning}
+          onSmartAssign={handleSmartAssign}
+          replyTone={replyTone}
+          onChangeReplyTone={setReplyTone}
+          suggestingReply={suggestingReply}
+          onSuggestReply={handleSuggestReply}
+          replyCitations={replyCitations}
+          externalDraft={externalDraft}
+          onConsumeExternalDraft={() => setExternalDraft("")}
+        />
 
         <div className="detail-section">
           <h2 className="detail-section-title">Audit Timeline</h2>

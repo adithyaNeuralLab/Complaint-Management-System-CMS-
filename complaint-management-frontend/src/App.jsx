@@ -527,16 +527,29 @@ export default function App() {
       payload.resolution_date = null;
     }
     if (demoMode) {
-      setComplaints((prev) => prev.map((item) => (item.complaint_id === complaintId ? { ...item, ...payload } : item)));
+      setComplaints((prev) =>
+        prev.map((item) =>
+          item.complaint_id === complaintId
+            ? { ...item, ...payload, version: (item.version || 1) + 1 }
+            : item
+        )
+      );
       addToast(`Updated ${complaintId} (Demo).`);
-      return;
+      return { ok: true };
     }
     try {
       const data = await complaintsApi.update(auth.accessToken, complaintId, payload);
       setComplaints((prev) => prev.map((item) => (item.complaint_id === complaintId ? data : item)));
       addToast(payload.status ? `${complaintId} → ${payload.status}.` : `Updated ${complaintId}.`);
+      return { ok: true, data };
     } catch (err) {
       addToast(err.message, "error");
+      return {
+        ok: false,
+        conflict: err.status === 409,
+        serverState: err.serverState || null,
+        error: err,
+      };
     }
   };
 
