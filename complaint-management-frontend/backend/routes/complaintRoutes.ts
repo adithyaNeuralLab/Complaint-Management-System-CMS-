@@ -55,6 +55,13 @@ import {
 } from "../utils/nlpEngine";
 import { authenticateOptional, requireAuth, requireRoles } from "../utils/security";
 import { broadcastEvent, dispatchMultiChannelNotification } from "../utils/notifications";
+import {
+  emitToTicketRoom,
+  extractMentionedStaff,
+  getMentionableStaffDirectory,
+  notifyWatchersAndMentions,
+  sanitizeCommentMarkdown,
+} from "../services/collab";
 
 const router = express.Router();
 
@@ -506,6 +513,26 @@ async function handleUpdateComplaint(req: Request, res: Response): Promise<void>
         : ([] as const);
 
   const body = req.body as UpdateComplaintDto & Record<string, unknown>;
+
+  // Optimistic concurrency control: reject stale concurrent edits with HTTP 409 + serverState
+  const currentVersion = Number(existing.version ?? 1);
+  if (body.expected_version !== undefined && Number(body.expected_version) !== currentVersion) {
+    res.status(409).json({
+      success: false,
+      code: "CONFLICT",
+      message: `Edit conflict: ticket ${complaintId} was modified by another officer (expected v${body.expected_version}, current v${currentVersion}).`,
+      details: [
+        {
+          field: "body.expected_version",
+          message: `Stale version ${body.expected_version}; latest version is ${currentVersion}`,
+          code: "VERSION_CONFLICT",
+        },
+      ],
+      serverState: redactComplaintForViewer(existing, req.user),
+    });
+    return;
+  }
+
   const allowedFields: ReadonlyArray<string> = isStaff ? staffAllowedFields : ownerAllowedFields;
   const updates: Record<string, unknown> = {};
   for (const field of allowedFields) {
@@ -585,7 +612,7 @@ async function handleUpdateComplaint(req: Request, res: Response): Promise<void>
     });
   }
 
-  const updateOps: Record<string, unknown> = { $set: updates };
+  const updateOps: Record<string, unknown> = { $set: updates, $inc: { version: 1 } };
   if (historyEntries.length > 0) {
     updateOps.$push = { history: { $each: historyEntries } };
   }
@@ -611,6 +638,13 @@ async function handleUpdateComplaint(req: Request, res: Response): Promise<void>
       recipientPhone: updated.student_phone || "",
       recipientRole: "Student",
     });
+
+    await notifyWatchersAndMentions({
+      complaint: updated,
+      actorUserId: req.user.sub,
+      actorName: actor,
+      trigger: "status_change",
+    });
   }
 
   await writeAuditLog(
@@ -622,7 +656,20 @@ async function handleUpdateComplaint(req: Request, res: Response): Promise<void>
   );
 
   const payload = redactComplaintForViewer(updated.toObject(), req.user);
-  broadcastEvent("complaint_updated", redactComplaintForViewer(updated.toObject(), null));
+  const publicRedacted = redactComplaintForViewer(updated.toObject(), null);
+  broadcastEvent("complaint_updated", publicRedacted);
+  emitToTicketRoom(
+    updated.complaint_id,
+    "ticket:updated",
+    {
+      ticketId: updated.complaint_id,
+      version: updated.version ?? 1,
+      updatedBy: actor,
+      updatedFields: Object.keys(updates),
+      ticket: publicRedacted,
+    },
+    { mirrorSse: false }
+  );
   res.json(payload);
 }
 
@@ -876,12 +923,45 @@ router.post(
   async (req: Request, res: Response) => {
     if (!req.user) throw new AuthError();
     const complaintId = String(req.params.complaint_id);
-    const { message } = req.body as CommentDto;
+    const { message, visibility = "public", attachments = [] } = req.body as CommentDto;
+
+    const isStaff = [
+      "Department Coordinator",
+      "HOD",
+      "Administrator",
+      "Super Administrator",
+    ].includes(req.user.role);
+
+    if (visibility === "internal" && !isStaff) {
+      throw new ForbiddenError("Forbidden: only staff members can post internal-only notes");
+    }
+
+    const sanitizedMessage = sanitizeCommentMarkdown(message).slice(0, 2000);
+    if (!sanitizedMessage) {
+      throw new ValidationError("Comment message cannot be empty after sanitization");
+    }
+
+    const directory = await getMentionableStaffDirectory();
+    const mentionedStaff = extractMentionedStaff(sanitizedMessage, directory);
+    const ts = nowIso();
+
     const comment = {
       author: req.user.name || "Authenticated User",
+      author_id: req.user.sub,
+      author_email: req.user.email,
       role: req.user.role || "Student",
-      message: message.slice(0, 1000),
-      created_at: nowIso(),
+      message: sanitizedMessage,
+      visibility,
+      mentions: mentionedStaff.map((m) => m.email),
+      attachments,
+      reactions: [],
+      read_by: [{ userId: req.user.sub, name: req.user.name || "User", readAt: ts }],
+      edited_at: null,
+      edit_history: [],
+      is_deleted: false,
+      deleted_by: "",
+      deleted_at: null,
+      created_at: ts,
     };
 
     const updated = await Complaint.findOneAndUpdate(
@@ -890,9 +970,12 @@ router.post(
         $push: {
           comments: comment,
           history: {
-            action: "Comment Added",
+            action: visibility === "internal" ? "Internal Staff Note Added" : "Comment Added",
             status: "",
-            note: `${comment.author} (${comment.role}): ${comment.message.slice(0, 80)}`,
+            note:
+              visibility === "internal"
+                ? `${comment.author} (${comment.role}) posted an internal note.`
+                : `${comment.author} (${comment.role}): ${comment.message.slice(0, 80)}`,
             actor: comment.author,
             timestamp: comment.created_at,
           },
@@ -902,8 +985,31 @@ router.post(
     );
 
     if (!updated) throw new NotFoundError("Complaint not found");
+    const savedComment = updated.comments[updated.comments.length - 1];
+
+    emitToTicketRoom(
+      complaintId,
+      "comment:created",
+      {
+        ticketId: complaintId,
+        comment: savedComment,
+      },
+      { staffOnly: visibility === "internal" }
+    );
+
+    await notifyWatchersAndMentions({
+      complaint: updated,
+      actorUserId: req.user.sub,
+      actorName: comment.author,
+      trigger: "comment",
+      comment: savedComment,
+      mentionedStaff,
+    });
+
     const payload = redactComplaintForViewer(updated.toObject(), req.user);
-    broadcastEvent("complaint_updated", redactComplaintForViewer(updated.toObject(), null));
+    if (visibility !== "internal") {
+      broadcastEvent("complaint_updated", redactComplaintForViewer(updated.toObject(), null));
+    }
     res.status(201).json(payload);
   }
 );
