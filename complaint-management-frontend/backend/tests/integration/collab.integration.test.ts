@@ -149,7 +149,7 @@ describe("Real-Time Collaboration Integration (Socket.IO, Presence, Typing, Inte
     expect(studentInternalAttempt.status).toBe(403);
 
     const studentTicket = await request(app)
-      .get("/api/complaints/C001")
+      .get("/api/complaints/track/C001")
       .set("Authorization", `Bearer ${student.accessToken}`);
     expect(studentTicket.status).toBe(200);
     expect(

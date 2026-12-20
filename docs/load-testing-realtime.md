@@ -87,7 +87,7 @@ export default function () {
   };
 
   // Fetch current ticket version
-  const getRes = http.get("http://127.0.0.1:5000/api/complaints/C001", { headers });
+  const getRes = http.get("http://127.0.0.1:5000/api/complaints/track/C001", { headers });
   const version = getRes.json("version") || 1;
 
   // Attempt optimistic update — under contention, expect either 200 (winner) or 409 (conflict with serverState)
