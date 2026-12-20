@@ -174,12 +174,78 @@ export interface IHistoryEntry {
   timestamp: string;
 }
 
+export interface ICommentAttachment {
+  filename: string;
+  originalName: string;
+  mimeType: string;
+  size: number;
+  url: string;
+}
+
+export interface ICommentReaction {
+  emoji: string;
+  users: Array<{ userId: string; name: string }>;
+}
+
+export interface ICommentEditHistory {
+  previousMessage: string;
+  editedBy: string;
+  editedAt: string;
+}
+
+export interface ICommentReadReceipt {
+  userId: string;
+  name: string;
+  readAt: string;
+}
+
 export interface IComment {
   _id?: Types.ObjectId;
   author: string;
+  author_id?: string;
+  author_email?: string;
   role: string;
   message: string;
+  visibility?: "public" | "internal";
+  mentions?: string[];
+  attachments?: ICommentAttachment[];
+  reactions?: ICommentReaction[];
+  read_by?: ICommentReadReceipt[];
+  edited_at?: string | null;
+  edit_history?: ICommentEditHistory[];
+  is_deleted?: boolean;
+  deleted_by?: string;
+  deleted_at?: string | null;
   created_at: string;
+}
+
+export type WatcherNotifyRule = "all" | "status_only" | "mentions_only";
+
+export interface IWatcher {
+  userId: string;
+  email: string;
+  name: string;
+  role: string;
+  notifyOn: WatcherNotifyRule;
+  addedAt: string;
+}
+
+export interface IThreadReadReceipt {
+  userId: string;
+  name: string;
+  role: string;
+  lastReadAt: string;
+  lastCommentId?: string;
+}
+
+export interface ICannedResponse {
+  shortcut: string;
+  title: string;
+  category: string;
+  visibility: "public" | "internal";
+  body: string;
+  createdBy: string;
+  usageCount: number;
 }
 
 export interface IAttachment {
@@ -364,6 +430,9 @@ export interface IComplaint {
   };
   is_archived: boolean;
   archived_at: string | null;
+  version?: number;
+  watchers?: IWatcher[];
+  thread_read_receipts?: IThreadReadReceipt[];
   history: IHistoryEntry[];
   comments: IComment[];
 }
@@ -572,6 +641,7 @@ export type TriageRuleDocument = HydratedDocument<ITriageRule>;
 export type NotificationTemplateDocument = HydratedDocument<INotificationTemplate>;
 export type NotificationDeliveryLogDocument = HydratedDocument<INotificationDeliveryLog>;
 export type NotificationDeadLetterDocument = HydratedDocument<INotificationDeadLetter>;
+export type CannedResponseDocument = HydratedDocument<ICannedResponse>;
 
 const sessionEntrySchema = new mongoose.Schema<ISessionEntry>(
   {
@@ -647,8 +717,65 @@ const historyEntrySchema = new mongoose.Schema<IHistoryEntry>(
 const commentSchema = new mongoose.Schema<IComment>(
   {
     author: { type: String, required: true, trim: true },
+    author_id: { type: String, default: "" },
+    author_email: { type: String, default: "" },
     role: { type: String, default: "Staff" },
     message: { type: String, required: true, trim: true },
+    visibility: { type: String, enum: ["public", "internal"], default: "public" },
+    mentions: { type: [String], default: [] },
+    attachments: {
+      type: [
+        {
+          filename: { type: String, required: true },
+          originalName: { type: String, required: true },
+          mimeType: { type: String, required: true },
+          size: { type: Number, required: true },
+          url: { type: String, required: true },
+        },
+      ],
+      default: [],
+    },
+    reactions: {
+      type: [
+        {
+          emoji: { type: String, required: true },
+          users: {
+            type: [
+              {
+                userId: { type: String, required: true },
+                name: { type: String, required: true },
+              },
+            ],
+            default: [],
+          },
+        },
+      ],
+      default: [],
+    },
+    read_by: {
+      type: [
+        {
+          userId: { type: String, required: true },
+          name: { type: String, required: true },
+          readAt: { type: String, required: true },
+        },
+      ],
+      default: [],
+    },
+    edited_at: { type: String, default: null },
+    edit_history: {
+      type: [
+        {
+          previousMessage: { type: String, required: true },
+          editedBy: { type: String, required: true },
+          editedAt: { type: String, required: true },
+        },
+      ],
+      default: [],
+    },
+    is_deleted: { type: Boolean, default: false },
+    deleted_by: { type: String, default: "" },
+    deleted_at: { type: String, default: null },
     created_at: { type: String, required: true },
   },
   { _id: true }
@@ -807,6 +934,36 @@ const complaintSchema = new mongoose.Schema<IComplaint>(
     },
     is_archived: { type: Boolean, default: false },
     archived_at: { type: String, default: null },
+    version: { type: Number, default: 1 },
+    watchers: {
+      type: [
+        {
+          userId: { type: String, required: true },
+          email: { type: String, required: true },
+          name: { type: String, required: true },
+          role: { type: String, default: "Student" },
+          notifyOn: {
+            type: String,
+            enum: ["all", "status_only", "mentions_only"],
+            default: "all",
+          },
+          addedAt: { type: String, required: true },
+        },
+      ],
+      default: [],
+    },
+    thread_read_receipts: {
+      type: [
+        {
+          userId: { type: String, required: true },
+          name: { type: String, required: true },
+          role: { type: String, default: "Student" },
+          lastReadAt: { type: String, required: true },
+          lastCommentId: { type: String, default: "" },
+        },
+      ],
+      default: [],
+    },
     history: { type: [historyEntrySchema], default: [] },
     comments: { type: [commentSchema], default: [] },
   },
@@ -1239,6 +1396,19 @@ const notificationDeadLetterSchema = new mongoose.Schema<INotificationDeadLetter
   { timestamps: true }
 );
 
+const cannedResponseSchema = new mongoose.Schema<ICannedResponse>(
+  {
+    shortcut: { type: String, required: true, unique: true, lowercase: true, trim: true, index: true },
+    title: { type: String, required: true, trim: true },
+    category: { type: String, default: "General", trim: true },
+    visibility: { type: String, enum: ["public", "internal"], default: "public" },
+    body: { type: String, required: true },
+    createdBy: { type: String, default: "System" },
+    usageCount: { type: Number, default: 0 },
+  },
+  { timestamps: true }
+);
+
 export const User: Model<IUser> =
   (mongoose.models.User as Model<IUser> | undefined) || mongoose.model<IUser>("User", userSchema);
 
@@ -1302,6 +1472,10 @@ export const NotificationDeadLetter: Model<INotificationDeadLetter> =
   (mongoose.models.NotificationDeadLetter as Model<INotificationDeadLetter> | undefined) ||
   mongoose.model<INotificationDeadLetter>("NotificationDeadLetter", notificationDeadLetterSchema);
 
+export const CannedResponse: Model<ICannedResponse> =
+  (mongoose.models.CannedResponse as Model<ICannedResponse> | undefined) ||
+  mongoose.model<ICannedResponse>("CannedResponse", cannedResponseSchema);
+
 export interface BackendModels {
   ROLES: typeof ROLES;
   User: typeof User;
@@ -1320,6 +1494,7 @@ export interface BackendModels {
   NotificationTemplate: typeof NotificationTemplate;
   NotificationDeliveryLog: typeof NotificationDeliveryLog;
   NotificationDeadLetter: typeof NotificationDeadLetter;
+  CannedResponse: typeof CannedResponse;
 }
 
 export const models: BackendModels = {
@@ -1340,4 +1515,5 @@ export const models: BackendModels = {
   NotificationTemplate,
   NotificationDeliveryLog,
   NotificationDeadLetter,
+  CannedResponse,
 };

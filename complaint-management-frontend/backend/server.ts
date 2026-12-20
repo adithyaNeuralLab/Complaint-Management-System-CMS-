@@ -1,6 +1,6 @@
 import fs from "fs";
+import http, { type Server } from "http";
 import path from "path";
-import type { Server } from "http";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import cors from "cors";
 
@@ -22,12 +22,14 @@ import adminRoutes from "./routes/adminRoutes";
 import governanceRoutes from "./routes/governanceRoutes";
 import { router as triageRoutes } from "./routes/triageRoutes";
 import notificationSystemRoutes from "./routes/notificationSystemRoutes";
+import collabRoutes from "./routes/collabRoutes";
 import {
   closeNotificationQueue,
   initNotificationQueue,
   startDigestScheduler,
   stopDigestScheduler,
 } from "./services/notifications";
+import { attachSocketServer, closeSocketServer } from "./services/collab";
 
 export interface ShutdownHandlerOptions {
   server?: Pick<Server, "close"> | null;
@@ -35,6 +37,7 @@ export interface ShutdownHandlerOptions {
   closeSse?: () => number;
   stopScheduler?: () => void;
   closeQueue?: () => Promise<void>;
+  closeSocket?: () => Promise<void>;
   timeoutMs?: number;
   exitFn?: (code: number) => void;
 }
@@ -237,6 +240,7 @@ app.use("/api", kbAndNotificationRoutes);
 app.use("/api", adminRoutes);
 app.use("/api", governanceRoutes);
 app.use("/api/triage", triageRoutes);
+app.use("/api/collab", collabRoutes);
 
 // SPA fallback for standalone client bundle
 if (CLIENT_DIR) {
@@ -271,6 +275,7 @@ export function createShutdownHandler({
     stopDigestScheduler();
   },
   closeQueue = closeNotificationQueue,
+  closeSocket = closeSocketServer,
   timeoutMs = SHUTDOWN_TIMEOUT_MS,
   exitFn = (code: number) => process.exit(code),
 }: ShutdownHandlerOptions = {}): (signal?: string) => Promise<void> {
@@ -294,6 +299,7 @@ export function createShutdownHandler({
 
       try {
         stopScheduler();
+        await closeSocket();
         await closeQueue();
         const closedSse = closeSse();
         logger.info({ closedSse }, "Closed active SSE clients");
@@ -321,8 +327,13 @@ export function createShutdownHandler({
 }
 
 if (require.main === module) {
-  httpServer = app.listen(PORT, () => {
-    logger.info({ port: PORT, url: `http://localhost:${PORT}` }, "Backend server running");
+  httpServer = http.createServer(app);
+  attachSocketServer(httpServer, allowedCorsOrigins);
+  httpServer.listen(PORT, () => {
+    logger.info(
+      { port: PORT, url: `http://localhost:${PORT}`, realtime: "socket.io+sse" },
+      "Backend server running"
+    );
   });
 
   const shutdown = createShutdownHandler({ server: httpServer });

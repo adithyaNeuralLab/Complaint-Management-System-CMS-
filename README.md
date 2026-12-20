@@ -1,4 +1,4 @@
-# Smart Complaint Management System (CMS) & Campus Governance Platform (v4.6.0)
+# Smart Complaint Management System (CMS) & Campus Governance Platform (v4.7.0)
 
 A comprehensive, intelligent, and scalable **AI-Driven Campus Governance, Infrastructure Monitoring, Student Support & Institutional Quality Management Platform** built with **React 19 + Vite 8**, **Node.js + Express 5 + Strict TypeScript (`allowJs: false`) + MongoDB (Mongoose 9)**, **Zod + Pino**, **Docker / GitHub Actions CI/CD**, **Capacitor Android/iOS Companion**, and a **Standalone Windows `.exe` Installer**.
 
@@ -33,6 +33,13 @@ A comprehensive, intelligent, and scalable **AI-Driven Campus Governance, Infras
   - **Multilingual Template Engine (`EN/KN/HI/TA`)**: Admin-editable templates with HTML-escaped `{{variable}}` placeholders and a **Live Preview** workbench (`GET/POST/PUT/DELETE /api/notifications/templates`, `POST /api/notifications/templates/preview`).
   - **Daily & Weekly Digest Emails**: Tailored **Officer Digests** (pending, at-risk SLA, overdue tickets) and **Student Digests** (recent status updates), with personal preview (`GET /api/notifications/digests/preview`), admin batch runner (`POST /api/notifications/digests/run`), and background scheduler.
   - **End-to-End Delivery Tracking**: Tracks `queued → sent → delivered → opened` / `failed` via provider delivery webhooks (`POST /api/notifications/webhooks/delivery`) and 1×1 GIF open-tracking pixels (`GET /api/notifications/track/open/:deliveryId`), rendered in the **Delivery Logs** UI with KPI cards and Open Rate %.
+- **Real-Time Collaboration (`backend/services/collab/` + `useTicketCollaboration` + `LiveTicketThread`, v4.7.0)**:
+  - **Socket.IO (JWT Auth + Ticket/Department Rooms) with SSE Fallback**: Authenticated WebSocket server (`socket.io` attached to HTTP server, `ticket:<id>` / `dept:<department>` / `user:<id>` rooms) with automatic client fallback to `/api/events` SSE + REST presence polling.
+  - **Live Ticket Thread**: Live viewer presence (`"3 people viewing"`), debounced typing indicators, instant comment delivery, thread/comment read receipts (`Seen by ...`), and comment **Edit / Delete with immutable `edit_history`**.
+  - **@Mentions, Internal Notes & Slash Canned Responses**: Staff `@mention` autocomplete (`GET /api/collab/mentionables`), server-enforced **Internal Staff Notes** (strictly redacted from students/non-staff across REST & Socket.IO), and **Canned Responses** library with slash shortcuts (`/closing`, `/ack`, `/need-info`, `/onsite`, `/escalated`, `/resolved-verify`).
+  - **Rich Sanitized Markdown, Emoji Reactions & Inline Image Previews**: XSS-safe Markdown renderer (`src/utils/markdown.js`), curated emoji reactions (`👍 ✅ 👀 🙏 🔥 ❤️`), and comment file attachments with inline image thumbnails.
+  - **Optimistic UI & Two-Officer Edit Conflict Resolution**: `version` optimistic concurrency control (`expected_version` -> deterministic `HTTP 409 Conflict` with latest `serverState`) plus an inline **Reload Latest / Overwrite** conflict resolution banner in `DetailDialog`.
+  - **Collaborative Ticket Watchers**: Follow/unfollow tickets with per-watcher notification rules (`all` / `status_only` / `mentions_only`) and load-testing playbook in [docs/load-testing-realtime.md](docs/load-testing-realtime.md).
 - **Voice, Sentiment & Visual Defect Inspection**: Real-time emotion/frustration scoring, browser voice-to-text dictation & voice navigation, image/video defect scans stamped with **SHA-256 checksums**, duplicate **Me Too (+1)** deflection, AI executive summaries, and predictive hotspots.
 
 ### 3. Emergency SOS, Confidential Workflows, Parent Portal & Campus Governance
@@ -124,7 +131,7 @@ complaint-management-system/
     ├── tests/
     │   ├── setup.js                      # jest-dom matchers, <dialog> & URL.createObjectURL mocks
     │   ├── frontend-utils.test.js        # CSV injection, local NLP & priority matrix unit tests
-    │   └── components/                   # RTL suites (ComplaintFormDialog, ComplaintTable, AuthDialog, ChatbotWidget, FilterToolbar, OfficerSuggestReplyAndAiConfig, TriageHubView, NotificationCenterView, offlineQueue)
+    │   └── components/                   # RTL suites (ComplaintFormDialog, ComplaintTable, AuthDialog, ChatbotWidget, FilterToolbar, OfficerSuggestReplyAndAiConfig, TriageHubView, NotificationCenterView, LiveTicketThread, offlineQueue)
     ├── public/
     │   ├── favicon.svg
     │   ├── manifest.webmanifest          # PWA manifest
@@ -146,28 +153,31 @@ complaint-management-system/
     │   │   └── errorHandler.ts           # Centralized error & 404 normalization middleware
     │   ├── schemas/
     │   │   ├── authSchemas.ts            # Zod schemas & DTOs for /api/auth/*
-    │   │   ├── complaintSchemas.ts       # Zod schemas & DTOs for /api/complaints/*
+    │   │   ├── complaintSchemas.ts       # Zod schemas & DTOs for /api/complaints/* (incl. expected_version & rich comments)
     │   │   ├── aiAndUploadSchemas.ts     # Zod schemas & DTOs for /api/ai/* & /api/upload
     │   │   ├── kbAndNotificationSchemas.ts # Zod schemas & DTOs for /api/kb* & legacy notifications
     │   │   ├── notificationSystemSchemas.ts # Zod schemas & DTOs for preferences, templates, DLQ, digests & tracking
+    │   │   ├── collabSchemas.ts          # Zod schemas & DTOs for /api/collab/* (edit/delete, reactions, read, watchers, canned)
     │   │   ├── adminSchemas.ts           # Zod schemas & DTOs for /api/admin/* & SSRF URL checks
     │   │   ├── governanceSchemas.ts      # Zod schemas & DTOs for SOS, parent, assets, budgets & DR
     │   │   └── triageSchemas.ts          # Zod schemas & DTOs for /api/triage/* (clusters, assign, rules, eval)
     │   ├── models/index.ts               # Typed Mongoose 9 schemas & HydratedDocument interfaces
     │   ├── services/
-    │   │   ├── complaintHelpers.ts       # Redaction, sorting, ID gen, load balancer, audit
+    │   │   ├── complaintHelpers.ts       # Redaction (incl. internal-note filtering), sorting, ID gen, load balancer, audit
     │   │   ├── slaService.ts             # Working-day SLA sweep, escalation & scheduler stop
     │   │   ├── opsAndBackupService.ts    # Real-time ops metrics, NAAC/NBA/IQAC & DR snapshots
     │   │   ├── llm/                      # Provider-agnostic LLM adapters (OpenAI/Claude/Gemini/Ollama), PII masker, pricing & guardrails
     │   │   ├── rag/                      # Embeddings, policy docs, Atlas/local vector store & multi-turn session memory
     │   │   ├── triage/                   # Incident clustering, skill/shift auto-assign, logistic SLA predictor, dynamic priority, IF-THEN rules & model eval
-    │   │   └── notifications/            # BullMQ/Redis + fallback queue & DLQ, SMTP/Twilio/MSG91/WhatsApp/VAPID providers, EN/KN/HI/TA templates, preferences & digests
+    │   │   ├── notifications/            # BullMQ/Redis + fallback queue & DLQ, SMTP/Twilio/MSG91/WhatsApp/VAPID providers, EN/KN/HI/TA templates, preferences & digests
+    │   │   └── collab/                   # Socket.IO JWT hub (ticket/department rooms, presence, typing), Markdown sanitizer, @mentions, canned responses & watchers
     │   ├── routes/
     │   │   ├── authRoutes.ts             # /api/auth/* (JWT, 2FA, SSO, sessions, lockout)
-    │   │   ├── complaintRoutes.ts        # /api/complaints/* & /complaints/* CRUD + workflows
+    │   │   ├── complaintRoutes.ts        # /api/complaints/* & /complaints/* CRUD + optimistic concurrency + workflows
     │   │   ├── aiAndUploadRoutes.ts      # /api/ai/* & /api/upload (multer + magic bytes)
     │   │   ├── kbAndNotificationRoutes.ts # /api/kb*, /api/notifications*, /api/events (SSE)
     │   │   ├── notificationSystemRoutes.ts # /api/notifications/{preferences,push,templates,delivery-logs,track,webhooks,queue,failed-jobs,digests,dispatch}
+    │   │   ├── collabRoutes.ts           # /api/collab/* (presence, comment edit/delete/reactions/read, watchers, mentionables, canned responses)
     │   │   ├── adminRoutes.ts            # /api/config & /api/admin/* (backup, archive, ERP)
     │   │   ├── governanceRoutes.ts       # SOS, bulletin, parent portal, polls, assets, budgets
     │   │   └── triageRoutes.ts           # /api/triage/* (clusters, smart assign, at-risk, rescore, rules, eval)
@@ -175,7 +185,7 @@ complaint-management-system/
     │   │   ├── hardening.test.ts         # Errors, Zod (all 6 modules), Pino, probes & shutdown tests
     │   │   ├── v4-upgrades.test.ts       # TOTP, AI, SLA working-day, DR & OpenAPI unit tests
     │   │   ├── security-and-api.test.ts  # Live API RBAC, PII, SSRF, upload & contract tests
-    │   │   └── integration/              # Vitest + Supertest + mongodb-memory-server suites (auth, complaints, sos-and-governance, rbac, core-services, ai-llm-guardrails, triage, notifications)
+    │   │   └── integration/              # Vitest + Supertest + mongodb-memory-server suites (auth, complaints, sos-and-governance, rbac, core-services, ai-llm-guardrails, triage, notifications, collab)
     │   └── utils/
     │       ├── errors.ts                 # Typed AppError hierarchy, ErrorCode & ErrorDetail
     │       ├── logger.ts                 # Pino structured JSON logger with redaction
@@ -208,8 +218,8 @@ complaint-management-system/
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Frontend** | React 19, Vite 8, CSS Custom Properties (`light-dark()`, `@container`, `<dialog>`, Popover API), `jspdf`, `jspdf-autotable`, `write-excel-file`, `qrcode` |
-| **Backend** | Node.js 22, Express 5, Mongoose 9, **Strict TypeScript (`allowJs: false` + `tsx`)**, **BullMQ + Redis (`ioredis`)** (with in-process fallback), **Nodemailer**, **Zod**, **Pino**, `jsonwebtoken`, `multer`, Server-Sent Events (SSE), built-in `crypto.scryptSync` & VAPID ES256 |
+| **Frontend** | React 19, Vite 8, **Socket.IO Client** (with SSE fallback), CSS Custom Properties (`light-dark()`, `@container`, `<dialog>`, Popover API), `jspdf`, `jspdf-autotable`, `write-excel-file`, `qrcode` |
+| **Backend** | Node.js 22, Express 5, Mongoose 9, **Strict TypeScript (`allowJs: false` + `tsx`)**, **Socket.IO** (JWT rooms + SSE fallback), **BullMQ + Redis (`ioredis`)** (with in-process fallback), **Nodemailer**, **Zod**, **Pino**, `jsonwebtoken`, `multer`, Server-Sent Events (SSE), built-in `crypto.scryptSync` & VAPID ES256 |
 | **AI & RAG** | Provider-agnostic LLM adapters (**OpenAI**, **Anthropic Claude**, **Google Gemini**, **local Ollama** + built-in **`nlpEngine`** fallback), **MongoDB Atlas Vector Search (`$vectorSearch`)** & local hybrid cosine index, PII masking, prompt-injection guardrails, SSE token streaming |
 | **Tooling & QA** | **Vitest 5**, **Supertest**, **`mongodb-memory-server`**, **React Testing Library + jsdom**, **Playwright**, **`@axe-core/playwright` (WCAG 2.1 A/AA)**, `node:test`, Oxlint, Prettier, Husky, Commitlint (Conventional Commits), Docker multi-stage builds, GitHub Actions CI/CD |
 | **Database** | MongoDB 8 (`mongodb://localhost:27017/complaint_management` by default) |
@@ -332,6 +342,7 @@ VS Code debugging is pre-configured in [complaint-management-frontend/.vscode/la
 - **AI, RAG & Uploads**: `POST /api/ai/classify`, `POST /api/ai/sentiment`, `POST /api/ai/inspect-media`, `POST /api/ai/translate`, `POST /api/ai/chatbot` (JSON + SSE streaming, RAG citations & session memory), `POST /api/ai/suggest-reply` (officer-only editable draft), `GET /api/ai/status`, `POST /api/ai/rag/reindex`, `GET /api/ai/predictions`, `POST /api/upload`
 - **Advanced Smart Triage**: `GET /api/triage/clusters`, `POST /api/triage/clusters/run`, `POST /api/triage/clusters/:clusterId/propagate`, `POST /api/triage/assign`, `GET /api/triage/at-risk`, `POST /api/triage/rescore`, `GET/POST/PATCH/DELETE /api/triage/rules`, `POST /api/triage/rules/simulate`, `GET /api/triage/evaluate`
 - **Knowledge Base & Production Notifications**: `GET/POST /api/kb`, `POST /api/kb/:id/helpful`, `GET /api/notifications`, `POST /api/notifications/read-all`, `POST /api/notifications/test`, `GET/PUT /api/notifications/preferences`, `GET /api/notifications/push/vapid-public-key`, `POST/DELETE /api/notifications/push/subscribe`, `GET/POST/PUT/DELETE /api/notifications/templates`, `POST /api/notifications/templates/preview`, `GET /api/notifications/delivery-logs`, `GET /api/notifications/track/open/:deliveryId`, `POST /api/notifications/webhooks/delivery`, `GET /api/notifications/queue/stats`, `GET /api/notifications/failed-jobs`, `POST /api/notifications/failed-jobs/:dlqId/retry`, `POST /api/notifications/failed-jobs/retry-all`, `DELETE /api/notifications/failed-jobs/:dlqId`, `GET /api/notifications/digests/preview`, `POST /api/notifications/digests/run`, `POST /api/notifications/dispatch`, `GET /api/events` (SSE)
+- **Real-Time Collaboration (Socket.IO + REST)**: Socket.IO events (`ticket:join`, `ticket:leave`, `presence:update`, `typing:start`, `typing:stop`, `typing:update`, `comment:created`, `comment:updated`, `comment:deleted`, `comment:reacted`, `thread:read`, `watchers:updated`, `ticket:updated`), plus REST endpoints `GET /api/collab/tickets/:id/presence`, `PATCH/DELETE /api/collab/tickets/:id/comments/:commentId`, `POST /api/collab/tickets/:id/comments/:commentId/reactions`, `POST /api/collab/tickets/:id/read`, `GET /api/collab/tickets/:id/watchers`, `POST/DELETE /api/collab/tickets/:id/watch`, `GET /api/collab/mentionables`, `GET/POST/PATCH/DELETE /api/collab/canned-responses`
 - **Admin, Ops & DR**: `GET /api/config`, `PUT /api/admin/config`, `GET /api/admin/users`, `PATCH /api/admin/users/:id`, `GET /api/admin/audit-logs`, `POST /api/admin/reports/run`, `POST /api/admin/archive`, `GET /api/ops/metrics`, `GET /api/ops/backup`, `POST /api/ops/restore`, `POST /api/admin/erp-sync`
 
 ---
@@ -346,17 +357,18 @@ VS Code debugging is pre-configured in [complaint-management-frontend/.vscode/la
 
 ---
 
-## 🧪 Testing Strategy, AI Guardrails, Triage & Notifications Verification (v4.6.0)
+## 🧪 Testing Strategy, AI, Triage, Notifications & Real-Time Collaboration Verification (v4.7.0)
 
-- **Backend Integration, AI, Triage & Notifications (`Vitest` + `Supertest` + `mongodb-memory-server`)**: Isolated in-memory MongoDB suites in `backend/tests/integration/` covering Auth (login, 5-attempt lockout, refresh rotation, TOTP 2FA, SSO, sessions), Complaints (CRUD, confidential visibility, SLA escalation, duplicates, workflows), SOS & Governance (polls, appointments, assets, budgets, parent portal, AI, uploads, KB, admin, ops), Core Services (error normalization, SSE lifecycle, multi-channel webhooks, security & SLA utilities), **AI LLM/RAG/Guardrails** (`ai-llm-guardrails.test.ts`), **Advanced Smart Triage** (`triage.integration.test.ts`), **Production Notifications** (`notifications.integration.test.ts`: mocked Nodemailer SMTP, Twilio/MSG91 SMS, WhatsApp Cloud API, Web Push VAPID ES256, BullMQ/in-process retries + Dead-Letter Queue replay/discard, quiet hours + SOS bypass, EN/KN/HI/TA templates + XSS HTML escaping, officer/student digests, delivery webhooks + 1×1 GIF open tracking & RBAC denial), and a full RBAC denial matrix (`401`/`403`).
-- **Frontend Component Tests (`Vitest` + `React Testing Library` + `jsdom`)**: Suites in `complaint-management-frontend/tests/components/` testing `ComplaintFormDialog`, `ComplaintTable`, `AuthDialog`, `ChatbotWidget`, `FilterToolbar`, `DetailDialog`, `AdminConsole`, `TriageHubView`, `NotificationCenterView` (preferences matrix, quiet hours, digest preview, delivery logs, EN/KN/HI/TA template editor + live preview, admin DLQ retry & digest runner), and `offlineQueue` + EN/KN/HI/TA i18n.
-- **E2E & Accessibility (`Playwright` + `@axe-core/playwright`)**: Golden-path browser tests in `e2e/golden-paths.spec.ts` (student submit → coordinator assign/resolve → student rate, SOS flow, parent consent portal, offline draft sync, EN/KN/HI/TA switching, font/contrast toggles) and WCAG 2.0/2.1 A/AA automated audits in `e2e/accessibility.spec.ts`.
+- **Backend Integration, Socket.IO, AI, Triage & Notifications (`Vitest` + `Supertest` + `socket.io-client` + `mongodb-memory-server`)**: Isolated in-memory MongoDB suites in `backend/tests/integration/` covering Auth, Complaints, SOS & Governance, Core Services, **AI LLM/RAG/Guardrails** (`ai-llm-guardrails.test.ts`), **Advanced Smart Triage** (`triage.integration.test.ts`), **Production Notifications** (`notifications.integration.test.ts`), **Real-Time Collaboration** (`collab.integration.test.ts`: live Socket.IO JWT auth & rejection, ticket room presence & typing indicators, staff-only internal-note isolation, comment edit/delete with immutable `edit_history`, emoji reactions, read receipts, `@mentions`, canned responses CRUD, two-officer HTTP `409 Conflict` optimistic concurrency, and watcher `follow`/`unfollow` notification rules), and a full RBAC denial matrix (`401`/`403`).
+- **Frontend Component Tests (`Vitest` + `React Testing Library` + `jsdom`)**: Suites in `complaint-management-frontend/tests/components/` testing `ComplaintFormDialog`, `ComplaintTable`, `AuthDialog`, `ChatbotWidget`, `FilterToolbar`, `DetailDialog`, `AdminConsole`, `TriageHubView`, `NotificationCenterView`, `LiveTicketThread` (XSS-safe Markdown, `"3 people viewing"`, typing indicator, `@mention` & `/closing` autocomplete, internal notes, inline image previews, optimistic reactions, edit history & watchers), and `offlineQueue` + EN/KN/HI/TA i18n.
+- **E2E & Accessibility (`Playwright` + `@axe-core/playwright`)**: Golden-path browser tests in `e2e/golden-paths.spec.ts` and WCAG 2.0/2.1 A/AA automated audits in `e2e/accessibility.spec.ts`.
+- **Load-Testing Playbook**: Ready-to-run Artillery Socket.IO and k6 concurrent-conflict benchmark scripts plus Redis Adapter horizontal scaling notes in [docs/load-testing-realtime.md](docs/load-testing-realtime.md).
 - **Deterministic DB Reset & 80% Coverage Gate**: `npm run seed:reset` wipes and re-seeds all collections before tests; CI enforces **≥ 80% lines/statements, ≥ 75% functions, ≥ 65% branches** on both backend and frontend and uploads `coverage-reports` and `playwright-report-and-traces` as GitHub Actions artifacts.
 
 | Suite | Runner & Tools | Verified Coverage / Result | CI Gate |
 | :--- | :--- | :--- | :--- |
-| **Frontend Unit & Components** | `node:test` + Vitest 5 + RTL + jsdom | **98.03% lines** · 96.44% stmts · 96.53% funcs · 85.49% branches (9 RTL suites / 35 RTL + utils passing) | ≥ 80% lines/stmts, ≥ 75% funcs, ≥ 65% branches |
-| **Backend Unit, Integration, AI, Triage & Notifications** | `node:test` + Vitest 5 + Supertest + `mongodb-memory-server` | **90.35% lines** · 86.77% stmts · 87.41% funcs · 67.07% branches (8 integration suites / 39 integration + unit passing) | ≥ 80% lines/stmts, ≥ 75% funcs, ≥ 65% branches |
+| **Frontend Unit & Components** | `node:test` + Vitest 5 + RTL + jsdom | **98.03% lines** · 96.44% stmts · 96.53% funcs · 85.49% branches (10 RTL suites / 37 RTL + utils passing) | ≥ 80% lines/stmts, ≥ 75% funcs, ≥ 65% branches |
+| **Backend Unit, Integration, Socket.IO & Services** | `node:test` + Vitest 5 + Supertest + `socket.io-client` + `mongodb-memory-server` | **90.35% lines** · 86.39% stmts · 87.15% funcs · 66.57% branches (9 integration suites / 42 integration + unit passing) | ≥ 80% lines/stmts, ≥ 75% funcs, ≥ 65% branches |
 | **E2E Golden Paths & WCAG** | Playwright (Chromium) + `@axe-core/playwright` + MongoDB 8 | **9/9 passing** (6 golden paths + 3 WCAG 2.0/2.1 A/AA audits) | 0 critical/serious axe violations |
 | **Container Build** | Docker 3-stage build | **Passing** | Image builds cleanly |
 
@@ -386,8 +398,9 @@ npm --prefix complaint-management-frontend/backend audit
 ## 🌿 Branches & Release Tags
 
 - **Repository**: https://github.com/adithyaNeuralLab/Complaint-Management-System-CMS-.git
-- **`main`**: Production-ready stable branch (`v4.6.0` production notification system, advanced smart triage, provider-agnostic LLM/RAG/guardrails, full testing strategy, strict TypeScript backend, hardened API, modular source, Docker/CI/CD, `mobile-app/`, & `installer/`)
+- **`main`**: Production-ready stable branch (`v4.7.0` real-time collaboration, production notification system, advanced smart triage, provider-agnostic LLM/RAG/guardrails, full testing strategy, strict TypeScript backend, hardened API, modular source, Docker/CI/CD, `mobile-app/`, & `installer/`)
 - **`develop`**: Active integration branch
+- **`feature/realtime-collaboration`**: Socket.IO JWT rooms + SSE fallback, live viewer presence, typing indicators, read receipts, edit/delete with history, @mentions, internal staff notes, slash canned responses, sanitized Markdown, emoji reactions, inline image attachments, HTTP 409 optimistic concurrency conflict resolution & ticket watchers
 - **`feature/production-notifications`**: BullMQ + Redis queue with in-process fallback & Dead-Letter Queue (Admin Failed Jobs), SMTP/Twilio/MSG91/WhatsApp Cloud API/Web Push VAPID providers, per-user preferences & quiet hours, EN/KN/HI/TA template engine with live preview, officer/student digests, and delivery/open tracking
 - **`feature/advanced-triage`**: Embedding Incident Clusters + bulk propagation, skill/shift/leave/capacity auto-assignment with "Why assigned", logistic-regression SLA breach prediction & At-Risk queue, 6-signal dynamic priority re-scoring, no-code IF-THEN triage rules + historical simulation, and model-evaluation endpoint
 - **`feature/llm-rag-guardrails`**: Provider-agnostic LLM adapters (OpenAI/Claude/Gemini/Ollama), Atlas/local RAG pipeline, SSE streaming chatbot with citations & session memory, PII masking, prompt-injection guardrails & officer "Suggest Reply"
@@ -396,8 +409,8 @@ npm --prefix complaint-management-frontend/backend audit
 - **`feature/backend-hardening`**: Zod validation, centralized errors, Pino logging, graceful shutdown, health probes, tooling & Phase 1 TypeScript setup
 - **`feature/v4-ai-governance`**: v4.0.0 AI assistant, SOS, governance hub, 2FA/SSO & Docker/CI/CD
 - **`feature/modular-architecture`**: Modularization of backend routes/services, frontend API/hooks/CSS, and localhost debugging tooling
-- **`release/v4.6.0`**: Release stabilization branch for `v4.6.0` (alongside `release/v4.5.0`, `release/v4.4.0`, `release/v4.3.0`, `release/v4.2.0`, `release/v4.1.0`, `release/v4.0.0`, and `release/v3.3.0`)
-- **Tags**: `v2.0.0`, `v3.0.0`, `v3.0.1`, `v3.1.0`, `v3.1.1`, `v3.2.0`, `v3.3.0`, `v3.3.1`, `v4.0.0`, `v4.0.1`, `v4.1.0`, `v4.2.0`, `v4.3.0`, `v4.3.1`, `v4.4.0`, `v4.4.1`, `v4.5.0`, `v4.6.0`
+- **`release/v4.7.0`**: Release stabilization branch for `v4.7.0` (alongside `release/v4.6.0`, `release/v4.5.0`, `release/v4.4.0`, `release/v4.3.0`, `release/v4.2.0`, `release/v4.1.0`, `release/v4.0.0`, and `release/v3.3.0`)
+- **Tags**: `v2.0.0`, `v3.0.0`, `v3.0.1`, `v3.1.0`, `v3.1.1`, `v3.2.0`, `v3.3.0`, `v3.3.1`, `v4.0.0`, `v4.0.1`, `v4.1.0`, `v4.2.0`, `v4.3.0`, `v4.3.1`, `v4.4.0`, `v4.4.1`, `v4.5.0`, `v4.6.0`, `v4.7.0`
 
 ---
 

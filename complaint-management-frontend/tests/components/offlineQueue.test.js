@@ -69,6 +69,10 @@ describe("offlineQueue service & i18n translator", () => {
     expect(tKn("notifications.preferences")).toBe(TRANSLATIONS.kn.notifications.preferences);
     expect(tHi("notifications.deliveryLogs")).toBe(TRANSLATIONS.hi.notifications.deliveryLogs);
     expect(tTa("notifications.failedJobs")).toBe(TRANSLATIONS.ta.notifications.failedJobs);
+    expect(tEn("collab.liveThread")).toBe("Live Thread");
+    expect(tKn("collab.internalNote")).toBe(TRANSLATIONS.kn.collab.internalNote);
+    expect(tHi("collab.cannedResponses")).toBe(TRANSLATIONS.hi.collab.cannedResponses);
+    expect(tTa("collab.editConflict")).toBe(TRANSLATIONS.ta.collab.editConflict);
     expect(tEn("nonexistent.key", "Fallback Text")).toBe("Fallback Text");
     expect(tEn("nonexistent.key")).toBe("nonexistent.key");
   });

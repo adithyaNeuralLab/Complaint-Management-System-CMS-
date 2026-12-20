@@ -1,6 +1,7 @@
 import { hashPassword } from "./utils/security";
 import type { BackendModels, IComplaint, ISystemConfig, IUser } from "./models";
 import { DEFAULT_NOTIFICATION_TEMPLATES } from "./services/notifications/templateEngine";
+import { DEFAULT_CANNED_RESPONSES } from "./services/collab/collabService";
 
 function addHoursIso(dateStr: string, hours: number): string {
   const base = Date.parse(dateStr) || Date.now();
@@ -713,6 +714,7 @@ export async function ensureSeedData(
     PollSuggestion,
     TriageRule,
     NotificationTemplate,
+    CannedResponse,
   } = models;
 
   const existingConfig = await SystemConfig.findOne({ key: "default" }).lean();
@@ -974,5 +976,9 @@ export async function ensureSeedData(
 
   if (NotificationTemplate && (await NotificationTemplate.countDocuments()) === 0) {
     await NotificationTemplate.create(DEFAULT_NOTIFICATION_TEMPLATES);
+  }
+
+  if (CannedResponse && (await CannedResponse.countDocuments()) === 0) {
+    await CannedResponse.create(DEFAULT_CANNED_RESPONSES);
   }
 }

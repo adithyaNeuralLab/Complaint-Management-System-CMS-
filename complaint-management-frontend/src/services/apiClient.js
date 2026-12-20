@@ -21,6 +21,7 @@ async function requestJson(path, options = {}) {
     err.status = response.status;
     err.code = data.code || "REQUEST_ERROR";
     err.details = Array.isArray(data.details) ? data.details : [];
+    err.serverState = data.serverState || null;
     err.requestId = response.headers.get("X-Request-Id") || "";
     throw err;
   }
@@ -637,5 +638,84 @@ export const notificationSystemApi = {
       method: "POST",
       headers: buildHeaders(accessToken, true),
       body: JSON.stringify(payload),
+    }),
+};
+
+export const collabApi = {
+  getPresence: (accessToken, complaintId) =>
+    requestJson(`/api/collab/tickets/${encodeURIComponent(complaintId)}/presence`, {
+      headers: buildHeaders(accessToken, false),
+    }),
+  editComment: (accessToken, complaintId, commentId, message) =>
+    requestJson(
+      `/api/collab/tickets/${encodeURIComponent(complaintId)}/comments/${encodeURIComponent(commentId)}`,
+      {
+        method: "PATCH",
+        headers: buildHeaders(accessToken, true),
+        body: JSON.stringify({ message }),
+      }
+    ),
+  deleteComment: (accessToken, complaintId, commentId) =>
+    requestJson(
+      `/api/collab/tickets/${encodeURIComponent(complaintId)}/comments/${encodeURIComponent(commentId)}`,
+      {
+        method: "DELETE",
+        headers: buildHeaders(accessToken, false),
+      }
+    ),
+  toggleReaction: (accessToken, complaintId, commentId, emoji) =>
+    requestJson(
+      `/api/collab/tickets/${encodeURIComponent(complaintId)}/comments/${encodeURIComponent(commentId)}/reactions`,
+      {
+        method: "POST",
+        headers: buildHeaders(accessToken, true),
+        body: JSON.stringify({ emoji }),
+      }
+    ),
+  markRead: (accessToken, complaintId, lastCommentId) =>
+    requestJson(`/api/collab/tickets/${encodeURIComponent(complaintId)}/read`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(lastCommentId ? { lastCommentId } : {}),
+    }),
+  getWatchers: (accessToken, complaintId) =>
+    requestJson(`/api/collab/tickets/${encodeURIComponent(complaintId)}/watchers`, {
+      headers: buildHeaders(accessToken, false),
+    }),
+  watchTicket: (accessToken, complaintId, notifyOn = "all") =>
+    requestJson(`/api/collab/tickets/${encodeURIComponent(complaintId)}/watch`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify({ notifyOn }),
+    }),
+  unwatchTicket: (accessToken, complaintId) =>
+    requestJson(`/api/collab/tickets/${encodeURIComponent(complaintId)}/watch`, {
+      method: "DELETE",
+      headers: buildHeaders(accessToken, false),
+    }),
+  getMentionables: (accessToken) =>
+    requestJson("/api/collab/mentionables", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  listCannedResponses: (accessToken) =>
+    requestJson("/api/collab/canned-responses", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  createCannedResponse: (accessToken, payload) =>
+    requestJson("/api/collab/canned-responses", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  updateCannedResponse: (accessToken, shortcut, payload) =>
+    requestJson(`/api/collab/canned-responses/${encodeURIComponent(shortcut)}`, {
+      method: "PATCH",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  deleteCannedResponse: (accessToken, shortcut) =>
+    requestJson(`/api/collab/canned-responses/${encodeURIComponent(shortcut)}`, {
+      method: "DELETE",
+      headers: buildHeaders(accessToken, false),
     }),
 };
