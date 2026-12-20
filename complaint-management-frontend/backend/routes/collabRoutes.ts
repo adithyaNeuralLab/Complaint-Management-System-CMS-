@@ -481,8 +481,9 @@ router.get(
   async (req: Request, res: Response) => {
     await ensureDefaultCannedResponses();
     const isStaff = isPrivilegeStaff(req.user);
-    const filter = isStaff ? {} : { visibility: "public" };
-    const responses = await CannedResponse.find(filter).sort({ shortcut: 1 }).lean();
+    const responses = isStaff
+      ? await CannedResponse.find({}).sort({ shortcut: 1 }).lean()
+      : await CannedResponse.find({ visibility: "public" }).sort({ shortcut: 1 }).lean();
     res.json({ responses });
   }
 );
