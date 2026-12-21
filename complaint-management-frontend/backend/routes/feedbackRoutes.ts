@@ -160,13 +160,12 @@ router.post(
       ? encryptAnonymousContact(body.optionalContact)
       : "";
 
-    const assignment = await pickBalancedAssignee(category, config);
+    const assignment = await pickBalancedAssignee("", category, config);
     const slaHours =
       config.slaHoursByPriority?.[matrix.priority] ||
       (matrix.priority === "High" ? 24 : matrix.priority === "Low" ? 120 : 72);
-    const now = new Date();
     const slaDueAt = computeWorkingSlaDueDate(
-      now,
+      Date.now(),
       slaHours,
       config.workingDays || ["Mon", "Tue", "Wed", "Thu", "Fri"],
       config.holidays || []
