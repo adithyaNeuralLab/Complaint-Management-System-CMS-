@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   API_BASE_URL,
   ASSIGNEES,
@@ -9,7 +9,7 @@ import {
   summarizeLocalThread,
   translateLocalText,
 } from "../constants/complaints.js";
-import { governanceApi, triageApi } from "../services/apiClient.js";
+import { feedbackApi, governanceApi, triageApi } from "../services/apiClient.js";
 import {
   IconClock,
   IconClose,
@@ -63,8 +63,27 @@ function DetailBody({
     speed: complaint.survey?.speed || complaint.rating || 5,
     quality: complaint.survey?.quality || complaint.rating || 5,
     courtesy: complaint.survey?.courtesy || complaint.rating || 5,
+    nps: typeof complaint.survey?.nps === "number" ? complaint.survey.nps : 9,
     comment: complaint.survey?.comment || "",
   });
+  const [categoryQuestions, setCategoryQuestions] = useState([]);
+  const [categoryAnswers, setCategoryAnswers] = useState({});
+
+  useEffect(() => {
+    if (complaint.status !== "Resolved" || demoMode) return;
+    let mounted = true;
+    feedbackApi
+      .getSurveyTemplates()
+      .then((res) => {
+        if (!mounted || !res?.templates) return;
+        const list = res.templates[complaint.category] || res.templates.Default || [];
+        setCategoryQuestions(list);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [complaint.category, complaint.status, demoMode]);
 
   const canManage = Boolean(
     currentUser &&
@@ -757,10 +776,10 @@ function DetailBody({
         </div>
       )}
 
-      {/* Multi-Criteria Satisfaction Survey */}
+      {/* Multi-Criteria CSAT (1-5) + NPS (0-10) + Category-Specific Survey */}
       {complaint.status === "Resolved" && (
         <div className="detail-section survey-panel">
-          <h2 className="detail-section-title">Satisfaction Survey</h2>
+          <h2 className="detail-section-title">Satisfaction Survey (CSAT &amp; NPS)</h2>
           <div className="survey-grid">
             {[
               ["overall", "Overall"],
@@ -786,18 +805,100 @@ function DetailBody({
               </div>
             ))}
           </div>
+          <div style={{ margin: "10px 0" }}>
+            <span className="cell-sub">
+              Net Promoter Score (NPS): How likely are you to recommend campus support? (0–10)
+            </span>
+            <div className="nps-scale-row" role="group" aria-label="NPS score 0 to 10">
+              {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((val) => (
+                <button
+                  key={val}
+                  type="button"
+                  className={`nps-btn ${surveyState.nps === val ? "is-selected" : ""}`}
+                  onClick={() => setSurveyState((prev) => ({ ...prev, nps: val }))}
+                  aria-label={`NPS ${val}`}
+                >
+                  {val}
+                </button>
+              ))}
+            </div>
+          </div>
+          {categoryQuestions.length > 0 && (
+            <div className="bulletin-list" style={{ marginBottom: "8px" }}>
+              {categoryQuestions.map((q) => (
+                <label key={q.questionId} className="form-field">
+                  <span className="cell-sub">{q.prompt}</span>
+                  {q.type === "boolean" ? (
+                    <select
+                      className="inline-select"
+                      value={String(categoryAnswers[q.questionId] ?? "true")}
+                      onChange={(e) =>
+                        setCategoryAnswers((prev) => ({
+                          ...prev,
+                          [q.questionId]: e.target.value === "true",
+                        }))
+                      }
+                    >
+                      <option value="true">Yes</option>
+                      <option value="false">No</option>
+                    </select>
+                  ) : q.type === "rating" ? (
+                    <select
+                      className="inline-select"
+                      value={String(categoryAnswers[q.questionId] ?? "5")}
+                      onChange={(e) =>
+                        setCategoryAnswers((prev) => ({
+                          ...prev,
+                          [q.questionId]: Number(e.target.value),
+                        }))
+                      }
+                    >
+                      {[5, 4, 3, 2, 1].map((n) => (
+                        <option key={n} value={n}>
+                          {n} / 5
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      className="form-input form-input-sm"
+                      value={String(categoryAnswers[q.questionId] ?? "")}
+                      onChange={(e) =>
+                        setCategoryAnswers((prev) => ({
+                          ...prev,
+                          [q.questionId]: e.target.value,
+                        }))
+                      }
+                    />
+                  )}
+                </label>
+              ))}
+            </div>
+          )}
           <div className="comment-submit-row">
             <input
               type="text"
               className="form-input form-input-sm"
               value={surveyState.comment}
               onChange={(e) => setSurveyState((prev) => ({ ...prev, comment: e.target.value }))}
-              placeholder="Optional feedback on the resolution..."
+              placeholder="Optional free-text feedback on the resolution..."
             />
             <button
               type="button"
               className="btn btn-sm btn-primary"
-              onClick={() => onSubmitSurvey(complaint.complaint_id, surveyState)}
+              onClick={() =>
+                onSubmitSurvey(complaint.complaint_id, {
+                  ...surveyState,
+                  categoryResponses: categoryQuestions.map((q) => ({
+                    questionId: q.questionId,
+                    prompt: q.prompt,
+                    answer:
+                      categoryAnswers[q.questionId] ??
+                      (q.type === "boolean" ? true : q.type === "rating" ? 5 : ""),
+                  })),
+                })
+              }
             >
               Submit Survey
             </button>

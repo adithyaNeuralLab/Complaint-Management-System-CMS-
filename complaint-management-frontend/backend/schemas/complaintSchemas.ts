@@ -160,6 +160,7 @@ export const reopenComplaintSchema = {
       .trim()
       .min(5, "Please provide a reason for reopening (at least 5 characters).")
       .max(2000),
+    overrideWindow: z.boolean().optional(),
   }),
 };
 
@@ -183,6 +184,17 @@ export const surveySchema = {
     speed: z.coerce.number().min(1).max(5).optional(),
     quality: z.coerce.number().min(1).max(5).optional(),
     courtesy: z.coerce.number().min(1).max(5).optional(),
+    nps: z.coerce.number().int().min(0).max(10).optional(),
+    categoryResponses: z
+      .array(
+        z.object({
+          questionId: z.string().trim().min(1).max(60),
+          prompt: z.string().trim().min(1).max(300),
+          answer: z.union([z.string().max(1000), z.number(), z.boolean()]),
+        })
+      )
+      .max(15)
+      .optional(),
     comment: z.string().trim().max(2000).optional(),
   }),
 };

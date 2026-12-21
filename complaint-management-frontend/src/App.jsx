@@ -12,6 +12,7 @@ import { ComplaintTable } from "./components/ComplaintTable.jsx";
 import { ConfirmDialog } from "./components/ConfirmDialog.jsx";
 import { DetailDialog } from "./components/DetailDialog.jsx";
 import { EmergencySosDialog } from "./components/EmergencySosDialog.jsx";
+import { FeedbackImpactView } from "./components/FeedbackImpactView.jsx";
 import { FilterToolbar } from "./components/FilterToolbar.jsx";
 import { GovernanceHubView } from "./components/GovernanceHubView.jsx";
 import { IconAlert } from "./components/Icons.jsx";
@@ -680,6 +681,7 @@ export default function App() {
               ["ai", t("tabs.ai")],
               ...(canManage || demoMode ? [["triage", t("tabs.triage")]] : []),
               ["notifications", t("tabs.notifications", "Notifications")],
+              ["impact", t("tabs.impact", "Impact & Feedback")],
               ["governance", t("tabs.governance")],
               ...(canViewAdmin ? [["admin", t("tabs.admin")]] : []),
             ].map(([key, label]) => (
@@ -859,6 +861,15 @@ export default function App() {
         )}
         {activeView === "notifications" && (
           <NotificationCenterView
+            currentUser={currentUser}
+            accessToken={auth.accessToken}
+            demoMode={demoMode}
+            onToast={addToast}
+            t={t}
+          />
+        )}
+        {activeView === "impact" && (
+          <FeedbackImpactView
             currentUser={currentUser}
             accessToken={auth.accessToken}
             demoMode={demoMode}

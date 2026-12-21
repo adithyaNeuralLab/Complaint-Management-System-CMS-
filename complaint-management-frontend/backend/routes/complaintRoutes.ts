@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import express, { type Request, type Response } from "express";
-import { Complaint, NotificationLog, SystemConfig } from "../models";
+import { Complaint, NotificationLog, SystemConfig, User } from "../models";
 import { requireDatabase, getSystemConfig } from "../config/db";
 import { validate } from "../middleware/validate";
 import {
@@ -62,6 +62,7 @@ import {
   notifyWatchersAndMentions,
   sanitizeCommentMarkdown,
 } from "../services/collab";
+import { resolveNextEscalationTier } from "../services/feedback";
 
 const router = express.Router();
 
@@ -714,20 +715,56 @@ router.post(
       throw new ForbiddenError("Forbidden: only the reporter or staff can reopen this ticket");
     }
 
-    const { reason } = req.body as ReopenComplaintDto;
+    const { reason, overrideWindow } = req.body as ReopenComplaintDto;
+    const config = await getSystemConfig();
+    const reopenWindowDays = Number(config.reopenWindowDays ?? 14);
+
+    if (existing.resolution_date && !(isStaff && overrideWindow)) {
+      const resolvedMs = new Date(existing.resolution_date).getTime();
+      if (Number.isFinite(resolvedMs)) {
+        const ageDays = (Date.now() - resolvedMs) / (24 * 3_600_000);
+        if (ageDays > reopenWindowDays) {
+          throw new ValidationError(
+            `Reopen window expired: tickets can only be reopened within ${reopenWindowDays} days of resolution.`
+          );
+        }
+      }
+    }
+
+    // Auto-escalate one tier on reopen (Coordinator -> HOD -> Administrator -> Super Admin)
+    const users = await User.find({}).lean();
+    const currentTier = Number(existing.escalation_tier ?? 0);
+    const escalation = resolveNextEscalationTier(currentTier, existing.department, users);
+    const previousOfficer = existing.assigned_to || "Unassigned";
     const actor = req.user.name || "Student";
+    const ts = nowIso();
+
     const updated = await Complaint.findOneAndUpdate(
       { complaint_id: complaintId },
       {
-        $set: { status: "In Progress", resolution_date: null },
-        $inc: { reopen_count: 1 },
+        $set: {
+          status: "In Progress",
+          resolution_date: null,
+          escalation_tier: escalation.nextTier,
+          assigned_to: escalation.officerName,
+          assigned_user_email: escalation.officerEmail,
+        },
+        $inc: { reopen_count: 1, version: 1 },
         $push: {
+          reopen_history: {
+            reopenedBy: actor,
+            reason,
+            reopenedAt: ts,
+            previousOfficer,
+            escalatedToOfficer: escalation.officerName,
+            escalationTier: escalation.nextTier,
+          },
           history: {
-            action: "Complaint Reopened",
+            action: `Complaint Reopened & Auto-Escalated (Tier ${escalation.nextTier} · ${escalation.roleLabel})`,
             status: "In Progress",
-            note: reason,
+            note: `${reason} — Escalated from ${previousOfficer} to ${escalation.officerName}.`,
             actor,
-            timestamp: nowIso(),
+            timestamp: ts,
           },
         },
       },
@@ -740,9 +777,9 @@ router.post(
       SystemConfig,
       event: "REOPENED",
       ticketId: updated.complaint_id,
-      subject: `Complaint Reopened: ${updated.complaint_id}`,
-      message: `${actor} reopened ${updated.complaint_id}: ${reason}`,
-      recipientEmail: updated.assigned_user_email || "coord@campus.edu",
+      subject: `Complaint Reopened & Escalated (Tier ${escalation.nextTier}): ${updated.complaint_id}`,
+      message: `${actor} reopened ${updated.complaint_id} (auto-escalated from ${previousOfficer} to ${escalation.officerName}): ${reason}`,
+      recipientEmail: escalation.officerEmail || "coord@campus.edu",
       recipientRole: "Department Coordinator",
     });
 
@@ -879,8 +916,11 @@ router.post(
       throw new ForbiddenError("Forbidden: only the complaint owner can rate this resolution");
     }
 
-    const { overall, speed, quality, courtesy, comment } = req.body as SurveyDto;
+    const { overall, speed, quality, courtesy, nps, categoryResponses, comment } =
+      req.body as SurveyDto;
     const ratingVal = Math.min(5, Math.max(1, Number(overall) || 5));
+    const npsVal =
+      typeof nps === "number" && Number.isFinite(nps) ? Math.min(10, Math.max(0, Math.round(nps))) : null;
     const updated = await Complaint.findOneAndUpdate(
       { complaint_id: complaintId },
       {
@@ -891,15 +931,19 @@ router.post(
             speed: Math.min(5, Math.max(1, Number(speed) || ratingVal)),
             quality: Math.min(5, Math.max(1, Number(quality) || ratingVal)),
             courtesy: Math.min(5, Math.max(1, Number(courtesy) || ratingVal)),
+            nps: npsVal,
+            categoryResponses: Array.isArray(categoryResponses) ? categoryResponses : [],
             comment: String(comment || "").trim(),
             submittedAt: nowIso(),
+            reminderSentAt: existing.survey?.reminderSentAt || null,
+            reminderCount: existing.survey?.reminderCount || 0,
           },
         },
         $push: {
           history: {
             action: "Satisfaction Survey Submitted",
             status: "Resolved",
-            note: `Overall ${ratingVal}/5${comment ? ` — "${comment}"` : ""}`,
+            note: `CSAT ${ratingVal}/5${npsVal !== null ? ` · NPS ${npsVal}/10` : ""}${comment ? ` — "${comment}"` : ""}`,
             actor: req.user.name || "Student",
             timestamp: nowIso(),
           },

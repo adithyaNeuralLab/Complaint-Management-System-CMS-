@@ -23,6 +23,7 @@ import governanceRoutes from "./routes/governanceRoutes";
 import { router as triageRoutes } from "./routes/triageRoutes";
 import notificationSystemRoutes from "./routes/notificationSystemRoutes";
 import collabRoutes from "./routes/collabRoutes";
+import feedbackRoutes from "./routes/feedbackRoutes";
 import {
   closeNotificationQueue,
   initNotificationQueue,
@@ -241,6 +242,7 @@ app.use("/api", adminRoutes);
 app.use("/api", governanceRoutes);
 app.use("/api/triage", triageRoutes);
 app.use("/api/collab", collabRoutes);
+app.use("/api/feedback", feedbackRoutes);
 
 // SPA fallback for standalone client bundle
 if (CLIENT_DIR) {
