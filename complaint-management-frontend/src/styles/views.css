@@ -1450,3 +1450,54 @@ html.a11y-high-contrast *:focus-visible {
   color: #92400e;
   margin-bottom: 0.75rem;
 }
+
+/* Feedback, Anonymous Reporting, Recognition & "You Said, We Did" (v4.8.0) */
+.ysyd-box {
+  padding: 0.55rem 0.7rem;
+  border-radius: 8px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.85rem;
+}
+
+.ysyd-done {
+  background-color: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
+.badge-recognition {
+  display: inline-block;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  background-color: #eff6ff;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+
+.nps-scale-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.35rem;
+}
+
+.nps-btn {
+  min-width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.nps-btn.is-selected {
+  background-color: #1d4ed8;
+  border-color: #1e40af;
+  color: #ffffff;
+}

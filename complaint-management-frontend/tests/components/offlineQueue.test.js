@@ -73,6 +73,10 @@ describe("offlineQueue service & i18n translator", () => {
     expect(tKn("collab.internalNote")).toBe(TRANSLATIONS.kn.collab.internalNote);
     expect(tHi("collab.cannedResponses")).toBe(TRANSLATIONS.hi.collab.cannedResponses);
     expect(tTa("collab.editConflict")).toBe(TRANSLATIONS.ta.collab.editConflict);
+    expect(tEn("tabs.impact")).toBe("Impact & Feedback");
+    expect(tKn("impact.youSaidWeDid")).toBe(TRANSLATIONS.kn.impact.youSaidWeDid);
+    expect(tHi("impact.anonymousPortal")).toBe(TRANSLATIONS.hi.impact.anonymousPortal);
+    expect(tTa("impact.campusHero")).toBe(TRANSLATIONS.ta.impact.campusHero);
     expect(tEn("nonexistent.key", "Fallback Text")).toBe("Fallback Text");
     expect(tEn("nonexistent.key")).toBe("nonexistent.key");
   });

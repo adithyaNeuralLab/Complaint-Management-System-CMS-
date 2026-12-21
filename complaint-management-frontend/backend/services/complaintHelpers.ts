@@ -171,6 +171,10 @@ export function redactComplaintForViewer<T extends Partial<IComplaint>>(
     delete doc.parent_access_code;
   }
 
+  // Never expose anonymous token hashes or encrypted contact channels to any viewer
+  delete doc.anonymous_token_hash;
+  delete doc.anonymous_contact_encrypted;
+
   if (!isStaff) {
     delete doc.upvoted_by;
     delete doc.assigned_user_email;
