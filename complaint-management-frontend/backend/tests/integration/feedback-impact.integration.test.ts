@@ -229,7 +229,13 @@ describe("Feedback, Reopen Escalation, Truly Anonymous Reporting, Scorecards, Re
     // Sensitive hashes/encrypted contacts must NEVER appear in API response
     expect(submitRes.body.complaint.anonymous_token_hash).toBeUndefined();
     expect(submitRes.body.complaint.anonymous_contact_encrypted).toBeUndefined();
-    expect(submitRes.body.complaint.student_id).toBe("UNRECOVERABLE");
+    expect(submitRes.body.complaint.student_id).toBe("PROTECTED");
+
+    // Verify DB stores ONLY SHA-256 hash & unrecoverable identity (never plaintext token or email)
+    const dbDoc = await Complaint.findOne({ complaint_id: submitRes.body.complaint_id }).lean();
+    expect(dbDoc?.student_id).toBe("UNRECOVERABLE");
+    expect(dbDoc?.anonymous_token_hash).toMatch(/^[a-f0-9]{64}$/);
+    expect(dbDoc?.anonymous_contact_encrypted).toMatch(/^v1:/);
 
     // Replay of same CAPTCHA token is rejected (single-use nonce!)
     const replayRes = await request(app)
