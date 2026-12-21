@@ -882,7 +882,7 @@ function DetailBody({
               className="form-input form-input-sm"
               value={surveyState.comment}
               onChange={(e) => setSurveyState((prev) => ({ ...prev, comment: e.target.value }))}
-              placeholder="Optional free-text feedback on the resolution..."
+              placeholder="Optional feedback on the resolution..."
             />
             <button
               type="button"
