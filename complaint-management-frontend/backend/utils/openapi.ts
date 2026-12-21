@@ -539,6 +539,74 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:5000"): OpenApiSpec
           responses: { 201: { description: "Created canned response" }, 403: standardErrors[403], 409: standardErrors[409] },
         },
       },
+      "/api/feedback/survey-templates": {
+        get: {
+          summary: "Get configurable CSAT/NPS survey questions per category, reopen window & reminder delay",
+          responses: { 200: { description: "Survey templates & policy thresholds" } },
+        },
+        put: {
+          summary: "Update per-category survey questions, reopen window days, and reminder hours (Admin)",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Updated survey config" }, 403: standardErrors[403] },
+        },
+      },
+      "/api/feedback/survey-reminders/run": {
+        post: {
+          summary: "Run automatic CSAT/NPS survey reminder sweep for unrated resolved tickets (Admin)",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Reminder sweep summary" }, 403: standardErrors[403] },
+        },
+      },
+      "/api/feedback/anonymous/captcha": {
+        get: {
+          summary: "Generate a single-use HMAC-signed CAPTCHA challenge for zero-login anonymous submission",
+          responses: { 200: { description: "CAPTCHA question and signed challengeToken" } },
+        },
+      },
+      "/api/feedback/anonymous/submit": {
+        post: {
+          summary: "Submit a truly anonymous complaint without login (CAPTCHA + rate limit + SHA-256 token + AES-256-GCM optional contact)",
+          responses: { 201: { description: "One-time tracking token (returned once) & ticket summary" }, 400: standardErrors[400] },
+        },
+      },
+      "/api/feedback/anonymous/track/{token}": {
+        get: {
+          summary: "Track an anonymous complaint using its one-time tracking token (SHA-256 hash lookup)",
+          responses: { 200: { description: "Redacted ticket status & comments" }, 404: standardErrors[404] },
+        },
+      },
+      "/api/feedback/anonymous/reply/{token}": {
+        post: {
+          summary: "Post an anonymous follow-up comment using the one-time tracking token",
+          responses: { 201: { description: "Updated redacted ticket" }, 404: standardErrors[404] },
+        },
+      },
+      "/api/feedback/scorecards": {
+        get: {
+          summary: "Officer & department scorecards (avg resolution time, CSAT, NPS, reopen rate, SLA compliance, monthly trend & badges)",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Scorecards & recognition metrics" }, 403: standardErrors[403] },
+        },
+      },
+      "/api/feedback/recognition": {
+        get: {
+          summary: "Public opt-in Officer Leaderboard with badges & Student Campus Hero board",
+          responses: { 200: { description: "Opt-in leaderboard, Campus Heroes & current user privacy flags" } },
+        },
+      },
+      "/api/feedback/privacy": {
+        put: {
+          summary: "Update current user opt-in privacy preferences for Officer Leaderboard & Campus Hero board",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Updated privacy preferences" }, 401: standardErrors[401] },
+        },
+      },
+      "/api/feedback/you-said-we-did": {
+        get: {
+          summary: "Auto-generated public 'You said, we did' impact showcase of fixed campus issues",
+          responses: { 200: { description: "Public impact items & aggregate CSAT/NPS/resolution stats" } },
+        },
+      },
       "/api/ai/inspect-media": {
         post: {
           summary: "Image/video infrastructure defect AI inspection",

@@ -164,6 +164,10 @@ export interface IUser {
   activeSessions: ISessionEntry[];
   notificationPreferences?: INotificationPreferences;
   pushSubscriptions?: IPushSubscription[];
+  privacyPreferences?: {
+    leaderboardOptIn: boolean;
+    campusHeroOptIn: boolean;
+  };
 }
 
 export interface IHistoryEntry {
@@ -337,6 +341,27 @@ export interface ITriageRule {
   lastTestedAt?: string;
 }
 
+export interface ISurveyQuestionConfig {
+  questionId: string;
+  prompt: string;
+  type: "rating" | "boolean" | "text";
+}
+
+export interface ISurveyCategoryResponse {
+  questionId: string;
+  prompt: string;
+  answer: string | number | boolean;
+}
+
+export interface IReopenHistoryEntry {
+  reopenedBy: string;
+  reason: string;
+  reopenedAt: string;
+  previousOfficer: string;
+  escalatedToOfficer: string;
+  escalationTier: number;
+}
+
 export interface IComplaint {
   complaint_id: string;
   tracking_token: string;
@@ -425,9 +450,18 @@ export interface IComplaint {
     speed: number | null;
     quality: number | null;
     courtesy: number | null;
+    nps?: number | null;
+    categoryResponses?: ISurveyCategoryResponse[];
     comment: string;
     submittedAt: string;
+    reminderSentAt?: string | null;
+    reminderCount?: number;
   };
+  escalation_tier?: number;
+  reopen_history?: IReopenHistoryEntry[];
+  is_truly_anonymous?: boolean;
+  anonymous_token_hash?: string;
+  anonymous_contact_encrypted?: string;
   is_archived: boolean;
   archived_at: string | null;
   version?: number;
@@ -548,6 +582,9 @@ export interface ISystemConfig {
     preferredProvider?: string;
     maxContextDocs?: number;
   };
+  reopenWindowDays?: number;
+  surveyReminderAfterHours?: number;
+  surveyTemplatesByCategory?: Record<string, ISurveyQuestionConfig[]>;
 }
 
 export interface IVectorDocument {
@@ -698,6 +735,10 @@ const userSchema = new mongoose.Schema<IUser>(
         },
       ],
       default: [],
+    },
+    privacyPreferences: {
+      leaderboardOptIn: { type: Boolean, default: true },
+      campusHeroOptIn: { type: Boolean, default: true },
     },
   },
   { timestamps: true }
@@ -929,9 +970,39 @@ const complaintSchema = new mongoose.Schema<IComplaint>(
       speed: { type: Number, min: 1, max: 5, default: null },
       quality: { type: Number, min: 1, max: 5, default: null },
       courtesy: { type: Number, min: 1, max: 5, default: null },
+      nps: { type: Number, min: 0, max: 10, default: null },
+      categoryResponses: {
+        type: [
+          {
+            questionId: { type: String, required: true },
+            prompt: { type: String, required: true },
+            answer: { type: mongoose.Schema.Types.Mixed, required: true },
+          },
+        ],
+        default: [],
+      },
       comment: { type: String, default: "" },
       submittedAt: { type: String, default: "" },
+      reminderSentAt: { type: String, default: null },
+      reminderCount: { type: Number, default: 0 },
     },
+    escalation_tier: { type: Number, default: 0 },
+    reopen_history: {
+      type: [
+        {
+          reopenedBy: { type: String, required: true },
+          reason: { type: String, required: true },
+          reopenedAt: { type: String, required: true },
+          previousOfficer: { type: String, default: "" },
+          escalatedToOfficer: { type: String, default: "" },
+          escalationTier: { type: Number, default: 1 },
+        },
+      ],
+      default: [],
+    },
+    is_truly_anonymous: { type: Boolean, default: false },
+    anonymous_token_hash: { type: String, default: "", index: true },
+    anonymous_contact_encrypted: { type: String, default: "" },
     is_archived: { type: Boolean, default: false },
     archived_at: { type: String, default: null },
     version: { type: Number, default: 1 },
@@ -1146,6 +1217,9 @@ const systemConfigSchema = new mongoose.Schema<ISystemConfig>(
       preferredProvider: { type: String, default: "local" },
       maxContextDocs: { type: Number, default: 4 },
     },
+    reopenWindowDays: { type: Number, default: 14 },
+    surveyReminderAfterHours: { type: Number, default: 24 },
+    surveyTemplatesByCategory: { type: mongoose.Schema.Types.Mixed, default: undefined },
   },
   { timestamps: true }
 );

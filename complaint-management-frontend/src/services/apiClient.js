@@ -719,3 +719,55 @@ export const collabApi = {
       headers: buildHeaders(accessToken, false),
     }),
 };
+
+export const feedbackApi = {
+  getSurveyTemplates: () => requestJson("/api/feedback/survey-templates"),
+  updateSurveyTemplates: (accessToken, payload) =>
+    requestJson("/api/feedback/survey-templates", {
+      method: "PUT",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  runSurveyReminders: (accessToken, payload = {}) =>
+    requestJson("/api/feedback/survey-reminders/run", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  getAnonymousCaptcha: () => requestJson("/api/feedback/anonymous/captcha"),
+  submitAnonymous: (payload) =>
+    requestJson("/api/feedback/anonymous/submit", {
+      method: "POST",
+      headers: buildHeaders("", true),
+      body: JSON.stringify(payload),
+    }),
+  trackAnonymous: (token) =>
+    requestJson(`/api/feedback/anonymous/track/${encodeURIComponent(token)}`),
+  replyAnonymous: (token, message) =>
+    requestJson(`/api/feedback/anonymous/reply/${encodeURIComponent(token)}`, {
+      method: "POST",
+      headers: buildHeaders("", true),
+      body: JSON.stringify({ message }),
+    }),
+  getScorecards: (accessToken) =>
+    requestJson("/api/feedback/scorecards", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  getRecognition: (accessToken = "") =>
+    requestJson("/api/feedback/recognition", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  updatePrivacy: (accessToken, payload) =>
+    requestJson("/api/feedback/privacy", {
+      method: "PUT",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  getYouSaidWeDid: (category = "All", limit = 24) => {
+    const sp = new URLSearchParams();
+    if (category && category !== "All") sp.set("category", category);
+    if (limit) sp.set("limit", String(limit));
+    const qs = sp.toString();
+    return requestJson(`/api/feedback/you-said-we-did${qs ? `?${qs}` : ""}`);
+  },
+};
