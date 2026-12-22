@@ -391,8 +391,8 @@ VS Code debugging is pre-configured in [complaint-management-frontend/.vscode/la
 
 | Suite | Runner & Tools | Verified Coverage / Result | CI Gate |
 | :--- | :--- | :--- | :--- |
-| **Frontend Unit & Components** | `node:test` + Vitest 5 + RTL + jsdom | **98.03% lines** · 96.44% stmts · 96.53% funcs · 85.49% branches (11 RTL suites / 39 RTL + utils passing) | ≥ 80% lines/stmts, ≥ 75% funcs, ≥ 65% branches |
-| **Backend Unit, Integration, Socket.IO & Services** | `node:test` + Vitest 5 + Supertest + `socket.io-client` + `mongodb-memory-server` | **90.79% lines** · 86.92% stmts · 87.91% funcs · 67.39% branches (10 integration suites / 46 integration + unit passing) | ≥ 80% lines/stmts, ≥ 75% funcs, ≥ 65% branches |
+| **Frontend Unit & Components** | `node:test` + Vitest 5 + RTL + jsdom | **98.03% lines** · 96.44% stmts · 96.53% funcs · 85.49% branches (12 RTL suites / 43 RTL + utils passing) | ≥ 80% lines/stmts, ≥ 75% funcs, ≥ 65% branches |
+| **Backend Unit, Integration, Socket.IO & Services** | `node:test` + Vitest 5 + Supertest + `socket.io-client` + `mongodb-memory-server` | **89.98% lines** · 86.13% stmts · 88.33% funcs · 66.47% branches (11 integration suites / 52 integration + unit passing) | ≥ 80% lines/stmts, ≥ 75% funcs, ≥ 65% branches |
 | **E2E Golden Paths & WCAG** | Playwright (Chromium) + `@axe-core/playwright` + MongoDB 8 | **9/9 passing** (6 golden paths + 3 WCAG 2.0/2.1 A/AA audits) | 0 critical/serious axe violations |
 | **Container Build** | Docker 3-stage build | **Passing** | Image builds cleanly |
 
