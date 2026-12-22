@@ -724,6 +724,95 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:5000"): OpenApiSpec
           },
         },
       },
+      "/api/analytics/dashboard": {
+        get: {
+          summary:
+            "Enterprise analytics dashboard: MTTR/MTTA, backlog ageing, category/zone & hourly heatmaps, SLA funnel, escalation waterfall, and dept/semester cohorts",
+          responses: { 200: { description: "Enterprise dashboard payload" }, 400: standardErrors[400] },
+        },
+      },
+      "/api/analytics/forecast": {
+        get: {
+          summary:
+            "Time-series complaint volume forecast per category with seasonal decomposition, confidence bands, and staffing recommendations",
+          responses: { 200: { description: "Forecast & staffing plan" }, 400: standardErrors[400] },
+        },
+      },
+      "/api/analytics/drilldown": {
+        get: {
+          summary: "Chart slice drill-down to underlying redacted complaint records",
+          responses: { 200: { description: "Filtered drill-down ticket list" }, 400: standardErrors[400] },
+        },
+      },
+      "/api/analytics/nl-query": {
+        post: {
+          summary:
+            "Natural-language analytics converted into a safe, Zod-validated aggregation query plan (never raw LLM DB queries)",
+          responses: { 200: { description: "Validated query plan & chart series" }, 400: standardErrors[400] },
+        },
+      },
+      "/api/analytics/reports/preview": {
+        post: {
+          summary: "Run an ad-hoc Custom Report Builder query preview",
+          responses: { 200: { description: "Custom report rows" }, 400: standardErrors[400] },
+        },
+      },
+      "/api/analytics/reports": {
+        get: {
+          summary: "List shared and user-created saved custom analytics reports",
+          responses: { 200: { description: "Saved reports list" } },
+        },
+        post: {
+          summary: "Create & save a custom report with optional weekly/monthly email schedule",
+          security: [{ bearerAuth: [] }],
+          responses: { 201: { description: "Created saved report" }, 400: standardErrors[400], 403: standardErrors[403] },
+        },
+      },
+      "/api/analytics/reports/{reportId}": {
+        patch: {
+          summary: "Update a saved custom analytics report or its cron schedule",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Updated report" }, 403: standardErrors[403], 404: standardErrors[404] },
+        },
+        delete: {
+          summary: "Delete a saved custom analytics report",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Deleted report" }, 403: standardErrors[403], 404: standardErrors[404] },
+        },
+      },
+      "/api/analytics/reports/{reportId}/clone": {
+        post: {
+          summary: "Clone an existing saved custom report",
+          security: [{ bearerAuth: [] }],
+          responses: { 201: { description: "Cloned report" }, 403: standardErrors[403], 404: standardErrors[404] },
+        },
+      },
+      "/api/analytics/reports/{reportId}/run-schedule": {
+        post: {
+          summary: "Trigger immediate PDF/Excel/CSV scheduled email dispatch for a saved report",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Email delivery summary" }, 403: standardErrors[403], 404: standardErrors[404] },
+        },
+      },
+      "/api/analytics/schedules/run-due": {
+        post: {
+          summary: "Execute all due scheduled analytics reports (HOD/Admin)",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Due schedule execution summary" }, 403: standardErrors[403] },
+        },
+      },
+      "/api/analytics/grafana-dashboard": {
+        get: {
+          summary: "Download importable Grafana dashboard JSON for Campus CMS Prometheus metrics",
+          responses: { 200: { description: "Grafana schemaVersion 39 dashboard JSON" } },
+        },
+      },
+      "/metrics": {
+        get: {
+          summary: "Prometheus exposition format (/metrics) for process, HTTP, SLA, MTTR/MTTA, and complaint volume metrics",
+          responses: { 200: { description: "text/plain; version=0.0.4 metrics payload" } },
+        },
+      },
     },
   };
 }
