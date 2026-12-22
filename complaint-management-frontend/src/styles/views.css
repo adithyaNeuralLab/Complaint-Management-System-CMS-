@@ -1501,3 +1501,235 @@ html.a11y-high-contrast *:focus-visible {
   border-color: #1e40af;
   color: #ffffff;
 }
+
+/* Enterprise Analytics & BI Suite (v4.9.0) */
+.analytics-suite-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.analytics-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.analytics-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.analytics-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.analytics-filters-inline,
+.analytics-actions-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.analytics-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.75rem;
+}
+
+.analytics-kpi-card {
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.kpi-label {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.kpi-value {
+  font-size: 1.45rem;
+  font-weight: 700;
+}
+
+.kpi-sub-value {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.kpi-danger {
+  color: var(--danger);
+}
+
+.analytics-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 1rem;
+}
+
+.heatmap-chip-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.5rem;
+}
+
+.heatmap-cell-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(15, 23, 42, 0.5);
+  cursor: pointer;
+  text-align: left;
+}
+
+.heatmap-cell-title {
+  font-weight: 600;
+  font-size: 0.82rem;
+}
+
+.heatmap-cell-sub {
+  font-size: 0.74rem;
+  opacity: 0.92;
+}
+
+.hourly-heatmap-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.hourly-row {
+  display: grid;
+  grid-template-columns: 44px repeat(6, 1fr);
+  gap: 0.3rem;
+  align-items: center;
+}
+
+.hourly-day-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.hourly-cell {
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.report-builder-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.form-row-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.65rem;
+}
+
+.schedule-fieldset {
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.saved-reports-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.saved-report-item {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-subtle);
+}
+
+.nl-query-form {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.65rem;
+}
+
+.nl-query-form input {
+  flex: 1;
+}
+
+.nl-example-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.65rem;
+}
+
+.nl-result-box {
+  margin-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.nl-plan-banner {
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid #bfdbfe;
+  background-color: #eff6ff;
+  color: #1e3a8a;
+  font-size: 0.86rem;
+}
+
+.nl-token-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.45rem;
+}
+
+.prometheus-preview-box {
+  max-height: 240px;
+  overflow: auto;
+  padding: 0.75rem;
+  border-radius: 8px;
+  background-color: #0f172a;
+  color: #e2e8f0;
+  font-size: 0.76rem;
+}
+
+.drilldown-drawer {
+  padding: 1rem;
+  border-radius: 12px;
+  border: 2px solid #2563eb;
+  background-color: var(--bg-surface);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+}

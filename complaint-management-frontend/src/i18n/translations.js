@@ -136,6 +136,14 @@ export const TRANSLATIONS = {
       campusHero: "Campus Hero",
       npsQuestion: "How likely are you to recommend campus support? (0–10 NPS)",
     },
+    analytics: {
+      dashboardTab: "Executive Dashboard",
+      forecastTab: "Forecasting & Staffing",
+      builderTab: "Custom Report Builder",
+      nlTab: "Natural-Language BI",
+      complianceTab: "Compliance & Prometheus",
+      exportSnapshot: "Export Snapshot",
+    },
   },
   kn: {
     appTitle: "ಸ್ಮಾರ್ಟ್ ದೂರು ನಿರ್ವಹಣಾ ವ್ಯವಸ್ಥೆ",
@@ -273,6 +281,14 @@ export const TRANSLATIONS = {
       surveyConfig: "ಸಮೀಕ್ಷೆ ಸಂರಚನೆ ಮತ್ತು ಜ್ಞಾಪನೆಗಳು",
       campusHero: "ಕ್ಯಾಂಪಸ್ ಹೀರೋ",
       npsQuestion: "ಕ್ಯಾಂಪಸ್ ಬೆಂಬಲವನ್ನು ಶಿಫಾರಸು ಮಾಡುವ ಸಾಧ್ಯತೆ ಎಷ್ಟು? (0–10 NPS)",
+    },
+    analytics: {
+      dashboardTab: "ಕಾರ್ಯನಿರ್ವಾಹಕ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್",
+      forecastTab: "ಮುನ್ಸೂಚನೆ ಮತ್ತು ಸಿಬ್ಬಂದಿ ಯೋಜನೆ",
+      builderTab: "ಕಸ್ಟಮ್ ವರದಿ ಬಿಲ್ಡರ್",
+      nlTab: "ಸಹಜ ಭಾಷಾ ವಿಶ್ಲೇಷಣೆ",
+      complianceTab: "ಅನುಪಾಲನೆ ಮತ್ತು ಪ್ರೋಮಿಥಿಯಸ್",
+      exportSnapshot: "ಸ್ನ್ಯಾಪ್‌ಶಾಟ್ ರಫ್ತು",
     },
   },
   hi: {
@@ -412,6 +428,14 @@ export const TRANSLATIONS = {
       campusHero: "कैंपस हीरो",
       npsQuestion: "आप कैंपस सहायता की सिफारिश कितनी संभावना से करेंगे? (0–10 NPS)",
     },
+    analytics: {
+      dashboardTab: "कार्यकारी डैशबोर्ड",
+      forecastTab: "पूर्वानुमान और स्टाफिंग",
+      builderTab: "कस्टम रिपोर्ट बिल्डर",
+      nlTab: "नेचुरल-लैंग्वेज BI",
+      complianceTab: "अनुपालन और प्रोमेथियस",
+      exportSnapshot: "स्नैपशॉट निर्यात",
+    },
   },
   ta: {
     appTitle: "ஸ்மார்ட் புகார் மேலாண்மை",
@@ -549,6 +573,14 @@ export const TRANSLATIONS = {
       surveyConfig: "கருத்துக்கணிப்பு & நினைவூட்டல்கள்",
       campusHero: "வளாக நாயகர்",
       npsQuestion: "வளாக ஆதரவை பரிந்துரைக்கும் வாய்ப்பு எவ்வளவு? (0–10 NPS)",
+    },
+    analytics: {
+      dashboardTab: "நிர்வாக டாஷ்போர்டு",
+      forecastTab: "முன்னறிவிப்பு & பணியாளர் திட்டம்",
+      builderTab: "தனிப்பயன் அறிக்கை உருவாக்கி",
+      nlTab: "இயற்கை மொழி பகுப்பாய்வு",
+      complianceTab: "இணக்கம் & புரோமித்தியஸ்",
+      exportSnapshot: "ஸ்னாப்ஷாட் ஏற்றுமதி",
     },
   },
 };

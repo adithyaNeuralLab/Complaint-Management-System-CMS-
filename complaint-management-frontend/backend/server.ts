@@ -24,6 +24,12 @@ import { router as triageRoutes } from "./routes/triageRoutes";
 import notificationSystemRoutes from "./routes/notificationSystemRoutes";
 import collabRoutes from "./routes/collabRoutes";
 import feedbackRoutes from "./routes/feedbackRoutes";
+import analyticsRoutes from "./routes/analyticsRoutes";
+import {
+  renderPrometheusMetrics,
+  startScheduledReportsCron,
+  stopScheduledReportsCron,
+} from "./services/analytics";
 import {
   closeNotificationQueue,
   initNotificationQueue,
@@ -124,6 +130,7 @@ if (process.env.SKIP_AUTO_DB_CONNECT !== "true") {
   startSlaScheduler();
   initNotificationQueue();
   startDigestScheduler();
+  startScheduledReportsCron();
 }
 
 // ===============================
@@ -232,6 +239,12 @@ app.get("/api/docs", (_req: Request, res: Response) => {
   res.type("html").send(renderSwaggerHtml("/api/docs/openapi.json"));
 });
 
+app.get("/metrics", async (_req: Request, res: Response) => {
+  const payload = await renderPrometheusMetrics();
+  res.setHeader("Content-Type", "text/plain; version=0.0.4; charset=utf-8");
+  res.send(payload);
+});
+
 app.use("/api/auth", authRoutes);
 app.use("/complaints", complaintRoutes);
 app.use("/api/complaints", complaintRoutes);
@@ -243,6 +256,7 @@ app.use("/api", governanceRoutes);
 app.use("/api/triage", triageRoutes);
 app.use("/api/collab", collabRoutes);
 app.use("/api/feedback", feedbackRoutes);
+app.use("/api/analytics", analyticsRoutes);
 
 // SPA fallback for standalone client bundle
 if (CLIENT_DIR) {
@@ -252,7 +266,8 @@ if (CLIENT_DIR) {
       !req.path.startsWith("/api/") &&
       !req.path.startsWith("/complaints") &&
       !req.path.startsWith("/uploads") &&
-      !req.path.startsWith("/health")
+      !req.path.startsWith("/health") &&
+      !req.path.startsWith("/metrics")
     ) {
       res.sendFile(path.join(CLIENT_DIR, "index.html"));
       return;
@@ -275,6 +290,7 @@ export function createShutdownHandler({
   stopScheduler = () => {
     stopSlaScheduler();
     stopDigestScheduler();
+    stopScheduledReportsCron();
   },
   closeQueue = closeNotificationQueue,
   closeSocket = closeSocketServer,

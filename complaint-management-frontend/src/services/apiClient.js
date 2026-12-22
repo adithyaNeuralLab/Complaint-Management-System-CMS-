@@ -771,3 +771,87 @@ export const feedbackApi = {
     return requestJson(`/api/feedback/you-said-we-did${qs ? `?${qs}` : ""}`);
   },
 };
+
+export const analyticsApi = {
+  getDashboard: (accessToken, params = {}) => {
+    const sp = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== "" && v !== "All") sp.set(k, String(v));
+    });
+    const qs = sp.toString();
+    return requestJson(`/api/analytics/dashboard${qs ? `?${qs}` : ""}`, {
+      headers: buildHeaders(accessToken, false),
+    });
+  },
+  getForecast: (accessToken, params = {}) => {
+    const sp = new URLSearchParams();
+    if (params.category && params.category !== "All") sp.set("category", params.category);
+    if (params.horizonDays) sp.set("horizonDays", String(params.horizonDays));
+    if (params.historyDays) sp.set("historyDays", String(params.historyDays));
+    const qs = sp.toString();
+    return requestJson(`/api/analytics/forecast${qs ? `?${qs}` : ""}`, {
+      headers: buildHeaders(accessToken, false),
+    });
+  },
+  getDrilldown: (accessToken, params = {}) => {
+    const sp = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== "" && v !== "All") sp.set(k, String(v));
+    });
+    const qs = sp.toString();
+    return requestJson(`/api/analytics/drilldown${qs ? `?${qs}` : ""}`, {
+      headers: buildHeaders(accessToken, false),
+    });
+  },
+  runNlQuery: (accessToken, question) =>
+    requestJson("/api/analytics/nl-query", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify({ question }),
+    }),
+  previewReport: (accessToken, payload) =>
+    requestJson("/api/analytics/reports/preview", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  listReports: (accessToken) =>
+    requestJson("/api/analytics/reports", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  createReport: (accessToken, payload) =>
+    requestJson("/api/analytics/reports", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  updateReport: (accessToken, reportId, payload) =>
+    requestJson(`/api/analytics/reports/${encodeURIComponent(reportId)}`, {
+      method: "PATCH",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  deleteReport: (accessToken, reportId) =>
+    requestJson(`/api/analytics/reports/${encodeURIComponent(reportId)}`, {
+      method: "DELETE",
+      headers: buildHeaders(accessToken, false),
+    }),
+  cloneReport: (accessToken, reportId, payload = {}) =>
+    requestJson(`/api/analytics/reports/${encodeURIComponent(reportId)}/clone`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  runReportSchedule: (accessToken, reportId, payload = {}) =>
+    requestJson(`/api/analytics/reports/${encodeURIComponent(reportId)}/run-schedule`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  getGrafanaDashboard: () => requestJson("/api/analytics/grafana-dashboard"),
+  getPrometheusMetrics: async () => {
+    const res = await fetch(`${API_BASE_URL}/api/analytics/prometheus`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.text();
+  },
+};

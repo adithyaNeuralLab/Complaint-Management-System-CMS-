@@ -77,6 +77,10 @@ describe("offlineQueue service & i18n translator", () => {
     expect(tKn("impact.youSaidWeDid")).toBe(TRANSLATIONS.kn.impact.youSaidWeDid);
     expect(tHi("impact.anonymousPortal")).toBe(TRANSLATIONS.hi.impact.anonymousPortal);
     expect(tTa("impact.campusHero")).toBe(TRANSLATIONS.ta.impact.campusHero);
+    expect(tEn("analytics.dashboardTab")).toBe("Executive Dashboard");
+    expect(tKn("analytics.forecastTab")).toBe(TRANSLATIONS.kn.analytics.forecastTab);
+    expect(tHi("analytics.builderTab")).toBe(TRANSLATIONS.hi.analytics.builderTab);
+    expect(tTa("analytics.nlTab")).toBe(TRANSLATIONS.ta.analytics.nlTab);
     expect(tEn("nonexistent.key", "Fallback Text")).toBe("Fallback Text");
     expect(tEn("nonexistent.key")).toBe("nonexistent.key");
   });

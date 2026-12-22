@@ -27,6 +27,7 @@ RUN cd backend && npm install --omit=dev --no-audit --no-fund
 
 COPY --from=backend-builder /app/backend/dist ./backend/dist
 COPY --from=frontend-builder /app/frontend/dist ./client
+COPY monitoring ./monitoring
 ENV CLIENT_DIST_DIR=/app/client
 
 EXPOSE 5000
