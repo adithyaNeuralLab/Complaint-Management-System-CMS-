@@ -247,7 +247,7 @@ describe("AnalyticsSuiteView (Recharts Dashboard, Forecasting, Report Builder, N
 
     await waitFor(() => {
       expect(analyticsApi.runNlQuery).toHaveBeenCalled();
-      expect(screen.getByText(/Validated Query Plan:/i)).toBeTruthy();
+      expect(screen.getByText(/metric 'count' grouped by 'status'/i)).toBeTruthy();
       expect(screen.getByText("category=Hostel")).toBeTruthy();
     });
 
