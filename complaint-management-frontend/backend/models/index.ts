@@ -262,7 +262,7 @@ export type AnalyticsMetric =
 export type AnalyticsChartType = "bar" | "line" | "area" | "pie" | "table";
 
 export interface ISavedAnalyticsReport {
-  reportId: string;
+  report_id: string;
   name: string;
   description: string;
   dimension: AnalyticsDimension;
@@ -285,10 +285,14 @@ export interface ISavedAnalyticsReport {
   schedule?: {
     enabled: boolean;
     frequency: "weekly" | "monthly";
-    cronExpression: string;
+    dayOfWeek?: number;
+    dayOfMonth?: number;
+    hourUtc?: number;
+    cronExpression?: string;
     recipients: string[];
     format: "pdf" | "excel" | "csv";
-    lastRunAt?: string;
+    lastRunAt?: string | null;
+    nextRunAt?: string | null;
   };
 }
 
@@ -1543,7 +1547,7 @@ const cannedResponseSchema = new mongoose.Schema<ICannedResponse>(
 
 const savedAnalyticsReportSchema = new mongoose.Schema<ISavedAnalyticsReport>(
   {
-    reportId: { type: String, required: true, unique: true, trim: true, index: true },
+    report_id: { type: String, required: true, unique: true, trim: true, index: true },
     name: { type: String, required: true, trim: true },
     description: { type: String, default: "" },
     dimension: {
@@ -1585,10 +1589,14 @@ const savedAnalyticsReportSchema = new mongoose.Schema<ISavedAnalyticsReport>(
     schedule: {
       enabled: { type: Boolean, default: false },
       frequency: { type: String, enum: ["weekly", "monthly"], default: "weekly" },
+      dayOfWeek: { type: Number, default: 1 },
+      dayOfMonth: { type: Number, default: 1 },
+      hourUtc: { type: Number, default: 8 },
       cronExpression: { type: String, default: "0 8 * * 1" },
       recipients: { type: [String], default: [] },
       format: { type: String, enum: ["pdf", "excel", "csv"], default: "pdf" },
-      lastRunAt: { type: String, default: "" },
+      lastRunAt: { type: String, default: null },
+      nextRunAt: { type: String, default: null },
     },
   },
   { timestamps: true }
