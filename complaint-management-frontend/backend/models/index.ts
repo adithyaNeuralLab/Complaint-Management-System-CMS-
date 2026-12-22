@@ -242,6 +242,56 @@ export interface IThreadReadReceipt {
   lastCommentId?: string;
 }
 
+export type AnalyticsDimension =
+  | "category"
+  | "department"
+  | "campus_zone"
+  | "status"
+  | "priority"
+  | "assigned_to"
+  | "month";
+
+export type AnalyticsMetric =
+  | "count"
+  | "avg_resolution_hours"
+  | "avg_csat"
+  | "sla_compliance_pct"
+  | "overdue_count"
+  | "reopen_count";
+
+export type AnalyticsChartType = "bar" | "line" | "area" | "pie" | "table";
+
+export interface ISavedAnalyticsReport {
+  reportId: string;
+  name: string;
+  description: string;
+  dimension: AnalyticsDimension;
+  metric: AnalyticsMetric;
+  chartType: AnalyticsChartType;
+  filters: {
+    category?: string;
+    department?: string;
+    campus_zone?: string;
+    status?: string;
+    priority?: string;
+    isOverdue?: boolean;
+    dateFrom?: string;
+    dateTo?: string;
+  };
+  isShared: boolean;
+  createdBy: string;
+  createdByEmail: string;
+  clonedFrom?: string;
+  schedule?: {
+    enabled: boolean;
+    frequency: "weekly" | "monthly";
+    cronExpression: string;
+    recipients: string[];
+    format: "pdf" | "excel" | "csv";
+    lastRunAt?: string;
+  };
+}
+
 export interface ICannedResponse {
   shortcut: string;
   title: string;
@@ -679,6 +729,7 @@ export type NotificationTemplateDocument = HydratedDocument<INotificationTemplat
 export type NotificationDeliveryLogDocument = HydratedDocument<INotificationDeliveryLog>;
 export type NotificationDeadLetterDocument = HydratedDocument<INotificationDeadLetter>;
 export type CannedResponseDocument = HydratedDocument<ICannedResponse>;
+export type SavedAnalyticsReportDocument = HydratedDocument<ISavedAnalyticsReport>;
 
 const sessionEntrySchema = new mongoose.Schema<ISessionEntry>(
   {
@@ -1040,6 +1091,13 @@ const complaintSchema = new mongoose.Schema<IComplaint>(
   },
   { timestamps: true }
 );
+
+// Compound indexes powering analytics aggregation pipelines, heatmaps, cohorts & drill-downs
+complaintSchema.index({ is_archived: 1, status: 1, date_submitted: -1 });
+complaintSchema.index({ is_archived: 1, category: 1, campus_zone: 1 });
+complaintSchema.index({ is_archived: 1, department: 1, status: 1 });
+complaintSchema.index({ is_archived: 1, is_overdue: 1, priority: 1 });
+complaintSchema.index({ is_archived: 1, escalation_tier: 1, createdAt: -1 });
 
 const knowledgeArticleSchema = new mongoose.Schema<IKnowledgeArticle>(
   {
@@ -1483,6 +1541,59 @@ const cannedResponseSchema = new mongoose.Schema<ICannedResponse>(
   { timestamps: true }
 );
 
+const savedAnalyticsReportSchema = new mongoose.Schema<ISavedAnalyticsReport>(
+  {
+    reportId: { type: String, required: true, unique: true, trim: true, index: true },
+    name: { type: String, required: true, trim: true },
+    description: { type: String, default: "" },
+    dimension: {
+      type: String,
+      enum: ["category", "department", "campus_zone", "status", "priority", "assigned_to", "month"],
+      required: true,
+    },
+    metric: {
+      type: String,
+      enum: [
+        "count",
+        "avg_resolution_hours",
+        "avg_csat",
+        "sla_compliance_pct",
+        "overdue_count",
+        "reopen_count",
+      ],
+      default: "count",
+    },
+    chartType: {
+      type: String,
+      enum: ["bar", "line", "area", "pie", "table"],
+      default: "bar",
+    },
+    filters: {
+      category: { type: String, default: "" },
+      department: { type: String, default: "" },
+      campus_zone: { type: String, default: "" },
+      status: { type: String, default: "" },
+      priority: { type: String, default: "" },
+      isOverdue: { type: Boolean, default: undefined },
+      dateFrom: { type: String, default: "" },
+      dateTo: { type: String, default: "" },
+    },
+    isShared: { type: Boolean, default: true },
+    createdBy: { type: String, default: "System" },
+    createdByEmail: { type: String, default: "", index: true },
+    clonedFrom: { type: String, default: "" },
+    schedule: {
+      enabled: { type: Boolean, default: false },
+      frequency: { type: String, enum: ["weekly", "monthly"], default: "weekly" },
+      cronExpression: { type: String, default: "0 8 * * 1" },
+      recipients: { type: [String], default: [] },
+      format: { type: String, enum: ["pdf", "excel", "csv"], default: "pdf" },
+      lastRunAt: { type: String, default: "" },
+    },
+  },
+  { timestamps: true }
+);
+
 export const User: Model<IUser> =
   (mongoose.models.User as Model<IUser> | undefined) || mongoose.model<IUser>("User", userSchema);
 
@@ -1550,6 +1661,10 @@ export const CannedResponse: Model<ICannedResponse> =
   (mongoose.models.CannedResponse as Model<ICannedResponse> | undefined) ||
   mongoose.model<ICannedResponse>("CannedResponse", cannedResponseSchema);
 
+export const SavedAnalyticsReport: Model<ISavedAnalyticsReport> =
+  (mongoose.models.SavedAnalyticsReport as Model<ISavedAnalyticsReport> | undefined) ||
+  mongoose.model<ISavedAnalyticsReport>("SavedAnalyticsReport", savedAnalyticsReportSchema);
+
 export interface BackendModels {
   ROLES: typeof ROLES;
   User: typeof User;
@@ -1569,6 +1684,7 @@ export interface BackendModels {
   NotificationDeliveryLog: typeof NotificationDeliveryLog;
   NotificationDeadLetter: typeof NotificationDeadLetter;
   CannedResponse: typeof CannedResponse;
+  SavedAnalyticsReport: typeof SavedAnalyticsReport;
 }
 
 export const models: BackendModels = {
@@ -1590,4 +1706,5 @@ export const models: BackendModels = {
   NotificationDeliveryLog,
   NotificationDeadLetter,
   CannedResponse,
+  SavedAnalyticsReport,
 };

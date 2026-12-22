@@ -2,6 +2,7 @@ import { hashPassword } from "./utils/security";
 import type { BackendModels, IComplaint, ISystemConfig, IUser } from "./models";
 import { DEFAULT_NOTIFICATION_TEMPLATES } from "./services/notifications/templateEngine";
 import { DEFAULT_CANNED_RESPONSES } from "./services/collab/collabService";
+import { DEFAULT_SAVED_ANALYTICS_REPORTS } from "./services/analytics/scheduledReportService";
 
 function addHoursIso(dateStr: string, hours: number): string {
   const base = Date.parse(dateStr) || Date.now();
@@ -715,6 +716,7 @@ export async function ensureSeedData(
     TriageRule,
     NotificationTemplate,
     CannedResponse,
+    SavedAnalyticsReport,
   } = models;
 
   const existingConfig = await SystemConfig.findOne({ key: "default" }).lean();
@@ -980,5 +982,9 @@ export async function ensureSeedData(
 
   if (CannedResponse && (await CannedResponse.countDocuments()) === 0) {
     await CannedResponse.create(DEFAULT_CANNED_RESPONSES);
+  }
+
+  if (SavedAnalyticsReport && (await SavedAnalyticsReport.countDocuments()) === 0) {
+    await SavedAnalyticsReport.create(DEFAULT_SAVED_ANALYTICS_REPORTS);
   }
 }

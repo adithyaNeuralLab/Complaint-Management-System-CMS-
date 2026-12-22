@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdminConsole } from "./components/AdminConsole.jsx";
 import { AiPredictionPanel } from "./components/AiPredictionPanel.jsx";
-import { AnalyticsPanel } from "./components/AnalyticsPanel.jsx";
+import { AnalyticsSuiteView } from "./components/AnalyticsSuiteView.jsx";
 import { AppHeader } from "./components/AppHeader.jsx";
 import { AuthDialog } from "./components/AuthDialog.jsx";
 import { CalendarView } from "./components/CalendarView.jsx";
@@ -786,13 +786,17 @@ export default function App() {
         {activeView === "calendar" && <CalendarView complaints={scopedComplaints} onViewDetails={(c) => setDetailId(c.complaint_id)} />}
         {activeView === "map" && <CampusMapView complaints={scopedComplaints} onViewDetails={(c) => setDetailId(c.complaint_id)} />}
         {activeView === "analytics" && (
-          <AnalyticsPanel
+          <AnalyticsSuiteView
             complaints={scopedComplaints}
             assets={assets}
             budgets={budgets}
             appointments={appointments}
+            currentUser={currentUser}
+            accessToken={auth.accessToken}
             demoMode={demoMode}
+            onOpenTicket={(id) => setDetailId(id)}
             onToast={addToast}
+            t={t}
           />
         )}
         {activeView === "governance" && (
