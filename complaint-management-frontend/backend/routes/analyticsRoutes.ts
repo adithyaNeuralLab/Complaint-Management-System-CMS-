@@ -243,7 +243,7 @@ router.post(
   "/reports",
   requireDatabase,
   requireAuth,
-  requireRoles(STAFF_ANALYTICS_ROLES),
+  requireRoles(...STAFF_ANALYTICS_ROLES),
   validate({ body: createSavedReportSchema }),
   async (req: Request, res: Response) => {
     const body = req.body as CreateSavedReportDto;
@@ -288,7 +288,7 @@ router.patch(
   "/reports/:reportId",
   requireDatabase,
   requireAuth,
-  requireRoles(STAFF_ANALYTICS_ROLES),
+  requireRoles(...STAFF_ANALYTICS_ROLES),
   validate({ params: reportIdParamsSchema, body: updateSavedReportSchema }),
   async (req: Request, res: Response) => {
     const { reportId } = req.params as { reportId: string };
@@ -336,7 +336,7 @@ router.delete(
   "/reports/:reportId",
   requireDatabase,
   requireAuth,
-  requireRoles(STAFF_ANALYTICS_ROLES),
+  requireRoles(...STAFF_ANALYTICS_ROLES),
   validate({ params: reportIdParamsSchema }),
   async (req: Request, res: Response) => {
     const { reportId } = req.params as { reportId: string };
@@ -359,7 +359,7 @@ router.post(
   "/reports/:reportId/clone",
   requireDatabase,
   requireAuth,
-  requireRoles(STAFF_ANALYTICS_ROLES),
+  requireRoles(...STAFF_ANALYTICS_ROLES),
   validate({ params: reportIdParamsSchema, body: cloneReportSchema }),
   async (req: Request, res: Response) => {
     const { reportId } = req.params as { reportId: string };
@@ -406,7 +406,7 @@ router.post(
   "/reports/:reportId/run-schedule",
   requireDatabase,
   requireAuth,
-  requireRoles(ADMIN_HOD_ROLES),
+  requireRoles(...ADMIN_HOD_ROLES),
   validate({ params: reportIdParamsSchema, body: runScheduleNowSchema }),
   async (req: Request, res: Response) => {
     const { reportId } = req.params as { reportId: string };
@@ -426,7 +426,7 @@ router.post(
   "/schedules/run-due",
   requireDatabase,
   requireAuth,
-  requireRoles(ADMIN_HOD_ROLES),
+  requireRoles(...ADMIN_HOD_ROLES),
   async (_req: Request, res: Response) => {
     const deliveries = await runDueScheduledReports();
     res.json({ executedCount: deliveries.length, deliveries });

@@ -249,7 +249,7 @@ export async function runScheduledAnalyticsReport(
       const sent = await sendEmailViaSmtp({
         deliveryId,
         eventType: "digest",
-        channel: "email",
+        channel: "Email",
         recipientEmail,
         recipientName: recipientEmail,
         ticketId: report.report_id,
