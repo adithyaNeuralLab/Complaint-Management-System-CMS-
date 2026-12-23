@@ -194,7 +194,9 @@ describe("SecurityPrivacyHubView (Passkeys, DPDP/GDPR, RBAC Matrix, Audit Hash C
 
     // IP, CAPTCHA & CSP tab
     fireEvent.click(screen.getByRole("tab", { name: /IP, CAPTCHA & CSP/i }));
-    await waitFor(() => expect(screen.getByText("Content-Security-Policy-Report-Only")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getAllByText("Content-Security-Policy-Report-Only").length).toBeGreaterThanOrEqual(1)
+    );
 
     fireEvent.click(screen.getByRole("button", { name: /Save Security Controls/i }));
     await waitFor(() => expect(securityApi.updateSecuritySettings).toHaveBeenCalled());
