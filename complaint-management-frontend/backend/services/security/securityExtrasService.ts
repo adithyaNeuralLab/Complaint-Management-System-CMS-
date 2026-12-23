@@ -68,7 +68,7 @@ export async function verifyPublicFormChallenge(params: {
   if (params.captchaToken && params.captchaAnswer !== undefined) {
     const check = verifyCaptchaChallenge(params.captchaToken, params.captchaAnswer);
     return {
-      ok: check.ok,
+      ok: check.valid,
       provider: "math-captcha",
       reason: check.reason,
     };
