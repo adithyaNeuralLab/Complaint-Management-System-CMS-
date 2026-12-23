@@ -39,6 +39,13 @@ import {
   verifyTotpCode,
   type RefreshTokenClaims,
 } from "../utils/security";
+import {
+  checkPasswordBreachKAnonymity,
+  evaluateImpossibleTravel,
+  extractClientIp,
+  extractGeoFromRequest,
+  verifyPublicFormChallenge,
+} from "../services/security";
 
 function recordUserSession(user: UserDocument, req: Request): { sessionId: string; suspicious: boolean } {
   const ua = String(req.headers["user-agent"] || "Unknown Client").slice(0, 140);
@@ -76,6 +83,7 @@ function serializeUserSummary(user: UserDocument | (IUser & { _id: unknown })) {
     phone: user.phone,
     whatsapp: user.whatsapp,
     twoFactorEnabled: Boolean(user.twoFactorEnabled),
+    passkeyCount: (user.passkeys || []).length,
     ssoProvider: user.ssoProvider || "local",
   };
 }
@@ -112,8 +120,40 @@ router.post(
   requireDatabase,
   validate(registerSchema),
   async (req: Request, res: Response) => {
-    const { name, email, password, role, department, studentOrStaffId, phone, whatsapp } =
-      req.body as RegisterDto;
+    const {
+      name,
+      email,
+      password,
+      role,
+      department,
+      studentOrStaffId,
+      phone,
+      whatsapp,
+      turnstileToken,
+      captchaToken,
+      captchaAnswer,
+    } = req.body as RegisterDto;
+
+    const cfg = await getSystemConfig().catch(() => null);
+    if (cfg?.securitySettings?.captchaOnPublicForms) {
+      const challenge = await verifyPublicFormChallenge({
+        turnstileToken,
+        captchaToken,
+        captchaAnswer,
+        remoteIp: extractClientIp(req),
+      });
+      if (!challenge.ok) {
+        throw new ValidationError(challenge.reason || "CAPTCHA verification required for registration");
+      }
+    }
+
+    const breach = await checkPasswordBreachKAnonymity(password);
+    if (breach.breached && cfg?.securitySettings?.blockBreachedPasswords) {
+      throw new ValidationError(
+        `This password appeared in ${breach.breachCount.toLocaleString()} known data breaches. Please choose a stronger password.`,
+        [{ field: "body.password", message: "Password found in breach corpus (k-anonymity check)" }]
+      );
+    }
 
     const existing = await User.findOne({ email }).lean();
     if (existing) {
@@ -153,6 +193,9 @@ router.post(
     res.status(201).json({
       accessToken,
       refreshToken,
+      passwordBreachWarning: breach.breached
+        ? `Password appeared in ${breach.breachCount.toLocaleString()} known data breaches — consider rotating it.`
+        : null,
       user: {
         id: String(user._id),
         name: user.name,
@@ -227,6 +270,22 @@ router.post(
     }
 
     const sessionMeta = recordUserSession(user, req);
+    const cfg = await getSystemConfig().catch(() => null);
+    const currentGeo = extractGeoFromRequest(req);
+    const travel = evaluateImpossibleTravel(
+      user.lastLoginGeo,
+      currentGeo,
+      cfg?.securitySettings?.impossibleTravelKmh ?? 900
+    );
+    if (currentGeo) {
+      user.lastLoginGeo = currentGeo;
+    }
+    if (travel.alert) {
+      sessionMeta.suspicious = true;
+      const lastSession = user.activeSessions[user.activeSessions.length - 1];
+      if (lastSession) lastSession.suspicious = true;
+    }
+
     user.failedLoginAttempts = 0;
     user.lockUntil = null;
     const accessToken = signAccessToken(user);
@@ -238,11 +297,17 @@ router.post(
       actorId: String(user._id),
       actorEmail: user.email,
       actorRole: user.role,
-      action: sessionMeta.suspicious ? "SUSPICIOUS_LOGIN_DETECTED" : "USER_LOGIN",
+      action: travel.alert
+        ? "IMPOSSIBLE_TRAVEL_ALERT"
+        : sessionMeta.suspicious
+          ? "SUSPICIOUS_LOGIN_DETECTED"
+          : "USER_LOGIN",
       targetType: "User",
       targetId: String(user._id),
-      details: `Signed in as ${user.role} (Session ${sessionMeta.sessionId})`,
-      ip: req.ip || "",
+      details: travel.alert
+        ? `${travel.summary} (Session ${sessionMeta.sessionId})`
+        : `Signed in as ${user.role} (Session ${sessionMeta.sessionId})`,
+      ip: extractClientIp(req),
     });
 
     res.json({
@@ -250,6 +315,7 @@ router.post(
       refreshToken,
       sessionId: sessionMeta.sessionId,
       suspiciousLoginAlert: sessionMeta.suspicious,
+      impossibleTravelAlert: travel.alert ? travel : null,
       user: serializeUserSummary(user),
     });
   }

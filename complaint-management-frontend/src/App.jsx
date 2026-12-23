@@ -20,6 +20,7 @@ import { KanbanBoard } from "./components/KanbanBoard.jsx";
 import { KnowledgeBaseView } from "./components/KnowledgeBaseView.jsx";
 import { NotificationCenterView } from "./components/NotificationCenterView.jsx";
 import { ResolveDialog } from "./components/ResolveDialog.jsx";
+import { SecurityPrivacyHubView } from "./components/SecurityPrivacyHubView.jsx";
 import { StatsGrid } from "./components/StatsGrid.jsx";
 import { TicketTrackerDialog } from "./components/TicketTrackerDialog.jsx";
 import { ToastContainer } from "./components/ToastContainer.jsx";
@@ -682,6 +683,7 @@ export default function App() {
               ...(canManage || demoMode ? [["triage", t("tabs.triage")]] : []),
               ["notifications", t("tabs.notifications", "Notifications")],
               ["impact", t("tabs.impact", "Impact & Feedback")],
+              ["security", t("tabs.security", "Security & Privacy")],
               ["governance", t("tabs.governance")],
               ...(canViewAdmin ? [["admin", t("tabs.admin")]] : []),
             ].map(([key, label]) => (
@@ -795,6 +797,15 @@ export default function App() {
             accessToken={auth.accessToken}
             demoMode={demoMode}
             onOpenTicket={(id) => setDetailId(id)}
+            onToast={addToast}
+            t={t}
+          />
+        )}
+        {activeView === "security" && (
+          <SecurityPrivacyHubView
+            currentUser={currentUser}
+            accessToken={auth.accessToken}
+            demoMode={demoMode}
             onToast={addToast}
             t={t}
           />

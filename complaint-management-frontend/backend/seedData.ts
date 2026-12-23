@@ -3,6 +3,7 @@ import type { BackendModels, IComplaint, ISystemConfig, IUser } from "./models";
 import { DEFAULT_NOTIFICATION_TEMPLATES } from "./services/notifications/templateEngine";
 import { DEFAULT_CANNED_RESPONSES } from "./services/collab/collabService";
 import { DEFAULT_SAVED_ANALYTICS_REPORTS } from "./services/analytics/scheduledReportService";
+import { DEFAULT_ROLE_DEFINITIONS } from "./services/security/rbacMatrixService";
 
 function addHoursIso(dateStr: string, hours: number): string {
   const base = Date.parse(dateStr) || Date.now();
@@ -717,6 +718,7 @@ export async function ensureSeedData(
     NotificationTemplate,
     CannedResponse,
     SavedAnalyticsReport,
+    RoleDefinition,
   } = models;
 
   const existingConfig = await SystemConfig.findOne({ key: "default" }).lean();
@@ -986,5 +988,9 @@ export async function ensureSeedData(
 
   if (SavedAnalyticsReport && (await SavedAnalyticsReport.countDocuments()) === 0) {
     await SavedAnalyticsReport.create(DEFAULT_SAVED_ANALYTICS_REPORTS);
+  }
+
+  if (RoleDefinition && (await RoleDefinition.countDocuments()) === 0) {
+    await RoleDefinition.create(DEFAULT_ROLE_DEFINITIONS);
   }
 }
