@@ -421,7 +421,7 @@ function AuthBody({
                 }
               }}
             >
-              Sign in with Passkey
+              Passkey Login
             </button>
           )}
         </div>
