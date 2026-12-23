@@ -34,6 +34,9 @@ export async function resetAndSeedDatabase(): Promise<void> {
     models.NotificationDeadLetter.deleteMany({}),
     models.CannedResponse.deleteMany({}),
     models.SavedAnalyticsReport.deleteMany({}),
+    models.RoleDefinition.deleteMany({}),
+    models.ConsentRecord.deleteMany({}),
+    models.ErasureRequest.deleteMany({}),
   ]);
 
   await ensureSeedData(models, { force: true });

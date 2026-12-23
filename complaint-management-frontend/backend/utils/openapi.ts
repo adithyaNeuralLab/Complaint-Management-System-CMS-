@@ -813,6 +813,186 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:5000"): OpenApiSpec
           responses: { 200: { description: "text/plain; version=0.0.4 metrics payload" } },
         },
       },
+      "/api/security/webauthn/register/options": {
+        post: {
+          summary: "Start WebAuthn/Passkey registration ceremony (platform or security key)",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "PublicKeyCredentialCreationOptions + signed challengeToken" } },
+        },
+      },
+      "/api/security/webauthn/register/verify": {
+        post: {
+          summary: "Verify and persist a WebAuthn passkey credential",
+          security: [{ bearerAuth: [] }],
+          responses: { 201: { description: "Registered credential" }, 400: standardErrors[400] },
+        },
+      },
+      "/api/security/webauthn/credentials": {
+        get: {
+          summary: "List registered passkeys for the signed-in user",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Credential list" } },
+        },
+      },
+      "/api/security/webauthn/credentials/{credentialId}": {
+        delete: {
+          summary: "Revoke/remove a registered passkey credential",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Deleted" }, 404: standardErrors[404] },
+        },
+      },
+      "/api/security/webauthn/login/options": {
+        post: {
+          summary: "Start passwordless WebAuthn passkey login ceremony",
+          responses: { 200: { description: "PublicKeyCredentialRequestOptions" } },
+        },
+      },
+      "/api/security/webauthn/login/verify": {
+        post: {
+          summary: "Verify WebAuthn passkey assertion and issue JWT session (with impossible-travel check)",
+          responses: { 200: { description: "Authenticated session" }, 401: standardErrors[401] },
+        },
+      },
+      "/api/security/webauthn/2fa/options": {
+        post: {
+          summary: "Start WebAuthn passkey 2FA second-factor verification ceremony",
+          responses: { 200: { description: "2FA assertion challenge" } },
+        },
+      },
+      "/api/security/webauthn/2fa/verify": {
+        post: {
+          summary: "Verify WebAuthn passkey 2FA assertion",
+          responses: { 200: { description: "Verified 2FA session" }, 401: standardErrors[401] },
+        },
+      },
+      "/api/security/rbac/roles": {
+        get: {
+          summary: "List fine-grained RBAC role matrix (7 migrated system roles + custom roles)",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Role definitions & permission catalog" } },
+        },
+        post: {
+          summary: "Create custom role with granular permissions (Super Admin)",
+          security: [{ bearerAuth: [] }],
+          responses: { 201: { description: "Created role" }, 403: standardErrors[403] },
+        },
+      },
+      "/api/security/rbac/roles/{roleName}": {
+        put: {
+          summary: "Update per-permission toggles for a role (Super Admin)",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Updated role" }, 403: standardErrors[403] },
+        },
+        delete: {
+          summary: "Delete a custom role (Super Admin; built-in roles protected)",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Deleted role" }, 403: standardErrors[403] },
+        },
+      },
+      "/api/security/audit/verify": {
+        get: {
+          summary: "Cryptographically verify SHA-256 hash-chain integrity across all audit logs",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Chain integrity report (valid/tampered)" } },
+        },
+      },
+      "/api/security/encryption/status": {
+        get: {
+          summary: "Inspect AES-256-GCM field-level encryption keyring metadata & encrypted record count",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Encryption keyring status" } },
+        },
+      },
+      "/api/security/encryption/rotate": {
+        post: {
+          summary: "Rotate AES-256-GCM active key and re-encrypt stored confidential complaint & contact fields",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Rotation summary" }, 403: standardErrors[403] },
+        },
+      },
+      "/api/security/password-breach-check": {
+        post: {
+          summary: "Check password against known breaches via HIBP SHA-1 k-anonymity (only 5-char prefix transmitted)",
+          responses: { 200: { description: "Breach check result" } },
+        },
+      },
+      "/api/security/headers-review": {
+        get: {
+          summary: "Inspect active security headers, CSP report-only posture, recent violations, and IP allow/deny rules",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Security headers review" } },
+        },
+      },
+      "/api/security/settings": {
+        put: {
+          summary: "Configure IP allow/deny lists, public-form CAPTCHA/Turnstile, breach blocking, impossible travel, and CSP mode",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Updated security settings" }, 403: standardErrors[403] },
+        },
+      },
+      "/api/security/csp-report": {
+        post: {
+          summary: "Collect browser CSP violation reports (Report-Only or Enforced mode)",
+          responses: { 202: { description: "Recorded violation" } },
+        },
+      },
+      "/api/privacy/consents": {
+        get: {
+          summary: "View DPDP/GDPR consent catalog, current user state, and consent ledger",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Consent snapshot" } },
+        },
+        post: {
+          summary: "Grant or withdraw DPDP/GDPR consent for a specific processing purpose",
+          security: [{ bearerAuth: [] }],
+          responses: { 201: { description: "Recorded consent" } },
+        },
+      },
+      "/api/privacy/export-my-data": {
+        get: {
+          summary: "Download personal data portability archive (profile, consents, complaints, notifications, passkeys)",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "DPDP/GDPR JSON portability export" } },
+        },
+      },
+      "/api/privacy/erasure-requests": {
+        get: {
+          summary: "List Right to Erasure requests (own for users, all for Admin/DPO)",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Erasure request list" } },
+        },
+        post: {
+          summary: "Submit a Right to Erasure / Anonymization request for Admin/DPO approval",
+          security: [{ bearerAuth: [] }],
+          responses: { 201: { description: "Created erasure request" } },
+        },
+      },
+      "/api/privacy/erasure-requests/{requestId}/review": {
+        post: {
+          summary: "Admin/DPO approves (anonymizes PII) or rejects a Right to Erasure request",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Reviewed erasure request" }, 403: standardErrors[403] },
+        },
+      },
+      "/api/privacy/retention": {
+        get: {
+          summary: "Inspect configured DPDP/GDPR data-retention windows & auto-purge status",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Retention policy" } },
+        },
+        put: {
+          summary: "Update data-retention windows and automatic purge toggle",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Updated retention policy" }, 403: standardErrors[403] },
+        },
+      },
+      "/api/privacy/retention/run": {
+        post: {
+          summary: "Run dry-run or live data-retention purge job",
+          security: [{ bearerAuth: [] }],
+          responses: { 200: { description: "Purge summary" }, 403: standardErrors[403] },
+        },
+      },
     },
   };
 }

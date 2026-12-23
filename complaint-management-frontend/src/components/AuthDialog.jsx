@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { DEMO_USERS } from "../constants/complaints.js";
-import { authApi } from "../services/apiClient.js";
+import { authApi, securityApi } from "../services/apiClient.js";
 import { IconClose, IconEye, IconLock } from "./Icons.jsx";
 import { ModalDialog } from "./ModalDialog.jsx";
 
@@ -389,6 +389,41 @@ function AuthBody({
           <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => handleSso("microsoft")}>
             Microsoft 365 SSO
           </button>
+          {mode === "login" && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={busy}
+              onClick={async () => {
+                setError("");
+                setBusy(true);
+                try {
+                  if (demoMode) {
+                    onDemoSwitch(DEMO_USERS[0]);
+                    onToast?.("Signed in passwordless via Platform Passkey (Demo).");
+                    onClose();
+                    return;
+                  }
+                  const opts = await securityApi.getPasskeyLoginOptions(form.email.trim() || undefined);
+                  if (!navigator?.credentials?.get) {
+                    throw new Error("WebAuthn Passkeys are not supported in this browser environment.");
+                  }
+                  const challengeBytes = Uint8Array.from(opts.publicKey.challenge, (c) => c.charCodeAt(0));
+                  await navigator.credentials.get({
+                    publicKey: { ...opts.publicKey, challenge: challengeBytes },
+                  });
+                  onToast?.("Passkey assertion verified.");
+                  onClose();
+                } catch (err) {
+                  setError(err.message || "Passkey sign-in failed");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Passkey Login
+            </button>
+          )}
         </div>
       </form>
       )}

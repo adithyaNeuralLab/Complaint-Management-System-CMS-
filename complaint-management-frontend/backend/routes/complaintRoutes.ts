@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import express, { type Request, type Response } from "express";
-import { Complaint, NotificationLog, SystemConfig, User } from "../models";
+import { Complaint, NotificationLog, SystemConfig, User, type IComplaint } from "../models";
+import { encryptSensitiveComplaintData } from "../services/security";
 import { requireDatabase, getSystemConfig } from "../config/db";
 import { validate } from "../middleware/validate";
 import {
@@ -298,7 +299,7 @@ router.post(
 
     const trackingToken = `TRK-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 
-    const complaint = await Complaint.create({
+    const complaintPayload = encryptSensitiveComplaintData<Partial<IComplaint>>({
       complaint_id: finalId,
       tracking_token: trackingToken,
       reporter_user_id: req.user?.sub || "",
@@ -377,6 +378,8 @@ router.post(
       ],
       comments: [],
     });
+
+    const complaint = await Complaint.create(complaintPayload);
 
     await dispatchMultiChannelNotification({
       NotificationLog,
