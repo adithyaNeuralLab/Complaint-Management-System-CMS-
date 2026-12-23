@@ -8,6 +8,7 @@ import {
   type ISystemConfig,
 } from "../models";
 import { logger } from "../utils/logger";
+import { decryptSensitiveComplaintData } from "./security/fieldEncryptionService";
 
 export interface ViewerIdentity {
   sub?: string;
@@ -150,9 +151,10 @@ export function redactComplaintForViewer<T extends Partial<IComplaint>>(
   complaint: T & { toObject?: () => T },
   viewer?: ViewerIdentity | null
 ): T {
-  const doc = (
+  const rawDoc = (
     typeof complaint.toObject === "function" ? complaint.toObject() : { ...complaint }
   ) as T;
+  const doc = decryptSensitiveComplaintData(rawDoc);
   const isStaff = isPrivilegeStaff(viewer);
   const isAdmin = ["Administrator", "Super Administrator"].includes(viewer?.role || "");
   const isOwner = isComplaintOwner(doc, viewer);

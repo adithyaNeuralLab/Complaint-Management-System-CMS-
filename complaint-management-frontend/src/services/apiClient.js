@@ -855,3 +855,143 @@ export const analyticsApi = {
     return res.text();
   },
 };
+
+export const securityApi = {
+  listPasskeys: (accessToken) =>
+    requestJson("/api/security/webauthn/credentials", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  getPasskeyRegisterOptions: (accessToken, authenticatorAttachment) =>
+    requestJson("/api/security/webauthn/register/options", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(authenticatorAttachment ? { authenticatorAttachment } : {}),
+    }),
+  verifyPasskeyRegistration: (accessToken, payload) =>
+    requestJson("/api/security/webauthn/register/verify", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  deletePasskey: (accessToken, credentialId) =>
+    requestJson(`/api/security/webauthn/credentials/${encodeURIComponent(credentialId)}`, {
+      method: "DELETE",
+      headers: buildHeaders(accessToken, false),
+    }),
+  getPasskeyLoginOptions: (email) =>
+    requestJson("/api/security/webauthn/login/options", {
+      method: "POST",
+      headers: buildHeaders("", true),
+      body: JSON.stringify(email ? { email } : {}),
+    }),
+  verifyPasskeyLogin: (payload) =>
+    requestJson("/api/security/webauthn/login/verify", {
+      method: "POST",
+      headers: buildHeaders("", true),
+      body: JSON.stringify(payload),
+    }),
+  getRbacRoles: (accessToken) =>
+    requestJson("/api/security/rbac/roles", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  getMyPermissions: (accessToken) =>
+    requestJson("/api/security/rbac/my-permissions", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  createRole: (accessToken, payload) =>
+    requestJson("/api/security/rbac/roles", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  updateRole: (accessToken, roleName, payload) =>
+    requestJson(`/api/security/rbac/roles/${encodeURIComponent(roleName)}`, {
+      method: "PUT",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  deleteRole: (accessToken, roleName) =>
+    requestJson(`/api/security/rbac/roles/${encodeURIComponent(roleName)}`, {
+      method: "DELETE",
+      headers: buildHeaders(accessToken, false),
+    }),
+  verifyAuditChain: (accessToken) =>
+    requestJson("/api/security/audit/verify", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  getEncryptionStatus: (accessToken) =>
+    requestJson("/api/security/encryption/status", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  rotateEncryptionKey: (accessToken, payload) =>
+    requestJson("/api/security/encryption/rotate", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  checkPasswordBreach: (password) =>
+    requestJson("/api/security/password-breach-check", {
+      method: "POST",
+      headers: buildHeaders("", true),
+      body: JSON.stringify({ password }),
+    }),
+  getHeadersReview: (accessToken) =>
+    requestJson("/api/security/headers-review", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  updateSecuritySettings: (accessToken, payload) =>
+    requestJson("/api/security/settings", {
+      method: "PUT",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+};
+
+export const privacyApi = {
+  getConsents: (accessToken) =>
+    requestJson("/api/privacy/consents", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  recordConsent: (accessToken, payload) =>
+    requestJson("/api/privacy/consents", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  exportMyData: (accessToken) =>
+    requestJson("/api/privacy/export-my-data", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  listErasureRequests: (accessToken) =>
+    requestJson("/api/privacy/erasure-requests", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  requestErasure: (accessToken, reason) =>
+    requestJson("/api/privacy/erasure-requests", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify({ reason }),
+    }),
+  reviewErasure: (accessToken, requestId, decision, reviewNote = "") =>
+    requestJson(`/api/privacy/erasure-requests/${encodeURIComponent(requestId)}/review`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify({ decision, reviewNote }),
+    }),
+  getRetention: (accessToken) =>
+    requestJson("/api/privacy/retention", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  updateRetention: (accessToken, payload) =>
+    requestJson("/api/privacy/retention", {
+      method: "PUT",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  runRetentionPurge: (accessToken, payload) =>
+    requestJson("/api/privacy/retention/run", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+};

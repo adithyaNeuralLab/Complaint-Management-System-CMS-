@@ -1,4 +1,34 @@
+import crypto from "crypto";
 import mongoose, { type HydratedDocument, type Model, type Types } from "mongoose";
+
+export const AUDIT_GENESIS_HASH = "0".repeat(64);
+
+export function computeAuditEntryHash(entry: {
+  seq: number;
+  prevHash: string;
+  actorId: string;
+  actorEmail: string;
+  actorRole: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  details: string;
+  ip: string;
+}): string {
+  const canonical = JSON.stringify([
+    entry.seq,
+    entry.prevHash,
+    entry.actorId || "anonymous",
+    entry.actorEmail || "",
+    entry.actorRole || "Guest",
+    entry.action,
+    entry.targetType || "System",
+    entry.targetId || "",
+    entry.details || "",
+    entry.ip || "",
+  ]);
+  return crypto.createHash("sha256").update(canonical).digest("hex");
+}
 
 export const ROLES = [
   "Student",
@@ -135,11 +165,32 @@ export interface ISessionEntry {
   suspicious: boolean;
 }
 
+export interface IWebAuthnCredential {
+  credentialId: string;
+  publicKeyPem: string;
+  algorithm: "ES256" | "RS256";
+  counter: number;
+  deviceName: string;
+  authenticatorType: "platform" | "cross-platform";
+  transports: string[];
+  createdAt: string;
+  lastUsedAt?: string | null;
+}
+
+export interface ILoginGeo {
+  lat: number;
+  lon: number;
+  city: string;
+  country: string;
+  ip: string;
+  timestamp: string;
+}
+
 export interface IUser {
   name: string;
   email: string;
   passwordHash: string;
-  role: Role;
+  role: Role | string;
   department: string;
   campusId: string;
   studentOrStaffId: string;
@@ -161,6 +212,10 @@ export interface IUser {
   twoFactorEnabled: boolean;
   twoFactorSecret: string;
   twoFactorBackupCodes: string[];
+  passkeys?: IWebAuthnCredential[];
+  lastLoginGeo?: ILoginGeo | null;
+  isAnonymized?: boolean;
+  anonymizedAt?: string | null;
   activeSessions: ISessionEntry[];
   notificationPreferences?: INotificationPreferences;
   pushSubscriptions?: IPushSubscription[];
@@ -516,6 +571,8 @@ export interface IComplaint {
   is_truly_anonymous?: boolean;
   anonymous_token_hash?: string;
   anonymous_contact_encrypted?: string;
+  encrypted_fields?: string[];
+  encryption_key_id?: string;
   is_archived: boolean;
   archived_at: string | null;
   version?: number;
@@ -551,6 +608,9 @@ export interface INotificationLog {
 }
 
 export interface IAuditLog {
+  seq?: number;
+  prevHash?: string;
+  entryHash?: string;
   actorId: string;
   actorEmail: string;
   actorRole: string;
@@ -559,6 +619,49 @@ export interface IAuditLog {
   targetId: string;
   details: string;
   ip: string;
+}
+
+export interface IRoleDefinition {
+  name: string;
+  description: string;
+  isSystem: boolean;
+  permissions: string[];
+  updatedBy?: string;
+}
+
+export type ConsentPurpose =
+  | "grievance_processing"
+  | "notifications"
+  | "ai_assistance"
+  | "analytics_anonymized"
+  | "parent_portal"
+  | "marketing_notices";
+
+export interface IConsentRecord {
+  consentId: string;
+  userId: string;
+  userEmail: string;
+  purpose: ConsentPurpose;
+  version: string;
+  lawfulBasis: "consent" | "legal_obligation" | "public_interest" | "legitimate_interest";
+  granted: boolean;
+  ip?: string;
+  userAgent?: string;
+  recordedAt: string;
+}
+
+export interface IErasureRequest {
+  requestId: string;
+  userId: string;
+  userEmail: string;
+  userName: string;
+  reason: string;
+  status: "Pending" | "Approved" | "Rejected" | "Completed";
+  requestedAt: string;
+  reviewedBy?: string;
+  reviewedAt?: string | null;
+  reviewNote?: string;
+  anonymizedRecordsCount?: number;
 }
 
 export interface IDepartmentSpec {
@@ -639,6 +742,23 @@ export interface ISystemConfig {
   reopenWindowDays?: number;
   surveyReminderAfterHours?: number;
   surveyTemplatesByCategory?: Record<string, ISurveyQuestionConfig[]>;
+  securitySettings?: {
+    captchaOnPublicForms: boolean;
+    turnstileSiteKey?: string;
+    ipAllowList: string[];
+    ipDenyList: string[];
+    blockBreachedPasswords: boolean;
+    impossibleTravelKmh: number;
+    cspReportOnly: boolean;
+  };
+  privacySettings?: {
+    retentionDaysResolved: number;
+    retentionDaysAuditLogs: number;
+    retentionDaysNotifications: number;
+    autoPurgeEnabled: boolean;
+    dpoEmail: string;
+    lastPurgeAt?: string | null;
+  };
 }
 
 export interface IVectorDocument {
@@ -734,6 +854,9 @@ export type NotificationDeliveryLogDocument = HydratedDocument<INotificationDeli
 export type NotificationDeadLetterDocument = HydratedDocument<INotificationDeadLetter>;
 export type CannedResponseDocument = HydratedDocument<ICannedResponse>;
 export type SavedAnalyticsReportDocument = HydratedDocument<ISavedAnalyticsReport>;
+export type RoleDefinitionDocument = HydratedDocument<IRoleDefinition>;
+export type ConsentRecordDocument = HydratedDocument<IConsentRecord>;
+export type ErasureRequestDocument = HydratedDocument<IErasureRequest>;
 
 const sessionEntrySchema = new mongoose.Schema<ISessionEntry>(
   {
@@ -753,7 +876,7 @@ const userSchema = new mongoose.Schema<IUser>(
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true },
-    role: { type: String, enum: ROLES, default: "Student" },
+    role: { type: String, default: "Student", trim: true },
     department: { type: String, default: "General" },
     campusId: { type: String, default: "MAIN-BLR" },
     studentOrStaffId: { type: String, default: "" },
@@ -775,6 +898,39 @@ const userSchema = new mongoose.Schema<IUser>(
     twoFactorEnabled: { type: Boolean, default: false },
     twoFactorSecret: { type: String, default: "" },
     twoFactorBackupCodes: { type: [String], default: [] },
+    passkeys: {
+      type: [
+        {
+          credentialId: { type: String, required: true },
+          publicKeyPem: { type: String, required: true },
+          algorithm: { type: String, enum: ["ES256", "RS256"], default: "ES256" },
+          counter: { type: Number, default: 0 },
+          deviceName: { type: String, default: "Passkey" },
+          authenticatorType: {
+            type: String,
+            enum: ["platform", "cross-platform"],
+            default: "platform",
+          },
+          transports: { type: [String], default: ["internal"] },
+          createdAt: { type: String, default: () => new Date().toISOString() },
+          lastUsedAt: { type: String, default: null },
+        },
+      ],
+      default: [],
+    },
+    lastLoginGeo: {
+      type: {
+        lat: { type: Number, required: true },
+        lon: { type: Number, required: true },
+        city: { type: String, default: "" },
+        country: { type: String, default: "" },
+        ip: { type: String, default: "" },
+        timestamp: { type: String, required: true },
+      },
+      default: null,
+    },
+    isAnonymized: { type: Boolean, default: false },
+    anonymizedAt: { type: String, default: null },
     activeSessions: { type: [sessionEntrySchema], default: [] },
     notificationPreferences: { type: mongoose.Schema.Types.Mixed, default: undefined },
     pushSubscriptions: {
@@ -918,6 +1074,8 @@ const complaintSchema = new mongoose.Schema<IComplaint>(
     is_emergency: { type: Boolean, default: false },
     sos_type: { type: String, default: "" },
     is_confidential: { type: Boolean, default: false },
+    encrypted_fields: { type: [String], default: [] },
+    encryption_key_id: { type: String, default: "" },
     campusId: { type: String, default: "MAIN-BLR" },
     parent_consent_enabled: { type: Boolean, default: false },
     parent_access_code: { type: String, default: "" },
@@ -1140,6 +1298,9 @@ const notificationLogSchema = new mongoose.Schema<INotificationLog>(
 
 const auditLogSchema = new mongoose.Schema<IAuditLog>(
   {
+    seq: { type: Number, index: true },
+    prevHash: { type: String, default: AUDIT_GENESIS_HASH },
+    entryHash: { type: String, index: true },
     actorId: { type: String, default: "anonymous" },
     actorEmail: { type: String, default: "" },
     actorRole: { type: String, default: "Guest" },
@@ -1148,6 +1309,95 @@ const auditLogSchema = new mongoose.Schema<IAuditLog>(
     targetId: { type: String, default: "" },
     details: { type: String, default: "" },
     ip: { type: String, default: "" },
+  },
+  { timestamps: true }
+);
+
+auditLogSchema.pre("save", async function computeAuditChain() {
+  if (!this.isNew && this.entryHash) return;
+  const AuditModel = this.constructor as Model<IAuditLog>;
+  const latest = await AuditModel.findOne({ seq: { $exists: true } })
+    .sort({ seq: -1 })
+    .select({ seq: 1, entryHash: 1 })
+    .lean();
+  const nextSeq = (latest?.seq || 0) + 1;
+  const prevHash = latest?.entryHash || AUDIT_GENESIS_HASH;
+  this.seq = nextSeq;
+  this.prevHash = prevHash;
+  this.entryHash = computeAuditEntryHash({
+    seq: nextSeq,
+    prevHash,
+    actorId: this.actorId || "anonymous",
+    actorEmail: this.actorEmail || "",
+    actorRole: this.actorRole || "Guest",
+    action: this.action,
+    targetType: this.targetType || "System",
+    targetId: this.targetId || "",
+    details: this.details || "",
+    ip: this.ip || "",
+  });
+});
+
+const roleDefinitionSchema = new mongoose.Schema<IRoleDefinition>(
+  {
+    name: { type: String, required: true, unique: true, trim: true, index: true },
+    description: { type: String, default: "" },
+    isSystem: { type: Boolean, default: false },
+    permissions: { type: [String], default: [] },
+    updatedBy: { type: String, default: "System" },
+  },
+  { timestamps: true }
+);
+
+const consentRecordSchema = new mongoose.Schema<IConsentRecord>(
+  {
+    consentId: { type: String, required: true, unique: true, index: true },
+    userId: { type: String, required: true, index: true },
+    userEmail: { type: String, required: true, index: true },
+    purpose: {
+      type: String,
+      enum: [
+        "grievance_processing",
+        "notifications",
+        "ai_assistance",
+        "analytics_anonymized",
+        "parent_portal",
+        "marketing_notices",
+      ],
+      required: true,
+    },
+    version: { type: String, default: "1.0" },
+    lawfulBasis: {
+      type: String,
+      enum: ["consent", "legal_obligation", "public_interest", "legitimate_interest"],
+      default: "consent",
+    },
+    granted: { type: Boolean, required: true },
+    ip: { type: String, default: "" },
+    userAgent: { type: String, default: "" },
+    recordedAt: { type: String, default: () => new Date().toISOString() },
+  },
+  { timestamps: true }
+);
+
+const erasureRequestSchema = new mongoose.Schema<IErasureRequest>(
+  {
+    requestId: { type: String, required: true, unique: true, index: true },
+    userId: { type: String, required: true, index: true },
+    userEmail: { type: String, required: true },
+    userName: { type: String, default: "" },
+    reason: { type: String, default: "" },
+    status: {
+      type: String,
+      enum: ["Pending", "Approved", "Rejected", "Completed"],
+      default: "Pending",
+      index: true,
+    },
+    requestedAt: { type: String, default: () => new Date().toISOString() },
+    reviewedBy: { type: String, default: "" },
+    reviewedAt: { type: String, default: null },
+    reviewNote: { type: String, default: "" },
+    anonymizedRecordsCount: { type: Number, default: 0 },
   },
   { timestamps: true }
 );
@@ -1282,6 +1532,23 @@ const systemConfigSchema = new mongoose.Schema<ISystemConfig>(
     reopenWindowDays: { type: Number, default: 14 },
     surveyReminderAfterHours: { type: Number, default: 24 },
     surveyTemplatesByCategory: { type: mongoose.Schema.Types.Mixed, default: undefined },
+    securitySettings: {
+      captchaOnPublicForms: { type: Boolean, default: false },
+      turnstileSiteKey: { type: String, default: "" },
+      ipAllowList: { type: [String], default: [] },
+      ipDenyList: { type: [String], default: [] },
+      blockBreachedPasswords: { type: Boolean, default: false },
+      impossibleTravelKmh: { type: Number, default: 900 },
+      cspReportOnly: { type: Boolean, default: false },
+    },
+    privacySettings: {
+      retentionDaysResolved: { type: Number, default: 365 },
+      retentionDaysAuditLogs: { type: Number, default: 730 },
+      retentionDaysNotifications: { type: Number, default: 180 },
+      autoPurgeEnabled: { type: Boolean, default: false },
+      dpoEmail: { type: String, default: "dpo@campus.edu" },
+      lastPurgeAt: { type: String, default: null },
+    },
   },
   { timestamps: true }
 );
@@ -1673,6 +1940,18 @@ export const SavedAnalyticsReport: Model<ISavedAnalyticsReport> =
   (mongoose.models.SavedAnalyticsReport as Model<ISavedAnalyticsReport> | undefined) ||
   mongoose.model<ISavedAnalyticsReport>("SavedAnalyticsReport", savedAnalyticsReportSchema);
 
+export const RoleDefinition: Model<IRoleDefinition> =
+  (mongoose.models.RoleDefinition as Model<IRoleDefinition> | undefined) ||
+  mongoose.model<IRoleDefinition>("RoleDefinition", roleDefinitionSchema);
+
+export const ConsentRecord: Model<IConsentRecord> =
+  (mongoose.models.ConsentRecord as Model<IConsentRecord> | undefined) ||
+  mongoose.model<IConsentRecord>("ConsentRecord", consentRecordSchema);
+
+export const ErasureRequest: Model<IErasureRequest> =
+  (mongoose.models.ErasureRequest as Model<IErasureRequest> | undefined) ||
+  mongoose.model<IErasureRequest>("ErasureRequest", erasureRequestSchema);
+
 export interface BackendModels {
   ROLES: typeof ROLES;
   User: typeof User;
@@ -1693,6 +1972,9 @@ export interface BackendModels {
   NotificationDeadLetter: typeof NotificationDeadLetter;
   CannedResponse: typeof CannedResponse;
   SavedAnalyticsReport: typeof SavedAnalyticsReport;
+  RoleDefinition: typeof RoleDefinition;
+  ConsentRecord: typeof ConsentRecord;
+  ErasureRequest: typeof ErasureRequest;
 }
 
 export const models: BackendModels = {
@@ -1715,4 +1997,7 @@ export const models: BackendModels = {
   NotificationDeadLetter,
   CannedResponse,
   SavedAnalyticsReport,
+  RoleDefinition,
+  ConsentRecord,
+  ErasureRequest,
 };

@@ -25,11 +25,19 @@ import notificationSystemRoutes from "./routes/notificationSystemRoutes";
 import collabRoutes from "./routes/collabRoutes";
 import feedbackRoutes from "./routes/feedbackRoutes";
 import analyticsRoutes from "./routes/analyticsRoutes";
+import securityRoutes from "./routes/securityRoutes";
+import privacyRoutes from "./routes/privacyRoutes";
 import {
   renderPrometheusMetrics,
   startScheduledReportsCron,
   stopScheduledReportsCron,
 } from "./services/analytics";
+import {
+  ipAccessControlMiddleware,
+  securityHeadersAndCspMiddleware,
+  startRetentionPurgeCron,
+  stopRetentionPurgeCron,
+} from "./services/security";
 import {
   closeNotificationQueue,
   initNotificationQueue,
@@ -67,14 +75,7 @@ let httpServer: Server | null = null;
 
 app.disable("x-powered-by");
 
-app.use((_req: Request, res: Response, next: NextFunction) => {
-  res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("X-Frame-Options", "DENY");
-  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-  res.setHeader("Permissions-Policy", "geolocation=(), camera=(), microphone=()");
-  res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
-  next();
-});
+app.use(securityHeadersAndCspMiddleware);
 
 app.use(requestLoggerMiddleware);
 
@@ -102,6 +103,7 @@ app.use(
 );
 app.use(express.json({ limit: "2mb" }));
 app.use(opsMetricsMiddleware);
+app.use(ipAccessControlMiddleware);
 app.use(sanitizeMiddleware);
 app.use(
   createRateLimiter({
@@ -131,6 +133,7 @@ if (process.env.SKIP_AUTO_DB_CONNECT !== "true") {
   initNotificationQueue();
   startDigestScheduler();
   startScheduledReportsCron();
+  startRetentionPurgeCron();
 }
 
 // ===============================
@@ -257,6 +260,8 @@ app.use("/api/triage", triageRoutes);
 app.use("/api/collab", collabRoutes);
 app.use("/api/feedback", feedbackRoutes);
 app.use("/api/analytics", analyticsRoutes);
+app.use("/api/security", securityRoutes);
+app.use("/api/privacy", privacyRoutes);
 
 // SPA fallback for standalone client bundle
 if (CLIENT_DIR) {
@@ -291,6 +296,7 @@ export function createShutdownHandler({
     stopSlaScheduler();
     stopDigestScheduler();
     stopScheduledReportsCron();
+    stopRetentionPurgeCron();
   },
   closeQueue = closeNotificationQueue,
   closeSocket = closeSocketServer,

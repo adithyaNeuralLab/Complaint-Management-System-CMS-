@@ -24,6 +24,9 @@ export const registerSchema = {
     studentOrStaffId: z.string().trim().max(64).optional(),
     phone: z.string().trim().max(32).optional(),
     whatsapp: z.string().trim().max(32).optional(),
+    turnstileToken: z.string().trim().max(2048).optional(),
+    captchaToken: z.string().trim().max(2048).optional(),
+    captchaAnswer: z.union([z.number(), z.string()]).optional(),
   }),
 };
 
