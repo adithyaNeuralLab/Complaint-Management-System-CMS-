@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { campusServicesApi, uploadsApi } from "../services/apiClient.js";
+import { campusServicesApi } from "../services/apiClient.js";
 
 export function CampusServicesHubView({
   currentUser,
@@ -388,7 +388,7 @@ export function CampusServicesHubView({
     const file = e.target.files?.[0];
     if (!file || demoMode) return;
     try {
-      const uploaded = await uploadsApi.uploadFile(accessToken, file);
+      const uploaded = await campusServicesApi.uploadPhoto(accessToken, file);
       setLfForm((p) => ({ ...p, photoUrl: uploaded.url || "" }));
       onToast?.("Uploaded item photo.");
     } catch (err) {

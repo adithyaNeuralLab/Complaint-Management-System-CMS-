@@ -1101,6 +1101,18 @@ export const campusServicesApi = {
       body: JSON.stringify(payload),
     }),
   // Lost & Found
+  uploadPhoto: async (accessToken, file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await fetch(`${API_BASE_URL}/api/upload`, {
+      method: "POST",
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+      body: fd,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+    return data;
+  },
   listLostFound: () => requestJson("/api/campus-services/lost-found"),
   createLostFound: (accessToken, payload) =>
     requestJson("/api/campus-services/lost-found", {
