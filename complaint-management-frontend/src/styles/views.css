@@ -1769,3 +1769,29 @@ html.a11y-high-contrast *:focus-visible {
 .rbac-matrix-table td:first-child {
   text-align: left;
 }
+
+/* Unified Campus Services Hub (v4.11.0) */
+.campus-services-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.statutory-banner {
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  border: 1px solid #f59e0b;
+  background-color: #fffbeb;
+  color: #92400e;
+  font-size: 0.86rem;
+}
+
+.ai-match-chip {
+  margin-top: 0.35rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 8px;
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+  font-size: 0.78rem;
+}

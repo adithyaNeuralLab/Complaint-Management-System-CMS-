@@ -34,6 +34,16 @@ export const PERMISSIONS_CATALOG: PermissionMeta[] = [
   { key: "privacy.run_retention", group: "Privacy (DPDP/GDPR)", label: "Run Data Retention Purge", description: "Configure retention windows and execute automatic purge jobs" },
   { key: "security.manage_rbac", group: "Security & Audit", label: "Manage Permission Matrix", description: "Create custom roles and edit per-permission toggles (Super Admin)" },
   { key: "security.rotate_keys", group: "Security & Audit", label: "Rotate Encryption Keys", description: "Rotate AES-256-GCM field-level encryption keys and IP/CSP rules" },
+  { key: "hostel.manage", group: "Campus Services", label: "Manage Hostel Rooms", description: "Manage hostel block/room registry and approve room-change requests" },
+  { key: "hostel.approve_pass", group: "Campus Services", label: "Approve Leave/Night-Out Passes", description: "Approve or reject night-out & home leave passes with parent alerts" },
+  { key: "hostel.log_visitor", group: "Campus Services", label: "Log Hostel Visitors", description: "Record visitor check-in and check-out entries" },
+  { key: "mess.manage", group: "Campus Services", label: "Manage Mess & Hygiene", description: "Update weekly mess menus and submit hygiene inspection checklists" },
+  { key: "transport.manage", group: "Campus Services", label: "Manage Bus Routes", description: "Create/update campus shuttle routes and schedules" },
+  { key: "lostfound.verify_claim", group: "Campus Services", label: "Verify Lost & Found Claims", description: "Verify ownership proof, approve returns, and run item expiry" },
+  { key: "statutory.view_cases", group: "Statutory Cells", label: "View Anti-Ragging/ICC/SC-ST Cases", description: "Strictly restricted access to confidential statutory committee cases" },
+  { key: "statutory.manage_cases", group: "Statutory Cells", label: "Manage Statutory Hearings", description: "Update inquiry stages, hearing notes, and mandatory timeline actions" },
+  { key: "statutory.evidence_vault", group: "Statutory Cells", label: "Access Statutory Evidence Vault", description: "Upload and inspect SHA-256 verified encrypted statutory evidence" },
+  { key: "statutory.compliance_report", group: "Statutory Cells", label: "Generate Statutory Reports", description: "Generate UGC Anti-Ragging, POSH ICC, and SC-ST periodic compliance reports" },
 ];
 
 export const ALL_PERMISSION_KEYS = PERMISSIONS_CATALOG.map((p) => p.key);
@@ -76,6 +86,42 @@ export const DEFAULT_ROLE_DEFINITIONS: IRoleDefinition[] = [
       "report.export",
       "budget.view",
       "governance.manage",
+      "mess.manage",
+      "transport.manage",
+      "lostfound.verify_claim",
+    ],
+    updatedBy: "System Migration",
+  },
+  {
+    name: "Warden",
+    description: "Hostel Warden — manages hostel rooms, room-change requests, visitor logs, leave/night-out passes with parent alerts, and Lost & Found claims.",
+    isSystem: true,
+    permissions: [
+      "complaint.create",
+      "complaint.view_own",
+      "complaint.view_dept",
+      "complaint.resolve",
+      "complaint.internal_notes",
+      "report.view",
+      "hostel.manage",
+      "hostel.approve_pass",
+      "hostel.log_visitor",
+      "mess.manage",
+      "lostfound.verify_claim",
+    ],
+    updatedBy: "System Migration",
+  },
+  {
+    name: "Statutory Committee",
+    description: "Dedicated Anti-Ragging / ICC (POSH) / SC-ST Cell Member — strictly isolated confidential case management, evidence vault, mandatory timelines & compliance reports.",
+    isSystem: true,
+    permissions: [
+      "complaint.view_own",
+      "report.view",
+      "statutory.view_cases",
+      "statutory.manage_cases",
+      "statutory.evidence_vault",
+      "statutory.compliance_report",
     ],
     updatedBy: "System Migration",
   },
@@ -105,9 +151,15 @@ export const DEFAULT_ROLE_DEFINITIONS: IRoleDefinition[] = [
   },
   {
     name: "Administrator",
-    description: "Campus Administrator — full grievance, privacy, audit, notification, and operational control.",
+    description: "Campus Administrator — full grievance, privacy, audit, notification, and operational control (isolated from Statutory Cell evidence vault).",
     isSystem: true,
-    permissions: ALL_PERMISSION_KEYS.filter((k) => k !== "security.manage_rbac"),
+    permissions: ALL_PERMISSION_KEYS.filter(
+      (k) =>
+        k !== "security.manage_rbac" &&
+        k !== "statutory.view_cases" &&
+        k !== "statutory.manage_cases" &&
+        k !== "statutory.evidence_vault"
+    ),
     updatedBy: "System Migration",
   },
   {

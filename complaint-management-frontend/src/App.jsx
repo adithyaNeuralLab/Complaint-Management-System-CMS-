@@ -6,6 +6,7 @@ import { AppHeader } from "./components/AppHeader.jsx";
 import { AuthDialog } from "./components/AuthDialog.jsx";
 import { CalendarView } from "./components/CalendarView.jsx";
 import { CampusMapView } from "./components/CampusMapView.jsx";
+import { CampusServicesHubView } from "./components/CampusServicesHubView.jsx";
 import { ChatbotWidget } from "./components/ChatbotWidget.jsx";
 import { ComplaintFormDialog } from "./components/ComplaintFormDialog.jsx";
 import { ComplaintTable } from "./components/ComplaintTable.jsx";
@@ -683,6 +684,7 @@ export default function App() {
               ...(canManage || demoMode ? [["triage", t("tabs.triage")]] : []),
               ["notifications", t("tabs.notifications", "Notifications")],
               ["impact", t("tabs.impact", "Impact & Feedback")],
+              ["services", t("tabs.services", "Campus Services")],
               ["security", t("tabs.security", "Security & Privacy")],
               ["governance", t("tabs.governance")],
               ...(canViewAdmin ? [["admin", t("tabs.admin")]] : []),
@@ -797,6 +799,15 @@ export default function App() {
             accessToken={auth.accessToken}
             demoMode={demoMode}
             onOpenTicket={(id) => setDetailId(id)}
+            onToast={addToast}
+            t={t}
+          />
+        )}
+        {activeView === "services" && (
+          <CampusServicesHubView
+            currentUser={currentUser}
+            accessToken={auth.accessToken}
+            demoMode={demoMode}
             onToast={addToast}
             t={t}
           />

@@ -993,6 +993,83 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:5000"): OpenApiSpec
           responses: { 200: { description: "Purge summary" }, 403: standardErrors[403] },
         },
       },
+      "/api/campus-services/search": {
+        get: {
+          summary: "Unified cross-module search across Hostel, Mess, Transport, Lost & Found, and (for Statutory Committee) Statutory Cells",
+          responses: { 200: { description: "Cross-module search hits" } },
+        },
+      },
+      "/api/campus-services/hostel/rooms": {
+        get: { summary: "List hostel block & room registry", responses: { 200: { description: "Hostel rooms" } } },
+        post: { summary: "Add hostel room (Warden/Admin)", security: [{ bearerAuth: [] }], responses: { 201: { description: "Created room" } } },
+      },
+      "/api/campus-services/hostel/rooms/{roomCode}/maintenance": {
+        post: { summary: "Create maintenance complaint linked to a hostel room", security: [{ bearerAuth: [] }], responses: { 201: { description: "Linked complaint" } } },
+      },
+      "/api/campus-services/hostel/room-changes": {
+        get: { summary: "List hostel room-change requests", security: [{ bearerAuth: [] }], responses: { 200: { description: "Requests" } } },
+        post: { summary: "Submit room-change request", security: [{ bearerAuth: [] }], responses: { 201: { description: "Created request" } } },
+      },
+      "/api/campus-services/hostel/visitors": {
+        get: { summary: "List hostel visitor log", security: [{ bearerAuth: [] }], responses: { 200: { description: "Visitor log" } } },
+        post: { summary: "Log visitor check-in (Warden)", security: [{ bearerAuth: [] }], responses: { 201: { description: "Visitor logged" } } },
+      },
+      "/api/campus-services/hostel/leave-passes": {
+        get: { summary: "List night-out / home leave passes", security: [{ bearerAuth: [] }], responses: { 200: { description: "Leave passes" } } },
+        post: { summary: "Request night-out/leave pass with automatic parent notification", security: [{ bearerAuth: [] }], responses: { 201: { description: "Pass created & parent notified" } } },
+      },
+      "/api/campus-services/mess/menu": {
+        get: { summary: "View weekly mess/canteen menu", responses: { 200: { description: "Weekly menu" } } },
+        post: { summary: "Upsert weekly mess menu item (Warden/Coordinator)", security: [{ bearerAuth: [] }], responses: { 201: { description: "Saved menu" } } },
+      },
+      "/api/campus-services/mess/ratings": {
+        get: { summary: "List meal food-quality ratings", responses: { 200: { description: "Ratings" } } },
+        post: { summary: "Rate meal taste, hygiene & portion", security: [{ bearerAuth: [] }], responses: { 201: { description: "Rating saved" } } },
+      },
+      "/api/campus-services/mess/inspections": {
+        get: { summary: "List mess hygiene inspection checklists", responses: { 200: { description: "Inspections" } } },
+        post: { summary: "Submit mess hygiene inspection checklist", security: [{ bearerAuth: [] }], responses: { 201: { description: "Inspection logged" } } },
+      },
+      "/api/campus-services/mess/trends": {
+        get: { summary: "Complaint, rating & hygiene trends per mess vendor", responses: { 200: { description: "Vendor trend report" } } },
+      },
+      "/api/campus-services/transport/routes": {
+        get: { summary: "List campus bus routes & live delay status", responses: { 200: { description: "Bus routes" } } },
+        post: { summary: "Add bus route (Coordinator/Admin)", security: [{ bearerAuth: [] }], responses: { 201: { description: "Route created" } } },
+      },
+      "/api/campus-services/transport/routes/{routeCode}/delay": {
+        post: { summary: "Report live bus delay with SSE broadcast", security: [{ bearerAuth: [] }], responses: { 201: { description: "Delay recorded" } } },
+      },
+      "/api/campus-services/transport/routes/{routeCode}/incidents": {
+        post: { summary: "Report transport incident linked to route & vehicle", security: [{ bearerAuth: [] }], responses: { 201: { description: "Linked complaint" } } },
+      },
+      "/api/campus-services/lost-found": {
+        get: { summary: "List Lost & Found items (auto-expiring stale open entries)", responses: { 200: { description: "Lost & Found items" } } },
+        post: { summary: "Post Lost or Found item with photo & visual tags (returns AI matches)", security: [{ bearerAuth: [] }], responses: { 201: { description: "Item & AI matches" } } },
+      },
+      "/api/campus-services/lost-found/{id}/matches": {
+        get: { summary: "AI visual/semantic matching suggestions for a Lost or Found item", responses: { 200: { description: "Ranked match candidates" } } },
+      },
+      "/api/campus-services/lost-found/{id}/claim": {
+        post: { summary: "Submit ownership proof claim on a Lost & Found item", security: [{ bearerAuth: [] }], responses: { 200: { description: "Claim pending" } } },
+      },
+      "/api/campus-services/lost-found/{id}/verify-claim": {
+        post: { summary: "Verify & approve/reject Lost & Found claim", security: [{ bearerAuth: [] }], responses: { 200: { description: "Updated item" }, 403: standardErrors[403] } },
+      },
+      "/api/campus-services/statutory/cases": {
+        get: { summary: "List confidential Anti-Ragging / ICC / SC-ST cases (strictly committee/complainant scoped)", security: [{ bearerAuth: [] }], responses: { 200: { description: "Decrypted authorized cases" } } },
+        post: { summary: "File confidential Anti-Ragging / ICC / SC-ST case with mandatory statutory deadlines", security: [{ bearerAuth: [] }], responses: { 201: { description: "Filed case" } } },
+      },
+      "/api/campus-services/statutory/cases/{id}": {
+        get: { summary: "Inspect confidential statutory case (strict committee/complainant ACL)", security: [{ bearerAuth: [] }], responses: { 200: { description: "Case details" }, 403: standardErrors[403] } },
+        patch: { summary: "Update statutory inquiry status, hearing notes & action taken (Statutory Committee)", security: [{ bearerAuth: [] }], responses: { 200: { description: "Updated case" }, 403: standardErrors[403] } },
+      },
+      "/api/campus-services/statutory/cases/{id}/evidence": {
+        post: { summary: "Vault SHA-256 checksummed encrypted evidence into statutory case", security: [{ bearerAuth: [] }], responses: { 201: { description: "Evidence vaulted" }, 403: standardErrors[403] } },
+      },
+      "/api/campus-services/statutory/compliance-report": {
+        get: { summary: "Generate UGC Anti-Ragging, POSH ICC & SC-ST periodic compliance report (PII-free)", security: [{ bearerAuth: [] }], responses: { 200: { description: "Compliance summary" }, 403: standardErrors[403] } },
+      },
     },
   };
 }

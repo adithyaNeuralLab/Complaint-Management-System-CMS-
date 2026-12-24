@@ -995,3 +995,174 @@ export const privacyApi = {
       body: JSON.stringify(payload),
     }),
 };
+
+export const campusServicesApi = {
+  search: (accessToken, q) =>
+    requestJson(`/api/campus-services/search?q=${encodeURIComponent(q)}`, {
+      headers: buildHeaders(accessToken, false),
+    }),
+  // Hostel
+  listRooms: (accessToken) =>
+    requestJson("/api/campus-services/hostel/rooms", { headers: buildHeaders(accessToken, false) }),
+  createRoom: (accessToken, payload) =>
+    requestJson("/api/campus-services/hostel/rooms", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  logRoomMaintenance: (accessToken, roomCode, payload) =>
+    requestJson(`/api/campus-services/hostel/rooms/${encodeURIComponent(roomCode)}/maintenance`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  listRoomChanges: (accessToken) =>
+    requestJson("/api/campus-services/hostel/room-changes", { headers: buildHeaders(accessToken, false) }),
+  requestRoomChange: (accessToken, payload) =>
+    requestJson("/api/campus-services/hostel/room-changes", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  reviewRoomChange: (accessToken, id, decision, reviewNote = "") =>
+    requestJson(`/api/campus-services/hostel/room-changes/${encodeURIComponent(id)}/review`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify({ decision, reviewNote }),
+    }),
+  listVisitors: (accessToken) =>
+    requestJson("/api/campus-services/hostel/visitors", { headers: buildHeaders(accessToken, false) }),
+  logVisitor: (accessToken, payload) =>
+    requestJson("/api/campus-services/hostel/visitors", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  checkoutVisitor: (accessToken, id) =>
+    requestJson(`/api/campus-services/hostel/visitors/${encodeURIComponent(id)}/checkout`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, false),
+    }),
+  listLeavePasses: (accessToken) =>
+    requestJson("/api/campus-services/hostel/leave-passes", { headers: buildHeaders(accessToken, false) }),
+  requestLeavePass: (accessToken, payload) =>
+    requestJson("/api/campus-services/hostel/leave-passes", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  reviewLeavePass: (accessToken, id, decision, reviewNote = "") =>
+    requestJson(`/api/campus-services/hostel/leave-passes/${encodeURIComponent(id)}/review`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify({ decision, reviewNote }),
+    }),
+  // Mess / Canteen
+  listMessMenu: () => requestJson("/api/campus-services/mess/menu"),
+  upsertMessMenu: (accessToken, payload) =>
+    requestJson("/api/campus-services/mess/menu", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  listMessRatings: () => requestJson("/api/campus-services/mess/ratings"),
+  submitMessRating: (accessToken, payload) =>
+    requestJson("/api/campus-services/mess/ratings", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  listMessInspections: () => requestJson("/api/campus-services/mess/inspections"),
+  submitMessInspection: (accessToken, payload) =>
+    requestJson("/api/campus-services/mess/inspections", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  getMessTrends: () => requestJson("/api/campus-services/mess/trends"),
+  // Transport
+  listBusRoutes: () => requestJson("/api/campus-services/transport/routes"),
+  createBusRoute: (accessToken, payload) =>
+    requestJson("/api/campus-services/transport/routes", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  reportBusDelay: (accessToken, routeCode, payload) =>
+    requestJson(`/api/campus-services/transport/routes/${encodeURIComponent(routeCode)}/delay`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  reportBusIncident: (accessToken, routeCode, payload) =>
+    requestJson(`/api/campus-services/transport/routes/${encodeURIComponent(routeCode)}/incidents`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  // Lost & Found
+  uploadPhoto: async (accessToken, file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await fetch(`${API_BASE_URL}/api/upload`, {
+      method: "POST",
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+      body: fd,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+    return data;
+  },
+  listLostFound: () => requestJson("/api/campus-services/lost-found"),
+  createLostFound: (accessToken, payload) =>
+    requestJson("/api/campus-services/lost-found", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  getLostFoundMatches: (id) =>
+    requestJson(`/api/campus-services/lost-found/${encodeURIComponent(id)}/matches`),
+  claimLostFound: (accessToken, id, claimProof) =>
+    requestJson(`/api/campus-services/lost-found/${encodeURIComponent(id)}/claim`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify({ claimProof }),
+    }),
+  verifyLostFoundClaim: (accessToken, id, decision) =>
+    requestJson(`/api/campus-services/lost-found/${encodeURIComponent(id)}/verify-claim`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify({ decision }),
+    }),
+  expireLostFound: (accessToken) =>
+    requestJson("/api/campus-services/lost-found/expire", {
+      method: "POST",
+      headers: buildHeaders(accessToken, false),
+    }),
+  // Statutory Cells (Anti-Ragging / ICC / SC-ST)
+  listStatutoryCases: (accessToken) =>
+    requestJson("/api/campus-services/statutory/cases", { headers: buildHeaders(accessToken, false) }),
+  fileStatutoryCase: (accessToken, payload) =>
+    requestJson("/api/campus-services/statutory/cases", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  updateStatutoryCase: (accessToken, id, payload) =>
+    requestJson(`/api/campus-services/statutory/cases/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  addStatutoryEvidence: (accessToken, id, payload) =>
+    requestJson(`/api/campus-services/statutory/cases/${encodeURIComponent(id)}/evidence`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  getStatutoryComplianceReport: (accessToken, cellType = "All") =>
+    requestJson(
+      `/api/campus-services/statutory/compliance-report?cellType=${encodeURIComponent(cellType)}`,
+      { headers: buildHeaders(accessToken, false) }
+    ),
+};
