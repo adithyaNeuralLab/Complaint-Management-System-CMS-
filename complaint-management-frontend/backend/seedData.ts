@@ -4,6 +4,14 @@ import { DEFAULT_NOTIFICATION_TEMPLATES } from "./services/notifications/templat
 import { DEFAULT_CANNED_RESPONSES } from "./services/collab/collabService";
 import { DEFAULT_SAVED_ANALYTICS_REPORTS } from "./services/analytics/scheduledReportService";
 import { DEFAULT_ROLE_DEFINITIONS } from "./services/security/rbacMatrixService";
+import {
+  DEFAULT_BUS_ROUTES,
+  DEFAULT_HOSTEL_ROOMS,
+  DEFAULT_MESS_INSPECTIONS,
+  DEFAULT_MESS_MENUS,
+  DEFAULT_MESS_RATINGS,
+  getDefaultLostFoundItems,
+} from "./services/campusServices/campusServicesSeed";
 
 function addHoursIso(dateStr: string, hours: number): string {
   const base = Date.parse(dateStr) || Date.now();
@@ -106,6 +114,30 @@ export function getDefaultUsers(): Array<Partial<IUser> & { email: string }> {
       studentOrStaffId: "SUP-2026-001",
       phone: "+91-98450-10099",
       whatsapp: "+91-98450-10099",
+      isAvailable: true,
+    },
+    {
+      name: "Dr. Meenakshi Iyer (Chief Warden)",
+      email: "warden@campus.edu",
+      passwordHash: demoPasswordHash,
+      role: "Warden",
+      department: "Hostel & Residential",
+      campusId: "MAIN-BLR",
+      studentOrStaffId: "WRD-2026-001",
+      phone: "+91-98450-10077",
+      whatsapp: "+91-98450-10077",
+      isAvailable: true,
+    },
+    {
+      name: "Prof. Ananya Deshmukh (Statutory Cell Chair)",
+      email: "committee@campus.edu",
+      passwordHash: demoPasswordHash,
+      role: "Statutory Committee",
+      department: "Anti-Ragging / ICC / SC-ST Cell",
+      campusId: "MAIN-BLR",
+      studentOrStaffId: "STC-2026-001",
+      phone: "+91-98450-10088",
+      whatsapp: "+91-98450-10088",
       isAvailable: true,
     },
   ];
@@ -719,6 +751,12 @@ export async function ensureSeedData(
     CannedResponse,
     SavedAnalyticsReport,
     RoleDefinition,
+    HostelRoom,
+    MessMenuItem,
+    MessMealRating,
+    MessHygieneInspection,
+    BusRoute,
+    LostFoundItem,
   } = models;
 
   const existingConfig = await SystemConfig.findOne({ key: "default" }).lean();
@@ -992,5 +1030,29 @@ export async function ensureSeedData(
 
   if (RoleDefinition && (await RoleDefinition.countDocuments()) === 0) {
     await RoleDefinition.create(DEFAULT_ROLE_DEFINITIONS);
+  }
+
+  if (HostelRoom && (await HostelRoom.countDocuments()) === 0) {
+    await HostelRoom.create(DEFAULT_HOSTEL_ROOMS);
+  }
+
+  if (MessMenuItem && (await MessMenuItem.countDocuments()) === 0) {
+    await MessMenuItem.create(DEFAULT_MESS_MENUS);
+  }
+
+  if (MessMealRating && (await MessMealRating.countDocuments()) === 0) {
+    await MessMealRating.create(DEFAULT_MESS_RATINGS);
+  }
+
+  if (MessHygieneInspection && (await MessHygieneInspection.countDocuments()) === 0) {
+    await MessHygieneInspection.create(DEFAULT_MESS_INSPECTIONS);
+  }
+
+  if (BusRoute && (await BusRoute.countDocuments()) === 0) {
+    await BusRoute.create(DEFAULT_BUS_ROUTES);
+  }
+
+  if (LostFoundItem && (await LostFoundItem.countDocuments()) === 0) {
+    await LostFoundItem.create(getDefaultLostFoundItems());
   }
 }

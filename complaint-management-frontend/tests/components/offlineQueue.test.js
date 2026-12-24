@@ -85,6 +85,10 @@ describe("offlineQueue service & i18n translator", () => {
     expect(tKn("security.passkeysTab")).toBe(TRANSLATIONS.kn.security.passkeysTab);
     expect(tHi("security.privacyTab")).toBe(TRANSLATIONS.hi.security.privacyTab);
     expect(tTa("security.rbacTab")).toBe(TRANSLATIONS.ta.security.rbacTab);
+    expect(tEn("tabs.services")).toBe("Campus Services");
+    expect(tKn("services.hostelTab")).toBe(TRANSLATIONS.kn.services.hostelTab);
+    expect(tHi("services.messTab")).toBe(TRANSLATIONS.hi.services.messTab);
+    expect(tTa("services.statutoryTab")).toBe(TRANSLATIONS.ta.services.statutoryTab);
     expect(tEn("nonexistent.key", "Fallback Text")).toBe("Fallback Text");
     expect(tEn("nonexistent.key")).toBe("nonexistent.key");
   });
