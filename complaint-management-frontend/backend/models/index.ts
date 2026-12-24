@@ -1,5 +1,19 @@
 import crypto from "crypto";
 import mongoose, { type HydratedDocument, type Model, type Types } from "mongoose";
+import {
+  BusRoute,
+  HostelLeavePass,
+  HostelRoom,
+  HostelRoomChangeRequest,
+  HostelVisitorLog,
+  LostFoundItem,
+  MessHygieneInspection,
+  MessMealRating,
+  MessMenuItem,
+  StatutoryCase,
+} from "./campusServicesModels";
+
+export * from "./campusServicesModels";
 
 export const AUDIT_GENESIS_HASH = "0".repeat(64);
 
@@ -35,6 +49,8 @@ export const ROLES = [
   "Parent",
   "Faculty",
   "Department Coordinator",
+  "Warden",
+  "Statutory Committee",
   "HOD",
   "Administrator",
   "Super Administrator",
@@ -1975,6 +1991,16 @@ export interface BackendModels {
   RoleDefinition: typeof RoleDefinition;
   ConsentRecord: typeof ConsentRecord;
   ErasureRequest: typeof ErasureRequest;
+  HostelRoom: typeof HostelRoom;
+  HostelRoomChangeRequest: typeof HostelRoomChangeRequest;
+  HostelVisitorLog: typeof HostelVisitorLog;
+  HostelLeavePass: typeof HostelLeavePass;
+  MessMenuItem: typeof MessMenuItem;
+  MessMealRating: typeof MessMealRating;
+  MessHygieneInspection: typeof MessHygieneInspection;
+  BusRoute: typeof BusRoute;
+  LostFoundItem: typeof LostFoundItem;
+  StatutoryCase: typeof StatutoryCase;
 }
 
 export const models: BackendModels = {
@@ -2000,4 +2026,14 @@ export const models: BackendModels = {
   RoleDefinition,
   ConsentRecord,
   ErasureRequest,
+  HostelRoom,
+  HostelRoomChangeRequest,
+  HostelVisitorLog,
+  HostelLeavePass,
+  MessMenuItem,
+  MessMealRating,
+  MessHygieneInspection,
+  BusRoute,
+  LostFoundItem,
+  StatutoryCase,
 };

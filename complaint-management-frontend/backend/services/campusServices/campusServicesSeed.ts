@@ -1,0 +1,205 @@
+import type {
+  IBusRoute,
+  IHostelRoom,
+  ILostFoundItem,
+  IMessHygieneInspection,
+  IMessMealRating,
+  IMessMenuItem,
+} from "../../models";
+
+export const DEFAULT_HOSTEL_ROOMS: IHostelRoom[] = [
+  {
+    roomCode: "HB-204",
+    block: "Hostel Block B",
+    floor: 2,
+    capacity: 2,
+    occupiedCount: 2,
+    occupants: [
+      { studentId: "STU-2026-014", name: "Aarav Sharma", email: "student@campus.edu" },
+      { studentId: "STU-2026-031", name: "Rohan Verma", email: "rohan.verma@campus.edu" },
+    ],
+    status: "Occupied",
+    wardenName: "Dr. Meenakshi Iyer (Chief Warden)",
+    wardenEmail: "warden@campus.edu",
+    amenities: ["Wi-Fi", "Geyser", "Study Desk", "Ceiling Fan"],
+    linkedComplaintIds: ["C001"],
+  },
+  {
+    roomCode: "HB-208",
+    block: "Hostel Block B",
+    floor: 2,
+    capacity: 2,
+    occupiedCount: 1,
+    occupants: [{ studentId: "STU-2026-055", name: "Karthik Rao", email: "karthik@campus.edu" }],
+    status: "Available",
+    wardenName: "Dr. Meenakshi Iyer (Chief Warden)",
+    wardenEmail: "warden@campus.edu",
+    amenities: ["Wi-Fi", "Geyser", "Balcony", "Study Desk"],
+    linkedComplaintIds: [],
+  },
+  {
+    roomCode: "HG-102",
+    block: "Hostel Block G",
+    floor: 1,
+    capacity: 2,
+    occupiedCount: 1,
+    occupants: [{ studentId: "STU-2026-042", name: "Priya Nair", email: "priya.nair@campus.edu" }],
+    status: "Available",
+    wardenName: "Dr. Meenakshi Iyer (Chief Warden)",
+    wardenEmail: "warden@campus.edu",
+    amenities: ["Wi-Fi", "Attached Bath", "Solar Hot Water"],
+    linkedComplaintIds: [],
+  },
+];
+
+export const DEFAULT_MESS_MENUS: IMessMenuItem[] = [
+  {
+    menuKey: "annapurna-mon-breakfast",
+    vendorName: "Annapurna South Mess",
+    dayOfWeek: "Mon",
+    mealType: "Breakfast",
+    items: ["Idli", "Vada", "Sambar", "Coconut Chutney", "Filter Coffee"],
+    caloriesEstimate: 540,
+    updatedBy: "Mess Committee",
+  },
+  {
+    menuKey: "annapurna-mon-lunch",
+    vendorName: "Annapurna South Mess",
+    dayOfWeek: "Mon",
+    mealType: "Lunch",
+    items: ["Steamed Rice", "Dal Tadka", "Chapati", "Paneer Butter Masala", "Curd"],
+    caloriesEstimate: 780,
+    updatedBy: "Mess Committee",
+  },
+  {
+    menuKey: "north-tue-dinner",
+    vendorName: "North Campus Dining",
+    dayOfWeek: "Tue",
+    mealType: "Dinner",
+    items: ["Jeera Rice", "Rajma Masala", "Phulka", "Aloo Gobhi", "Gulab Jamun"],
+    caloriesEstimate: 810,
+    updatedBy: "Mess Committee",
+  },
+];
+
+export const DEFAULT_MESS_RATINGS: IMessMealRating[] = [
+  {
+    ratingId: "MR-001",
+    vendorName: "Annapurna South Mess",
+    date: "2026-12-20",
+    mealType: "Breakfast",
+    tasteRating: 4,
+    hygieneRating: 5,
+    portionRating: 4,
+    comment: "Fresh hot idlis and clean serving counters.",
+    ratedByEmail: "student@campus.edu",
+    ratedByName: "Aarav Sharma",
+  },
+  {
+    ratingId: "MR-002",
+    vendorName: "North Campus Dining",
+    date: "2026-12-20",
+    mealType: "Dinner",
+    tasteRating: 3,
+    hygieneRating: 3,
+    portionRating: 4,
+    comment: "Food was slightly lukewarm after 8:30 PM.",
+    ratedByEmail: "priya.nair@campus.edu",
+    ratedByName: "Priya Nair",
+  },
+];
+
+export const DEFAULT_MESS_INSPECTIONS: IMessHygieneInspection[] = [
+  {
+    inspectionId: "INSP-001",
+    vendorName: "Annapurna South Mess",
+    inspectedBy: "Dr. Meenakshi Iyer (Chief Warden)",
+    inspectedAt: "2026-12-18T09:30:00.000Z",
+    checklistItems: [
+      { item: "FSSAI license displayed & valid", passed: true, note: "Valid through 2028" },
+      { item: "RO drinking water TDS < 150 ppm", passed: true, note: "Measured 92 ppm" },
+      { item: "Kitchen staff hairnets & gloves worn", passed: true, note: "" },
+      { item: "Cold storage temperature <= 4°C", passed: true, note: "3.2°C" },
+      { item: "Waste segregation & grease trap clean", passed: false, note: "Minor drain buildup" },
+    ],
+    scorePct: 80,
+    status: "Pass",
+    correctiveAction: "Schedule grease-trap flush before Friday evening.",
+  },
+];
+
+export const DEFAULT_BUS_ROUTES: IBusRoute[] = [
+  {
+    routeCode: "R-01",
+    name: "Majestic – Hebbal – Main Campus Express",
+    vehicleNumber: "KA-01-F-4412",
+    driverName: "Ramesh Gowda",
+    driverPhone: "+91-98450-33001",
+    stops: ["Majestic Bus Bay", "Mekhri Circle", "Hebbal Flyover", "Main Campus Gate 1"],
+    scheduleSummary: "07:15 AM / 08:00 AM / 05:15 PM",
+    status: "On Time",
+    currentDelayMinutes: 0,
+    lastReportedAt: null,
+    delayReports: [],
+    linkedComplaintIds: [],
+  },
+  {
+    routeCode: "R-02",
+    name: "Indiranagar – Outer Ring Road – Main Campus",
+    vehicleNumber: "KA-03-G-7821",
+    driverName: "Syed Irfan",
+    driverPhone: "+91-98450-33002",
+    stops: ["Indiranagar Metro", "KR Puram", "Manyata Tech Park", "Main Campus Gate 2"],
+    scheduleSummary: "07:20 AM / 08:10 AM / 05:30 PM",
+    status: "Delayed",
+    currentDelayMinutes: 12,
+    lastReportedAt: "2026-12-22T08:15:00.000Z",
+    delayReports: [
+      {
+        reportId: "DLY-001",
+        delayMinutes: 12,
+        stopName: "KR Puram",
+        note: "Heavy morning bottleneck near hanging bridge.",
+        reportedBy: "Aarav Sharma",
+        reportedAt: "2026-12-22T08:15:00.000Z",
+      },
+    ],
+    linkedComplaintIds: [],
+  },
+];
+
+export function getDefaultLostFoundItems(): ILostFoundItem[] {
+  const futureExpiry = new Date(Date.now() + 30 * 86_400_000).toISOString();
+  return [
+    {
+      itemId: "LF-001",
+      type: "Lost",
+      title: "Navy Blue Dell Laptop Backpack",
+      description: "Navy blue nylon backpack containing silver scientific calculator and notebook near Library 2nd floor.",
+      category: "Bag / Backpack",
+      location: "Central Library · 2nd Floor",
+      photoUrl: "/uploads/demo-blue-backpack.jpg",
+      visualTags: ["backpack", "laptop", "nylon", "zipper", "dell", "calculator"],
+      colorTags: ["navy", "blue", "silver"],
+      reportedBy: "Aarav Sharma",
+      reporterEmail: "student@campus.edu",
+      status: "Open",
+      expiresAt: futureExpiry,
+    },
+    {
+      itemId: "LF-002",
+      type: "Found",
+      title: "Blue Laptop Bag Found in Library Reading Zone",
+      description: "Found a dark blue nylon backpack with a calculator inside on desk 14 in Central Library.",
+      category: "Bag / Backpack",
+      location: "Central Library · Quiet Zone",
+      photoUrl: "/uploads/demo-found-bag.jpg",
+      visualTags: ["backpack", "laptop", "nylon", "calculator", "bag"],
+      colorTags: ["blue", "navy"],
+      reportedBy: "Library Desk",
+      reporterEmail: "coord@campus.edu",
+      status: "Open",
+      expiresAt: futureExpiry,
+    },
+  ];
+}
