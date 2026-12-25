@@ -12,6 +12,12 @@ import {
   DEFAULT_MESS_RATINGS,
   getDefaultLostFoundItems,
 } from "./services/campusServices/campusServicesSeed";
+import {
+  DEFAULT_FLOOR_PLANS,
+  DEFAULT_SENSOR_ALERT_RULES,
+  DEFAULT_SPARE_PARTS,
+  getDefaultIotDevices,
+} from "./services/iot/iotSeed";
 
 function addHoursIso(dateStr: string, hours: number): string {
   const base = Date.parse(dateStr) || Date.now();
@@ -757,6 +763,10 @@ export async function ensureSeedData(
     MessHygieneInspection,
     BusRoute,
     LostFoundItem,
+    IotDevice,
+    SensorAlertRule,
+    SparePart,
+    FloorPlan,
   } = models;
 
   const existingConfig = await SystemConfig.findOne({ key: "default" }).lean();
@@ -1054,5 +1064,21 @@ export async function ensureSeedData(
 
   if (LostFoundItem && (await LostFoundItem.countDocuments()) === 0) {
     await LostFoundItem.create(getDefaultLostFoundItems());
+  }
+
+  if (IotDevice && (await IotDevice.countDocuments()) === 0) {
+    await IotDevice.create(getDefaultIotDevices());
+  }
+
+  if (SensorAlertRule && (await SensorAlertRule.countDocuments()) === 0) {
+    await SensorAlertRule.create(DEFAULT_SENSOR_ALERT_RULES);
+  }
+
+  if (SparePart && (await SparePart.countDocuments()) === 0) {
+    await SparePart.create(DEFAULT_SPARE_PARTS);
+  }
+
+  if (FloorPlan && (await FloorPlan.countDocuments()) === 0) {
+    await FloorPlan.create(DEFAULT_FLOOR_PLANS);
   }
 }

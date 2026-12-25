@@ -89,6 +89,10 @@ describe("offlineQueue service & i18n translator", () => {
     expect(tKn("services.hostelTab")).toBe(TRANSLATIONS.kn.services.hostelTab);
     expect(tHi("services.messTab")).toBe(TRANSLATIONS.hi.services.messTab);
     expect(tTa("services.statutoryTab")).toBe(TRANSLATIONS.ta.services.statutoryTab);
+    expect(tEn("tabs.iot")).toBe("IoT & Assets");
+    expect(tKn("iot.sensorsTab")).toBe(TRANSLATIONS.kn.iot.sensorsTab);
+    expect(tHi("iot.pmTab")).toBe(TRANSLATIONS.hi.iot.pmTab);
+    expect(tTa("iot.lifecycleTab")).toBe(TRANSLATIONS.ta.iot.lifecycleTab);
     expect(tEn("nonexistent.key", "Fallback Text")).toBe("Fallback Text");
     expect(tEn("nonexistent.key")).toBe("nonexistent.key");
   });

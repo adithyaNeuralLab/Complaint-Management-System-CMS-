@@ -23,6 +23,7 @@ export const TRANSLATIONS = {
       notifications: "Notifications",
       impact: "Impact & Feedback",
       services: "Campus Services",
+      iot: "IoT & Assets",
       security: "Security & Privacy",
       governance: "Governance & Ops",
       admin: "Admin Console",
@@ -161,6 +162,12 @@ export const TRANSLATIONS = {
       lostFoundTab: "Lost & Found AI",
       statutoryTab: "Anti-Ragging / ICC / SC-ST",
     },
+    iot: {
+      sensorsTab: "IoT Sensors & Rules",
+      pmTab: "Preventive Maintenance",
+      partsTab: "Spare Parts Inventory",
+      lifecycleTab: "Asset Lifecycle & TCO",
+    },
   },
   kn: {
     appTitle: "ಸ್ಮಾರ್ಟ್ ದೂರು ನಿರ್ವಹಣಾ ವ್ಯವಸ್ಥೆ",
@@ -186,6 +193,7 @@ export const TRANSLATIONS = {
       notifications: "ಅಧಿಸೂಚನೆಗಳು",
       impact: "ಪ್ರಭಾವ ಮತ್ತು ಪ್ರತಿಕ್ರಿಯೆ",
       services: "ಕ್ಯಾಂಪಸ್ ಸೇವೆಗಳು",
+      iot: "IoT ಮತ್ತು ಆಸ್ತಿಗಳು",
       security: "ಭದ್ರತೆ ಮತ್ತು ಗೌಪ್ಯತೆ",
       governance: "ಆಡಳಿತ ಮತ್ತು ಕಾರ್ಯಾಚರಣೆ",
       admin: "ನಿರ್ವಾಹಕ ಕೇಂದ್ರ",
@@ -324,6 +332,12 @@ export const TRANSLATIONS = {
       lostFoundTab: "ಕಳೆದುಹೋದ ಮತ್ತು ಸಿಕ್ಕ ವಸ್ತುಗಳು",
       statutoryTab: "ರ‍್ಯಾಗಿಂಗ್ ವಿರೋಧಿ / ICC / SC-ST",
     },
+    iot: {
+      sensorsTab: "IoT ಸೆನ್ಸಾರ್‌ಗಳು ಮತ್ತು ನಿಯಮಗಳು",
+      pmTab: "ತಡೆಗಟ್ಟುವ ನಿರ್ವಹಣೆ",
+      partsTab: "ಬಿಡಿಭಾಗಗಳ ದಾಸ್ತಾನು",
+      lifecycleTab: "ಆಸ್ತಿ ಜೀವನಚಕ್ರ ಮತ್ತು TCO",
+    },
   },
   hi: {
     appTitle: "स्मार्ट शिकायत प्रबंधन प्रणाली",
@@ -349,6 +363,7 @@ export const TRANSLATIONS = {
       notifications: "सूचनाएं",
       impact: "प्रभाव और फीडबैक",
       services: "कैंपस सेवाएं",
+      iot: "IoT और एसेट्स",
       security: "सुरक्षा और गोपनीयता",
       governance: "प्रशासन और संचालन",
       admin: "एडमिन कंसोल",
@@ -487,6 +502,12 @@ export const TRANSLATIONS = {
       lostFoundTab: "खोया-पाया AI बोर्ड",
       statutoryTab: "एंटी-रैगिंग / ICC / SC-ST",
     },
+    iot: {
+      sensorsTab: "IoT सेंसर और नियम",
+      pmTab: "निवारक रखरखाव (PM)",
+      partsTab: "स्पेयर पार्ट्स इन्वेंट्री",
+      lifecycleTab: "एसेट लाइफसाइकिल और TCO",
+    },
   },
   ta: {
     appTitle: "ஸ்மார்ட் புகார் மேலாண்மை",
@@ -512,6 +533,7 @@ export const TRANSLATIONS = {
       notifications: "அறிவிப்புகள்",
       impact: "தாக்கம் & கருத்து",
       services: "வளாக சேவைகள்",
+      iot: "IoT & சொத்துக்கள்",
       security: "பாதுகாப்பு & தனியுரிமை",
       governance: "நிர்வாகம் & செயல்பாடு",
       admin: "நிர்வாக மையம்",
@@ -649,6 +671,12 @@ export const TRANSLATIONS = {
       transportTab: "போக்குவரத்து & பேருந்து",
       lostFoundTab: "காணாமல் போனவை AI",
       statutoryTab: "ராக்கிங் தடுப்பு / ICC / SC-ST",
+    },
+    iot: {
+      sensorsTab: "IoT சென்சார்கள் & விதிகள்",
+      pmTab: "முன்னெச்சரிக்கை பராமரிப்பு",
+      partsTab: "உதிரிபாகங்கள் கையிருப்பு",
+      lifecycleTab: "சொத்து ஆயுட்காலம் & TCO",
     },
   },
 };
