@@ -1,6 +1,6 @@
 {
   "name": "backend",
-  "version": "4.11.0",
+  "version": "4.12.0",
   "description": "Smart Complaint Management System REST API (Express 5 + TypeScript + MongoDB)",
   "main": "dist/server.js",
   "scripts": {
@@ -12,6 +12,7 @@
     "seed:reset": "tsx scripts/seedReset.ts",
     "migrate:rbac-audit": "tsx scripts/migrateRbacAndAudit.ts",
     "rotate:encryption-keys": "tsx scripts/rotateEncryptionKeys.ts",
+    "simulate:sensors": "tsx scripts/simulateSensors.ts",
     "test:unit": "npm run typecheck && node --import tsx --test tests/v4-upgrades.test.ts tests/hardening.test.ts",
     "test:integration": "vitest run",
     "test:coverage": "vitest run --coverage",

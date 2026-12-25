@@ -1166,3 +1166,76 @@ export const campusServicesApi = {
       { headers: buildHeaders(accessToken, false) }
     ),
 };
+
+export const iotAssetApi = {
+  listDevices: () => requestJson("/api/iot/devices"),
+  registerDevice: (accessToken, payload) =>
+    requestJson("/api/iot/devices", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  ingestWebhook: (deviceApiKey, payload) =>
+    requestJson("/api/iot/ingest/webhook", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Device-Api-Key": deviceApiKey,
+      },
+      body: JSON.stringify(payload),
+    }),
+  getDeviceTelemetry: (deviceId) =>
+    requestJson(`/api/iot/devices/${encodeURIComponent(deviceId)}/telemetry`),
+  listRules: () => requestJson("/api/iot/rules"),
+  createRule: (accessToken, payload) =>
+    requestJson("/api/iot/rules", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  updateRule: (accessToken, ruleId, payload) =>
+    requestJson(`/api/iot/rules/${encodeURIComponent(ruleId)}`, {
+      method: "PATCH",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  listWorkOrders: () => requestJson("/api/iot/work-orders"),
+  generateDueWorkOrders: (accessToken) =>
+    requestJson("/api/iot/work-orders/generate-due", {
+      method: "POST",
+      headers: buildHeaders(accessToken, false),
+    }),
+  completeWorkOrder: (accessToken, workOrderId, payload) =>
+    requestJson(`/api/iot/work-orders/${encodeURIComponent(workOrderId)}/complete`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  listSpareParts: () => requestJson("/api/iot/spare-parts"),
+  createSparePart: (accessToken, payload) =>
+    requestJson("/api/iot/spare-parts", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  consumeSparePart: (accessToken, sku, payload) =>
+    requestJson(`/api/iot/spare-parts/${encodeURIComponent(sku)}/consume`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  restockSparePart: (accessToken, sku, quantity) =>
+    requestJson(`/api/iot/spare-parts/${encodeURIComponent(sku)}/restock`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify({ quantity }),
+    }),
+  listFloorPlans: () => requestJson("/api/iot/floor-plans"),
+  uploadFloorPlan: (accessToken, payload) =>
+    requestJson("/api/iot/floor-plans", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  getAssetLifecycle: () => requestJson("/api/iot/assets/lifecycle"),
+};

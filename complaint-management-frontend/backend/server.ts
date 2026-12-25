@@ -28,6 +28,7 @@ import analyticsRoutes from "./routes/analyticsRoutes";
 import securityRoutes from "./routes/securityRoutes";
 import privacyRoutes from "./routes/privacyRoutes";
 import campusServicesRoutes from "./routes/campusServicesRoutes";
+import iotAssetRoutes from "./routes/iotAssetRoutes";
 import {
   renderPrometheusMetrics,
   startScheduledReportsCron,
@@ -264,6 +265,7 @@ app.use("/api/analytics", analyticsRoutes);
 app.use("/api/security", securityRoutes);
 app.use("/api/privacy", privacyRoutes);
 app.use("/api/campus-services", campusServicesRoutes);
+app.use("/api/iot", iotAssetRoutes);
 
 // SPA fallback for standalone client bundle
 if (CLIENT_DIR) {
