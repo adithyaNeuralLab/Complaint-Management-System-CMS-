@@ -1,4 +1,5 @@
 import { DEMO_IOT_DEVICE_API_KEY } from "../services/iot/iotSeed";
+import { logger } from "../utils/logger";
 
 const BASE_URL =
   process.argv.find((a) => a.startsWith("--url="))?.split("=")[1] ||
@@ -23,7 +24,10 @@ const SIMULATED_SENSORS = [
 
 async function runSimulator(): Promise<void> {
   const apiKey = process.env.IOT_SIMULATOR_API_KEY || DEMO_IOT_DEVICE_API_KEY;
-  console.log(`Starting Campus CMS IoT Sensor Simulator -> ${BASE_URL} (${ROUNDS} round(s))`);
+  logger.info(
+    { baseUrl: BASE_URL, rounds: ROUNDS, injectAnomaly: INJECT_ANOMALY },
+    "Starting Campus CMS IoT Sensor Simulator"
+  );
 
   for (let round = 1; round <= ROUNDS; round += 1) {
     const isAnomalyRound = INJECT_ANOMALY && round === ROUNDS;
@@ -41,10 +45,16 @@ async function runSimulator(): Promise<void> {
           meta: { simulated: true, round },
         }),
       });
-      const data = await resp.json().catch(() => ({}));
-      console.log(
-        `[Round ${round}] ${s.deviceId} = ${value} -> HTTP ${resp.status}`,
-        data.triggeredRules?.length ? `ALERTS: ${JSON.stringify(data.triggeredRules)}` : "OK"
+      const data = (await resp.json().catch(() => ({}))) as { triggeredRules?: unknown[] };
+      logger.info(
+        {
+          round,
+          deviceId: s.deviceId,
+          value,
+          status: resp.status,
+          triggeredRules: data.triggeredRules || [],
+        },
+        "Simulated IoT telemetry reading"
       );
     }
   }
@@ -52,7 +62,7 @@ async function runSimulator(): Promise<void> {
 
 if (require.main === module) {
   runSimulator().catch((err) => {
-    console.error("Sensor simulator failed:", err);
+    logger.error({ err }, "Sensor simulator failed");
     process.exitCode = 1;
   });
 }
