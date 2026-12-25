@@ -47,6 +47,12 @@ export async function resetAndSeedDatabase(): Promise<void> {
     models.BusRoute.deleteMany({}),
     models.LostFoundItem.deleteMany({}),
     models.StatutoryCase.deleteMany({}),
+    models.IotDevice.deleteMany({}),
+    models.SensorTelemetryBucket.deleteMany({}),
+    models.SensorAlertRule.deleteMany({}),
+    models.PreventiveWorkOrder.deleteMany({}),
+    models.SparePart.deleteMany({}),
+    models.FloorPlan.deleteMany({}),
   ]);
 
   await ensureSeedData(models, { force: true });

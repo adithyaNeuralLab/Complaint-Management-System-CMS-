@@ -1795,3 +1795,44 @@ html.a11y-high-contrast *:focus-visible {
   color: #1e40af;
   font-size: 0.78rem;
 }
+
+/* IoT Sensor Overlays & Indoor Floor Plans (v4.12.0) */
+.floorplan-room rect {
+  fill: rgba(37, 99, 235, 0.08);
+  stroke: #2563eb;
+  stroke-width: 1.5;
+  cursor: pointer;
+}
+
+.floorplan-room.is-selected rect {
+  fill: rgba(37, 99, 235, 0.22);
+  stroke-width: 2.5;
+}
+
+.floorplan-room.is-alert rect {
+  fill: rgba(239, 68, 68, 0.14);
+  stroke: #dc2626;
+}
+
+.sensor-overlay-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.sensor-pill {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.4rem 0.6rem;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.sensor-pill.is-alert {
+  background-color: #fef2f2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}

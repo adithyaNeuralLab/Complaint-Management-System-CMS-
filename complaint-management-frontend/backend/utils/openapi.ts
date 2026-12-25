@@ -1070,6 +1070,46 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:5000"): OpenApiSpec
       "/api/campus-services/statutory/compliance-report": {
         get: { summary: "Generate UGC Anti-Ragging, POSH ICC & SC-ST periodic compliance report (PII-free)", security: [{ bearerAuth: [] }], responses: { 200: { description: "Compliance summary" }, 403: standardErrors[403] } },
       },
+      "/api/iot/devices": {
+        get: { summary: "List registered campus IoT sensors & live telemetry status", responses: { 200: { description: "IoT devices" } } },
+        post: { summary: "Register IoT sensor and issue one-time SHA-256 hashed device API key", security: [{ bearerAuth: [] }], responses: { 201: { description: "Registered device & API key" } } },
+      },
+      "/api/iot/ingest/webhook": {
+        post: { summary: "HTTPS IoT sensor ingestion webhook (X-Device-Api-Key) with time-series bucketing & deduplicated auto-ticketing", responses: { 202: { description: "Ingested telemetry & rule evaluation" }, 401: standardErrors[401] } },
+      },
+      "/api/iot/ingest/mqtt-bridge": {
+        post: { summary: "MQTT broker bridge ingestion endpoint (X-Mqtt-Bridge-Secret)", responses: { 202: { description: "Ingested MQTT telemetry" }, 401: standardErrors[401] } },
+      },
+      "/api/iot/devices/{deviceId}/telemetry": {
+        get: { summary: "Fetch time-series telemetry buckets & rollups for a sensor", responses: { 200: { description: "Telemetry buckets" } } },
+      },
+      "/api/iot/rules": {
+        get: { summary: "List IoT threshold & Z-score anomaly alert rules", responses: { 200: { description: "Alert rules" } } },
+        post: { summary: "Create IoT threshold or Z-score anomaly auto-ticket rule", security: [{ bearerAuth: [] }], responses: { 201: { description: "Created rule" } } },
+      },
+      "/api/iot/work-orders": {
+        get: { summary: "List preventive-maintenance work orders & checklist templates", responses: { 200: { description: "Work orders" } } },
+      },
+      "/api/iot/work-orders/generate-due": {
+        post: { summary: "Generate due preventive-maintenance work orders from asset service intervals & warranty expiry", security: [{ bearerAuth: [] }], responses: { 201: { description: "Generated work orders" } } },
+      },
+      "/api/iot/work-orders/{id}/complete": {
+        post: { summary: "Complete preventive work order with photo proof, SHA-256 signature, checklist & spare parts", security: [{ bearerAuth: [] }], responses: { 200: { description: "Completed work order" } } },
+      },
+      "/api/iot/spare-parts": {
+        get: { summary: "List spare-parts inventory & low-stock reorder alerts", responses: { 200: { description: "Spare parts & reorder alerts" } } },
+        post: { summary: "Add spare part SKU to inventory", security: [{ bearerAuth: [] }], responses: { 201: { description: "Created SKU" } } },
+      },
+      "/api/iot/spare-parts/{sku}/consume": {
+        post: { summary: "Consume spare part on a ticket or work order, tracking cost per ticket & reorder alerts", security: [{ bearerAuth: [] }], responses: { 200: { description: "Consumption & cost summary" } } },
+      },
+      "/api/iot/floor-plans": {
+        get: { summary: "List indoor SVG/GeoJSON building floor plans & clickable rooms", responses: { 200: { description: "Floor plans" } } },
+        post: { summary: "Upload sanitized SVG or GeoJSON indoor floor plan with QR room locations", security: [{ bearerAuth: [] }], responses: { 201: { description: "Uploaded floor plan" } } },
+      },
+      "/api/iot/assets/lifecycle": {
+        get: { summary: "Compute asset depreciation, Total Cost of Ownership (TCO) & Replace-vs-Repair recommendations", responses: { 200: { description: "Lifecycle report" } } },
+      },
     },
   };
 }

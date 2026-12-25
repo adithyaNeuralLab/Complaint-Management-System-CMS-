@@ -12,8 +12,17 @@ import {
   MessMenuItem,
   StatutoryCase,
 } from "./campusServicesModels";
+import {
+  FloorPlan,
+  IotDevice,
+  PreventiveWorkOrder,
+  SensorAlertRule,
+  SensorTelemetryBucket,
+  SparePart,
+} from "./iotAssetModels";
 
 export * from "./campusServicesModels";
+export * from "./iotAssetModels";
 
 export const AUDIT_GENESIS_HASH = "0".repeat(64);
 
@@ -819,6 +828,12 @@ export interface ICampusAsset {
   lastMaintainedAt: string;
   nextServiceAt: string;
   repairCostTotal: number;
+  purchaseDate?: string;
+  purchaseCost?: number;
+  usefulLifeYears?: number;
+  salvageValue?: number;
+  serviceIntervalDays?: number;
+  depreciationMethod?: "straight_line" | "declining_balance";
   notes: string;
 }
 
@@ -1607,6 +1622,16 @@ const campusAssetSchema = new mongoose.Schema<ICampusAsset>(
     lastMaintainedAt: { type: String, default: "" },
     nextServiceAt: { type: String, default: "" },
     repairCostTotal: { type: Number, default: 0 },
+    purchaseDate: { type: String, default: "2023-07-01" },
+    purchaseCost: { type: Number, default: 85000 },
+    usefulLifeYears: { type: Number, default: 6 },
+    salvageValue: { type: Number, default: 8500 },
+    serviceIntervalDays: { type: Number, default: 90 },
+    depreciationMethod: {
+      type: String,
+      enum: ["straight_line", "declining_balance"],
+      default: "straight_line",
+    },
     notes: { type: String, default: "" },
   },
   { timestamps: true }
@@ -2001,6 +2026,12 @@ export interface BackendModels {
   BusRoute: typeof BusRoute;
   LostFoundItem: typeof LostFoundItem;
   StatutoryCase: typeof StatutoryCase;
+  IotDevice: typeof IotDevice;
+  SensorTelemetryBucket: typeof SensorTelemetryBucket;
+  SensorAlertRule: typeof SensorAlertRule;
+  PreventiveWorkOrder: typeof PreventiveWorkOrder;
+  SparePart: typeof SparePart;
+  FloorPlan: typeof FloorPlan;
 }
 
 export const models: BackendModels = {
@@ -2036,4 +2067,10 @@ export const models: BackendModels = {
   BusRoute,
   LostFoundItem,
   StatutoryCase,
+  IotDevice,
+  SensorTelemetryBucket,
+  SensorAlertRule,
+  PreventiveWorkOrder,
+  SparePart,
+  FloorPlan,
 };

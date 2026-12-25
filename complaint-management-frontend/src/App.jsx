@@ -16,6 +16,7 @@ import { EmergencySosDialog } from "./components/EmergencySosDialog.jsx";
 import { FeedbackImpactView } from "./components/FeedbackImpactView.jsx";
 import { FilterToolbar } from "./components/FilterToolbar.jsx";
 import { GovernanceHubView } from "./components/GovernanceHubView.jsx";
+import { IotFacilityHubView } from "./components/IotFacilityHubView.jsx";
 import { IconAlert } from "./components/Icons.jsx";
 import { KanbanBoard } from "./components/KanbanBoard.jsx";
 import { KnowledgeBaseView } from "./components/KnowledgeBaseView.jsx";
@@ -685,6 +686,7 @@ export default function App() {
               ["notifications", t("tabs.notifications", "Notifications")],
               ["impact", t("tabs.impact", "Impact & Feedback")],
               ["services", t("tabs.services", "Campus Services")],
+              ["iot", t("tabs.iot", "IoT & Assets")],
               ["security", t("tabs.security", "Security & Privacy")],
               ["governance", t("tabs.governance")],
               ...(canViewAdmin ? [["admin", t("tabs.admin")]] : []),
@@ -788,7 +790,24 @@ export default function App() {
         )}
 
         {activeView === "calendar" && <CalendarView complaints={scopedComplaints} onViewDetails={(c) => setDetailId(c.complaint_id)} />}
-        {activeView === "map" && <CampusMapView complaints={scopedComplaints} onViewDetails={(c) => setDetailId(c.complaint_id)} />}
+        {activeView === "map" && (
+          <CampusMapView
+            complaints={scopedComplaints}
+            currentUser={currentUser}
+            accessToken={auth.accessToken}
+            demoMode={demoMode}
+            onViewDetails={(c) => setDetailId(c.complaint_id)}
+            onReportAtRoom={(pt) => {
+              setEditingComplaint({
+                location: pt.location,
+                category: pt.category,
+                campus_zone: pt.campus_zone,
+              });
+              setFormOpen(true);
+            }}
+            onToast={addToast}
+          />
+        )}
         {activeView === "analytics" && (
           <AnalyticsSuiteView
             complaints={scopedComplaints}
@@ -805,6 +824,15 @@ export default function App() {
         )}
         {activeView === "services" && (
           <CampusServicesHubView
+            currentUser={currentUser}
+            accessToken={auth.accessToken}
+            demoMode={demoMode}
+            onToast={addToast}
+            t={t}
+          />
+        )}
+        {activeView === "iot" && (
+          <IotFacilityHubView
             currentUser={currentUser}
             accessToken={auth.accessToken}
             demoMode={demoMode}
