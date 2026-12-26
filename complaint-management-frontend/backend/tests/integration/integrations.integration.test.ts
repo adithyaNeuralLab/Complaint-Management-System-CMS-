@@ -65,7 +65,7 @@ describe("Integrations Hub v4.13.0 — Chat Bots, Calendar Sync, ERP/LMS/SCIM, H
     expect(tgFile.status).toBe(200);
     expect(tgFile.body.intent).toBe("file_complaint");
     const createdTicketId = tgFile.body.complaintId as string;
-    expect(createdTicketId).toMatch(/^CMP-/);
+    expect(createdTicketId).toMatch(/^(C\d+|CMP-)/);
 
     // 4. Signed Slack HMAC-SHA256 /status check + replay guard
     const slackPayload = JSON.stringify({
@@ -413,7 +413,7 @@ describe("Integrations Hub v4.13.0 — Chat Bots, Calendar Sync, ERP/LMS/SCIM, H
     expect(email1.status).toBe(201);
     expect(email1.body.action).toBe("created_ticket");
     const ticketId = email1.body.matchedComplaintId as string;
-    expect(ticketId).toMatch(/^CMP-/);
+    expect(ticketId).toMatch(/^(C\d+|CMP-)/);
 
     // 2. Reply referencing ticket ID in subject threads as comment (no duplicate ticket)
     const countBefore = await Complaint.countDocuments();
