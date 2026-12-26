@@ -469,5 +469,257 @@ describe("Integrations Hub v4.13.0 — Chat Bots, Calendar Sync, ERP/LMS/SCIM, H
     expect(imapRes.status).toBe(200);
     expect(imapRes.body.results[0].action).toBe("threaded_reply");
     expect(imapRes.body.results[0].matchedComplaintId).toBe(ticketId);
+
+    // 5. Duplicate Message-ID ignored, HTML-only email stripped, logs fetched, and bad secret rejected
+    const dupRes = await request(app)
+      .post("/api/integrations/email/inbound")
+      .set("X-Email-Webhook-Secret", "cms-email-inbound-dev-secret")
+      .send({
+        messageId: "<msg-001@student.campus.edu>",
+        from: "student@campus.edu",
+        subject: "Library AC duplicate",
+        text: "Duplicate delivery",
+      });
+    expect(dupRes.status).toBe(200);
+    expect(dupRes.body.action).toBe("duplicate_message");
+
+    const htmlOnly = await request(app)
+      .post("/api/integrations/email/inbound")
+      .set("X-Email-Webhook-Secret", "cms-email-inbound-dev-secret")
+      .send({
+        messageId: "<msg-html-005@student.campus.edu>",
+        from: "student@campus.edu",
+        subject: "Broken bench in Classroom 102",
+        html: "<p>Wooden bench broken</p><script>alert(1)</script>",
+      });
+    expect(htmlOnly.status).toBe(201);
+    expect(htmlOnly.body.action).toBe("created_ticket");
+
+    const badEmailSecret = await request(app)
+      .post("/api/integrations/email/inbound")
+      .set("X-Email-Webhook-Secret", "wrong-secret")
+      .send({ from: "a@b.com", subject: "Test", text: "Hello" });
+    expect(badEmailSecret.status).toBe(401);
+
+    const logsRes = await request(app)
+      .get("/api/integrations/email/logs")
+      .set("Authorization", `Bearer ${admin.accessToken}`);
+    expect(logsRes.status).toBe(200);
+    expect(logsRes.body.logs.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("covers CSV/scheduled ERP sync, roll-ID collisions, bot simulate/notify, webhook CRUD/dead-letter, and /api/v1 write & key revocation", async () => {
+    const admin = await loginAs(app, "admin@campus.edu");
+
+    // 1. ERP connector CRUD, SSRF block, CSV import with role normalization + roll-ID collision, and scheduled run
+    const badConn = await request(app)
+      .post("/api/integrations/erp/connectors")
+      .set("Authorization", `Bearer ${admin.accessToken}`)
+      .send({
+        connectorId: "ERP-BAD-1",
+        name: "Unsafe Connector",
+        provider: "rest",
+        baseUrl: "http://127.0.0.1:9000/erp",
+      });
+    expect(badConn.status).toBe(400);
+
+    const csvConn = await request(app)
+      .post("/api/integrations/erp/connectors")
+      .set("Authorization", `Bearer ${admin.accessToken}`)
+      .send({
+        connectorId: "ERP-CSV-01",
+        name: "Semester CSV Registrar",
+        provider: "csv",
+        baseUrl: "https://registrar.campus.example.edu/export",
+        credential: "csv-secret-token",
+      });
+    expect(csvConn.status).toBe(201);
+
+    const csvSync = await request(app)
+      .post("/api/integrations/erp/connectors/ERP-CSV-01/sync")
+      .set("Authorization", `Bearer ${admin.accessToken}`)
+      .send({
+        csvContent: [
+          "externalId,name,email,role,department,courseCode,courseName,facultyEmail",
+          "STU-2026-014,Collision User,other.person@campus.edu,Student,Computer Science,CS101,Intro CS,faculty@campus.edu",
+          "FAC-CSV-1,Dr. Rekha,rekha.fac@campus.edu,Faculty,Mathematics,,,",
+          "HOD-CSV-1,Dr. Mohan,mohan.hod@campus.edu,HOD,Mathematics,,,",
+          "WRD-CSV-1,Ramesh Warden,ramesh.wrd@campus.edu,Warden,Hostel,,,",
+          "CRD-CSV-1,Priya Coord,priya.crd@campus.edu,Coordinator,Transport,,,",
+          "STU-2026-014,Aarav Sharma Updated,student@campus.edu,Student,Computer Science,CS102,Data Structures,faculty@campus.edu",
+        ].join("\n"),
+      });
+    expect(csvSync.status).toBe(200);
+    expect(csvSync.body.run.stats.created).toBeGreaterThanOrEqual(4);
+    expect(csvSync.body.run.stats.updated).toBeGreaterThanOrEqual(1);
+    expect(
+      (csvSync.body.run.conflicts as Array<{ conflictType: string }>).some(
+        (c) => c.conflictType === "ROLL_ID_EMAIL_COLLISION"
+      )
+    ).toBe(true);
+
+    const schedRes = await request(app)
+      .post("/api/integrations/erp/run-scheduled")
+      .set("Authorization", `Bearer ${admin.accessToken}`);
+    expect(schedRes.status).toBe(200);
+    expect(schedRes.body.executed).toBeGreaterThanOrEqual(1);
+
+    const listErp = await request(app)
+      .get("/api/integrations/erp/connectors")
+      .set("Authorization", `Bearer ${admin.accessToken}`);
+    expect(listErp.status).toBe(200);
+    expect(listErp.body.connectors.length).toBeGreaterThanOrEqual(3);
+
+    // 2. Chat bots: status, simulate, Teams HMAC header, Slack url_verification, not-found status & notify subscribers
+    const botStatus = await request(app)
+      .get("/api/integrations/bots/status")
+      .set("Authorization", `Bearer ${admin.accessToken}`);
+    expect(botStatus.status).toBe(200);
+    expect(botStatus.body.channels).toHaveLength(4);
+
+    const simFile = await request(app)
+      .post("/api/integrations/bots/simulate")
+      .set("Authorization", `Bearer ${admin.accessToken}`)
+      .send({ channel: "telegram", text: "/file Library printer jammed on floor 1" });
+    expect(simFile.status).toBe(200);
+    const botTicketId = simFile.body.complaintId as string;
+
+    const notifyRes = await request(app)
+      .post(`/api/integrations/bots/notify/${botTicketId}`)
+      .set("Authorization", `Bearer ${admin.accessToken}`)
+      .send({ status: "In Progress", note: "Technician dispatched" });
+    expect(notifyRes.status).toBe(200);
+    expect(notifyRes.body.notified).toBeGreaterThanOrEqual(1);
+
+    const notFoundStatus = await request(app)
+      .post("/api/integrations/bots/simulate")
+      .set("Authorization", `Bearer ${admin.accessToken}`)
+      .send({ channel: "slack", text: "/status C99999" });
+    expect(notFoundStatus.status).toBe(200);
+    expect(notFoundStatus.body.replyText).toContain("not found");
+
+    const slackVerifyBody = JSON.stringify({ type: "url_verification", challenge: "SLACK_CHAL_1" });
+    const ts = String(Math.floor(Date.now() / 1000));
+    const sig =
+      "v0=" +
+      crypto.createHmac("sha256", "cms-slack-dev-secret").update(`v0:${ts}:${slackVerifyBody}`).digest("hex");
+    const slackChallenge = await request(app)
+      .post("/api/integrations/bots/slack/webhook")
+      .set("Content-Type", "application/json")
+      .set("X-Slack-Request-Timestamp", ts)
+      .set("X-Slack-Signature", sig)
+      .send(slackVerifyBody);
+    expect(slackChallenge.status).toBe(200);
+    expect(slackChallenge.body.challenge).toBe("SLACK_CHAL_1");
+
+    const teamsBody = JSON.stringify({
+      from: { id: "t-hmac-1", name: "Teams HMAC User" },
+      conversation: { id: "t-conv-2" },
+      text: "<at>CMSBot</at> /help",
+    });
+    const teamsHmac = crypto.createHmac("sha256", "cms-teams-dev-secret").update(teamsBody).digest("base64");
+    const teamsOk = await request(app)
+      .post("/api/integrations/bots/teams/webhook")
+      .set("Content-Type", "application/json")
+      .set("Authorization", `HMAC ${teamsHmac}`)
+      .send(teamsBody);
+    expect(teamsOk.status).toBe(200);
+    expect(teamsOk.body.intent).toBe("help");
+
+    // 3. Calendar Outlook connect, disconnect & 404 sync when disconnected
+    const outConn = await request(app)
+      .post("/api/integrations/calendar/connect")
+      .set("Authorization", `Bearer ${admin.accessToken}`)
+      .send({ provider: "outlook", externalCalendarId: "work" });
+    expect(outConn.status).toBe(201);
+
+    const discOut = await request(app)
+      .delete("/api/integrations/calendar/connect/outlook")
+      .set("Authorization", `Bearer ${admin.accessToken}`);
+    expect(discOut.status).toBe(200);
+
+    const syncNone = await request(app)
+      .post("/api/integrations/calendar/sync")
+      .set("Authorization", `Bearer ${admin.accessToken}`)
+      .send({ provider: "outlook" });
+    expect(syncNone.status).toBe(404);
+
+    // 4. Outbound webhook list, patch, dead-letter failure path, verify false & delete
+    const hookList = await request(app)
+      .get("/api/integrations/webhooks")
+      .set("Authorization", `Bearer ${admin.accessToken}`);
+    expect(hookList.status).toBe(200);
+    const whId = hookList.body.webhooks[0].webhookId as string;
+
+    const patchHook = await request(app)
+      .patch(`/api/integrations/webhooks/${whId}`)
+      .set("Authorization", `Bearer ${admin.accessToken}`)
+      .send({ retryPolicy: { maxAttempts: 2, backoffMs: 50 } });
+    expect(patchHook.status).toBe(200);
+
+    setWebhookHttpTransport(async () => ({ ok: false, status: 500, body: "Server Down" }));
+    const deadFire = await request(app)
+      .post(`/api/integrations/webhooks/${whId}/test`)
+      .set("Authorization", `Bearer ${admin.accessToken}`);
+    expect(deadFire.status).toBe(200);
+    expect(deadFire.body.delivery.status).toBe("dead_letter");
+    expect(deadFire.body.delivery.attempts).toBe(2);
+    expect(verifyWebhookSignature("sec", "123", "{}", "sha256=wrong")).toBe(false);
+
+    const delHook = await request(app)
+      .delete(`/api/integrations/webhooks/${whId}`)
+      .set("Authorization", `Bearer ${admin.accessToken}`);
+    expect(delHook.status).toBe(200);
+
+    // 5. Public Developer API v1 write complaint, single GET (200 & 404), /me, and key revocation -> 401
+    const rwKeyRes = await request(app)
+      .post("/api/integrations/developer/keys")
+      .set("Authorization", `Bearer ${admin.accessToken}`)
+      .send({
+        name: "Full RW Key",
+        scopes: ["complaints:read", "complaints:write", "analytics:read"],
+        rateLimitPerMin: 20,
+        expiresInDays: 30,
+      });
+    expect(rwKeyRes.status).toBe(201);
+    const rwKey = rwKeyRes.body.rawKey as string;
+    const rwKeyId = rwKeyRes.body.apiKey.keyId as string;
+
+    const meRes = await request(app).get("/api/v1/me").set("Authorization", `ApiKey ${rwKey}`);
+    expect(meRes.status).toBe(200);
+    expect(meRes.body.apiKey.keyId).toBe(rwKeyId);
+
+    const v1Create = await request(app)
+      .post("/api/v1/complaints")
+      .set("X-API-Key", rwKey)
+      .send({
+        student_name: "API Student",
+        description: "Elevator button stuck on 3rd floor Academic Block",
+        location: "Academic Block Lift 2",
+      });
+    expect(v1Create.status).toBe(201);
+    const v1Ticket = v1Create.body.complaint.complaint_id as string;
+
+    const v1Get = await request(app).get(`/api/v1/complaints/${v1Ticket}`).set("X-API-Key", rwKey);
+    expect(v1Get.status).toBe(200);
+    expect(v1Get.body.complaint.complaint_id).toBe(v1Ticket);
+
+    const v1Miss = await request(app).get("/api/v1/complaints/C999999").set("X-API-Key", rwKey);
+    expect(v1Miss.status).toBe(404);
+
+    const v1Stats = await request(app).get("/api/v1/stats").set("X-API-Key", rwKey);
+    expect(v1Stats.status).toBe(200);
+    expect(v1Stats.body.total).toBeGreaterThanOrEqual(1);
+
+    const revokeRes = await request(app)
+      .delete(`/api/integrations/developer/keys/${rwKeyId}`)
+      .set("Authorization", `Bearer ${admin.accessToken}`);
+    expect(revokeRes.status).toBe(200);
+
+    const afterRevoke = await request(app).get("/api/v1/me").set("X-API-Key", rwKey);
+    expect(afterRevoke.status).toBe(401);
+
+    const noKey = await request(app).get("/api/v1/me");
+    expect(noKey.status).toBe(401);
   });
 });
