@@ -36,7 +36,7 @@ describe("IntegrationsHubView (v4.13.0)", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Calendar Sync/i }));
     expect(screen.getByTestId("ics-feed-url")).toHaveTextContent("/api/integrations/calendar/ics/");
     fireEvent.click(screen.getByRole("button", { name: /Connect Outlook Calendar/i }));
-    expect(screen.getByText(/OUTLOOK/i)).toBeInTheDocument();
+    expect(screen.getByText("OUTLOOK")).toBeInTheDocument();
 
     // 3. ERP / LMS & SCIM tab
     fireEvent.click(screen.getByRole("tab", { name: /ERP \/ LMS & SCIM/i }));
