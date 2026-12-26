@@ -20,9 +20,22 @@ import {
   SensorTelemetryBucket,
   SparePart,
 } from "./iotAssetModels";
+import {
+  ApiKeyUsageLog,
+  CalendarConnection,
+  ChatChannelLink,
+  CourseEnrollment,
+  DeveloperApiKey,
+  ErpConnector,
+  ErpSyncRun,
+  InboundEmailMessage,
+  OutboundWebhook,
+  WebhookDeliveryLog,
+} from "./integrationsModels";
 
 export * from "./campusServicesModels";
 export * from "./iotAssetModels";
+export * from "./integrationsModels";
 
 export const AUDIT_GENESIS_HASH = "0".repeat(64);
 
@@ -2032,6 +2045,16 @@ export interface BackendModels {
   PreventiveWorkOrder: typeof PreventiveWorkOrder;
   SparePart: typeof SparePart;
   FloorPlan: typeof FloorPlan;
+  ChatChannelLink: typeof ChatChannelLink;
+  CalendarConnection: typeof CalendarConnection;
+  ErpConnector: typeof ErpConnector;
+  ErpSyncRun: typeof ErpSyncRun;
+  CourseEnrollment: typeof CourseEnrollment;
+  OutboundWebhook: typeof OutboundWebhook;
+  WebhookDeliveryLog: typeof WebhookDeliveryLog;
+  DeveloperApiKey: typeof DeveloperApiKey;
+  ApiKeyUsageLog: typeof ApiKeyUsageLog;
+  InboundEmailMessage: typeof InboundEmailMessage;
 }
 
 export const models: BackendModels = {
@@ -2073,4 +2096,14 @@ export const models: BackendModels = {
   PreventiveWorkOrder,
   SparePart,
   FloorPlan,
+  ChatChannelLink,
+  CalendarConnection,
+  ErpConnector,
+  ErpSyncRun,
+  CourseEnrollment,
+  OutboundWebhook,
+  WebhookDeliveryLog,
+  DeveloperApiKey,
+  ApiKeyUsageLog,
+  InboundEmailMessage,
 };

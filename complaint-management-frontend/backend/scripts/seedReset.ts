@@ -53,6 +53,16 @@ export async function resetAndSeedDatabase(): Promise<void> {
     models.PreventiveWorkOrder.deleteMany({}),
     models.SparePart.deleteMany({}),
     models.FloorPlan.deleteMany({}),
+    models.ChatChannelLink.deleteMany({}),
+    models.CalendarConnection.deleteMany({}),
+    models.ErpConnector.deleteMany({}),
+    models.ErpSyncRun.deleteMany({}),
+    models.CourseEnrollment.deleteMany({}),
+    models.OutboundWebhook.deleteMany({}),
+    models.WebhookDeliveryLog.deleteMany({}),
+    models.DeveloperApiKey.deleteMany({}),
+    models.ApiKeyUsageLog.deleteMany({}),
+    models.InboundEmailMessage.deleteMany({}),
   ]);
 
   await ensureSeedData(models, { force: true });

@@ -1239,3 +1239,130 @@ export const iotAssetApi = {
     }),
   getAssetLifecycle: () => requestJson("/api/iot/assets/lifecycle"),
 };
+
+export const integrationsApi = {
+  // 1. Chat-channel bots
+  getBotStatus: (accessToken) =>
+    requestJson("/api/integrations/bots/status", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  simulateBotMessage: (accessToken, payload) =>
+    requestJson("/api/integrations/bots/simulate", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+
+  // 2. Calendar sync & ICS feed
+  getCalendarStatus: (accessToken) =>
+    requestJson("/api/integrations/calendar/status", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  rotateIcsToken: (accessToken) =>
+    requestJson("/api/integrations/calendar/ics/rotate", {
+      method: "POST",
+      headers: buildHeaders(accessToken, false),
+    }),
+  connectCalendar: (accessToken, payload) =>
+    requestJson("/api/integrations/calendar/connect", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  syncCalendar: (accessToken, provider) =>
+    requestJson("/api/integrations/calendar/sync", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(provider ? { provider } : {}),
+    }),
+  disconnectCalendar: (accessToken, provider) =>
+    requestJson(`/api/integrations/calendar/connect/${encodeURIComponent(provider)}`, {
+      method: "DELETE",
+      headers: buildHeaders(accessToken, false),
+    }),
+
+  // 3. ERP / LMS / SCIM connectors
+  getErpConnectors: (accessToken) =>
+    requestJson("/api/integrations/erp/connectors", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  createErpConnector: (accessToken, payload) =>
+    requestJson("/api/integrations/erp/connectors", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  runErpSync: (accessToken, connectorId, payload = {}) =>
+    requestJson(`/api/integrations/erp/connectors/${encodeURIComponent(connectorId)}/sync`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  resolveErpConflict: (accessToken, runId, conflictId, resolution) =>
+    requestJson(
+      `/api/integrations/erp/runs/${encodeURIComponent(runId)}/conflicts/${encodeURIComponent(conflictId)}/resolve`,
+      {
+        method: "POST",
+        headers: buildHeaders(accessToken, true),
+        body: JSON.stringify({ resolution }),
+      }
+    ),
+
+  // 4. Outbound webhooks
+  listWebhooks: (accessToken) =>
+    requestJson("/api/integrations/webhooks", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  createWebhook: (accessToken, payload) =>
+    requestJson("/api/integrations/webhooks", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  deleteWebhook: (accessToken, webhookId) =>
+    requestJson(`/api/integrations/webhooks/${encodeURIComponent(webhookId)}`, {
+      method: "DELETE",
+      headers: buildHeaders(accessToken, false),
+    }),
+  testFireWebhook: (accessToken, webhookId) =>
+    requestJson(`/api/integrations/webhooks/${encodeURIComponent(webhookId)}/test`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, false),
+    }),
+
+  // 5. Public Developer API & SDK Snippets
+  getDeveloperUsage: (accessToken) =>
+    requestJson("/api/integrations/developer/usage", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  createApiKey: (accessToken, payload) =>
+    requestJson("/api/integrations/developer/keys", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  revokeApiKey: (accessToken, keyId) =>
+    requestJson(`/api/integrations/developer/keys/${encodeURIComponent(keyId)}`, {
+      method: "DELETE",
+      headers: buildHeaders(accessToken, false),
+    }),
+  getSdkSnippets: () => requestJson("/api/integrations/developer/sdk-snippets"),
+
+  // 6. Email-to-Ticket
+  getEmailLogs: (accessToken) =>
+    requestJson("/api/integrations/email/logs", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  simulateInboundEmail: (accessToken, payload) =>
+    requestJson("/api/integrations/email/inbound", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  syncImapMailbox: (accessToken, payload) =>
+    requestJson("/api/integrations/email/imap/sync", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+};
