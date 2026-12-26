@@ -18,6 +18,10 @@ import {
   DEFAULT_SPARE_PARTS,
   getDefaultIotDevices,
 } from "./services/iot/iotSeed";
+import {
+  getDefaultErpConnectors,
+  getDefaultOutboundWebhooks,
+} from "./services/integrations/integrationsSeed";
 
 function addHoursIso(dateStr: string, hours: number): string {
   const base = Date.parse(dateStr) || Date.now();
@@ -1080,5 +1084,13 @@ export async function ensureSeedData(
 
   if (FloorPlan && (await FloorPlan.countDocuments()) === 0) {
     await FloorPlan.create(DEFAULT_FLOOR_PLANS);
+  }
+
+  if (models.ErpConnector && (await models.ErpConnector.countDocuments()) === 0) {
+    await models.ErpConnector.create(getDefaultErpConnectors());
+  }
+
+  if (models.OutboundWebhook && (await models.OutboundWebhook.countDocuments()) === 0) {
+    await models.OutboundWebhook.create(getDefaultOutboundWebhooks());
   }
 }

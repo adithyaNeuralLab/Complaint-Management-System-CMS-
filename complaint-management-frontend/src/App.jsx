@@ -17,6 +17,7 @@ import { FeedbackImpactView } from "./components/FeedbackImpactView.jsx";
 import { FilterToolbar } from "./components/FilterToolbar.jsx";
 import { GovernanceHubView } from "./components/GovernanceHubView.jsx";
 import { IotFacilityHubView } from "./components/IotFacilityHubView.jsx";
+import { IntegrationsHubView } from "./components/IntegrationsHubView.jsx";
 import { IconAlert } from "./components/Icons.jsx";
 import { KanbanBoard } from "./components/KanbanBoard.jsx";
 import { KnowledgeBaseView } from "./components/KnowledgeBaseView.jsx";
@@ -687,6 +688,7 @@ export default function App() {
               ["impact", t("tabs.impact", "Impact & Feedback")],
               ["services", t("tabs.services", "Campus Services")],
               ["iot", t("tabs.iot", "IoT & Assets")],
+              ["integrations", t("tabs.integrations", "Integrations & API")],
               ["security", t("tabs.security", "Security & Privacy")],
               ["governance", t("tabs.governance")],
               ...(canViewAdmin ? [["admin", t("tabs.admin")]] : []),
@@ -833,6 +835,15 @@ export default function App() {
         )}
         {activeView === "iot" && (
           <IotFacilityHubView
+            currentUser={currentUser}
+            accessToken={auth.accessToken}
+            demoMode={demoMode}
+            onToast={addToast}
+            t={t}
+          />
+        )}
+        {activeView === "integrations" && (
+          <IntegrationsHubView
             currentUser={currentUser}
             accessToken={auth.accessToken}
             demoMode={demoMode}

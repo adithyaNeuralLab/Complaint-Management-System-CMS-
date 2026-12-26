@@ -1110,6 +1110,76 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:5000"): OpenApiSpec
       "/api/iot/assets/lifecycle": {
         get: { summary: "Compute asset depreciation, Total Cost of Ownership (TCO) & Replace-vs-Repair recommendations", responses: { 200: { description: "Lifecycle report" } } },
       },
+      "/api/integrations/bots/status": {
+        get: { summary: "List Telegram, Slack, Microsoft Teams & WhatsApp Cloud API bot configurations and linked users", security: [{ bearerAuth: [] }], responses: { 200: { description: "Chat bot channel status" } } },
+      },
+      "/api/integrations/bots/{channel}/webhook": {
+        post: { summary: "Signed inbound webhook for Telegram, Slack, Teams & WhatsApp bots (reuses RAG/LLM chatbot service)", responses: { 200: { description: "Bot response payload" }, 401: standardErrors[401] } },
+      },
+      "/api/integrations/bots/simulate": {
+        post: { summary: "Simulate a Telegram, Slack, Teams or WhatsApp bot interaction (/file, /status, or AI Q&A)", security: [{ bearerAuth: [] }], responses: { 200: { description: "Simulated bot response" } } },
+      },
+      "/api/integrations/calendar/status": {
+        get: { summary: "Get personal RFC 5545 .ics feed URL and Google Calendar / Outlook OAuth sync status", security: [{ bearerAuth: [] }], responses: { 200: { description: "Calendar sync status" } } },
+      },
+      "/api/integrations/calendar/ics/{token}": {
+        get: { summary: "Per-user RFC 5545 .ics calendar feed with appointments and SLA deadlines", responses: { 200: { description: "text/calendar ICS feed" }, 404: standardErrors[404] } },
+      },
+      "/api/integrations/calendar/connect": {
+        post: { summary: "Connect Google Calendar or Microsoft Outlook OAuth 2.0 (AES-256-GCM encrypted token storage)", security: [{ bearerAuth: [] }], responses: { 201: { description: "Connected calendar" } } },
+      },
+      "/api/integrations/calendar/sync": {
+        post: { summary: "Sync appointments and SLA deadlines to connected Google Calendar / Outlook calendars", security: [{ bearerAuth: [] }], responses: { 200: { description: "Synced calendar events" } } },
+      },
+      "/api/integrations/erp/connectors": {
+        get: { summary: "List Moodle, REST, CSV & SCIM 2.0 ERP/LMS connectors, sync runs & course enrollments", security: [{ bearerAuth: [] }], responses: { 200: { description: "ERP connectors & runs" } } },
+        post: { summary: "Create or update a Moodle, generic REST, CSV or SCIM ERP/LMS connector", security: [{ bearerAuth: [] }], responses: { 201: { description: "Saved connector" } } },
+      },
+      "/api/integrations/erp/connectors/{connectorId}/sync": {
+        post: { summary: "Run ERP/LMS user, department & course-enrollment sync with conflict report generation", security: [{ bearerAuth: [] }], responses: { 200: { description: "Sync run & conflicts" } } },
+      },
+      "/api/integrations/erp/runs/{runId}/conflicts/{conflictId}/resolve": {
+        post: { summary: "Resolve an ERP/LMS sync conflict (keep_local, accept_incoming, or merged)", security: [{ bearerAuth: [] }], responses: { 200: { description: "Updated sync run" } } },
+      },
+      "/api/integrations/scim/v2/Users": {
+        get: { summary: "SCIM 2.0 RFC 7644 list campus users (Bearer SCIM token or Admin JWT)", responses: { 200: { description: "SCIM ListResponse" }, 401: standardErrors[401] } },
+        post: { summary: "SCIM 2.0 RFC 7644 provision/upsert student or faculty user", responses: { 201: { description: "Provisioned SCIM User" }, 401: standardErrors[401] } },
+      },
+      "/api/integrations/webhooks": {
+        get: { summary: "List outbound HMAC-SHA256 webhooks, event catalogue & delivery logs", security: [{ bearerAuth: [] }], responses: { 200: { description: "Webhooks & logs" } } },
+        post: { summary: "Create SSRF-validated outbound webhook with HMAC-SHA256 signing secret & retry policy", security: [{ bearerAuth: [] }], responses: { 201: { description: "Created webhook & one-time signing secret" } } },
+      },
+      "/api/integrations/webhooks/{webhookId}/test": {
+        post: { summary: "Test-fire a signed webhook.test delivery with HMAC-SHA256 headers", security: [{ bearerAuth: [] }], responses: { 200: { description: "Delivery log entry" } } },
+      },
+      "/api/integrations/developer/usage": {
+        get: { summary: "Developer API key usage dashboard, rate-limit counters & recent call logs", security: [{ bearerAuth: [] }], responses: { 200: { description: "Usage metrics & keys" } } },
+      },
+      "/api/integrations/developer/keys": {
+        post: { summary: "Create scoped Developer API key with per-key rate limits (raw key shown once)", security: [{ bearerAuth: [] }], responses: { 201: { description: "Created API key" } } },
+      },
+      "/api/integrations/developer/sdk-snippets": {
+        get: { summary: "Auto-generate JavaScript & Python SDK snippets from live OpenAPI specification", responses: { 200: { description: "Generated JS/Python SDK code" } } },
+      },
+      "/api/integrations/email/inbound": {
+        post: { summary: "Email-to-ticket inbound webhook parsing emails into new complaints or threaded replies", responses: { 201: { description: "Ticket created" }, 200: { description: "Reply threaded or loop suppressed" } } },
+      },
+      "/api/integrations/email/imap/sync": {
+        post: { summary: "Poll/sync IMAP mailbox batch into tickets and threaded replies", security: [{ bearerAuth: [] }], responses: { 200: { description: "IMAP batch sync result" } } },
+      },
+      "/api/v1/me": {
+        get: { summary: "Public Developer API v1: inspect authenticated X-API-Key scopes & rate limit", responses: { 200: { description: "API key identity" }, 401: standardErrors[401] } },
+      },
+      "/api/v1/complaints": {
+        get: { summary: "Public Developer API v1: list non-confidential complaints (scope: complaints:read)", responses: { 200: { description: "Complaints array" }, 401: standardErrors[401], 403: standardErrors[403], 429: { description: "Per-key rate limit exceeded" } } },
+        post: { summary: "Public Developer API v1: create a complaint (scope: complaints:write)", responses: { 201: { description: "Created complaint" }, 401: standardErrors[401], 403: standardErrors[403], 429: { description: "Per-key rate limit exceeded" } } },
+      },
+      "/api/v1/complaints/{complaintId}": {
+        get: { summary: "Public Developer API v1: fetch a single complaint by ticket ID (scope: complaints:read)", responses: { 200: { description: "Complaint detail" }, 404: standardErrors[404] } },
+      },
+      "/api/v1/stats": {
+        get: { summary: "Public Developer API v1: fetch campus complaint KPI counts (scope: analytics:read)", responses: { 200: { description: "Aggregate complaint stats" }, 403: standardErrors[403] } },
+      },
     },
   };
 }
