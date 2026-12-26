@@ -326,8 +326,10 @@ export async function processInboundChatBotMessage(
     };
   }
 
-  // 3. Status check (/status CMP-...)
-  const statusMatch = cleanText.match(/(?:\/status\s+|status\s+of\s+)?\b(CMP-\d{4}-\d{3,6}|SOS-\d{4}-\d{3,6})\b/i);
+  // 3. Status check (/status C001 or /status CMP-...)
+  const statusMatch = cleanText.match(
+    /(?:\/status\s+|status\s+of\s+)?\b(C\d{3,6}|CMP-\d{4}-\d{3,6}|SOS-\d{4}-\d{3,6})\b/i
+  );
   if (statusMatch) {
     const ticketId = statusMatch[1].toUpperCase();
     const ticket = await Complaint.findOne({ complaint_id: ticketId }).lean();

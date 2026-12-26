@@ -151,9 +151,10 @@ router.get("/bots/status", requireDatabase, requireAuth, async (req: Request, re
 
 // WhatsApp Cloud API GET webhook verification challenge
 router.get("/bots/whatsapp/webhook", (req: Request, res: Response) => {
-  const mode = String(req.query["hub.mode"] || "");
-  const token = String(req.query["hub.verify_token"] || "");
-  const challenge = String(req.query["hub.challenge"] || "");
+  const url = new URL(req.originalUrl || req.url, "http://localhost");
+  const mode = url.searchParams.get("hub.mode") || String(req.query.hub_mode || "");
+  const token = url.searchParams.get("hub.verify_token") || String(req.query.hub_verify_token || "");
+  const challenge = url.searchParams.get("hub.challenge") || String(req.query.hub_challenge || "");
   const expected = process.env.WHATSAPP_VERIFY_TOKEN || "cms-whatsapp-verify-token";
   if (mode === "subscribe" && token === expected && challenge) {
     res.status(200).type("text/plain").send(challenge);

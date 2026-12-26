@@ -83,7 +83,7 @@ function isAutoReplyOrBounce(email: string, subject: string, headers: Record<str
 
 export function extractTicketIdFromEmail(subject: string, inReplyTo: string, references: string[]): string | null {
   const candidates = [subject, inReplyTo, ...references].join(" ");
-  const m = candidates.match(/\[?(CMP-\d{4}-\d{3,6}|SOS-\d{4}-\d{3,6})\]?/i);
+  const m = candidates.match(/\[?(C\d{3,6}|CMP-\d{4}-\d{3,6}|SOS-\d{4}-\d{3,6})\]?/i);
   return m ? m[1].toUpperCase() : null;
 }
 
