@@ -29,6 +29,9 @@ import securityRoutes from "./routes/securityRoutes";
 import privacyRoutes from "./routes/privacyRoutes";
 import campusServicesRoutes from "./routes/campusServicesRoutes";
 import iotAssetRoutes from "./routes/iotAssetRoutes";
+import integrationsRoutes from "./routes/integrationsRoutes";
+import publicV1Routes from "./routes/publicV1Routes";
+import { startErpSyncScheduler, stopErpSyncScheduler } from "./services/integrations";
 import {
   renderPrometheusMetrics,
   startScheduledReportsCron,
@@ -99,11 +102,23 @@ app.use(
       }
       return cb(new Error("CORS origin not allowed"));
     },
-    exposedHeaders: ["X-Request-Id"],
+    exposedHeaders: [
+      "X-Request-Id",
+      "X-RateLimit-Limit",
+      "X-RateLimit-Remaining",
+      "X-RateLimit-Reset",
+    ],
     credentials: false,
   })
 );
-app.use(express.json({ limit: "2mb" }));
+app.use(
+  express.json({
+    limit: "2mb",
+    verify: (req, _res, buf) => {
+      (req as Request & { rawBody?: string }).rawBody = buf.toString("utf8");
+    },
+  })
+);
 app.use(opsMetricsMiddleware);
 app.use(ipAccessControlMiddleware);
 app.use(sanitizeMiddleware);
@@ -136,6 +151,7 @@ if (process.env.SKIP_AUTO_DB_CONNECT !== "true") {
   startDigestScheduler();
   startScheduledReportsCron();
   startRetentionPurgeCron();
+  startErpSyncScheduler();
 }
 
 // ===============================
@@ -266,6 +282,8 @@ app.use("/api/security", securityRoutes);
 app.use("/api/privacy", privacyRoutes);
 app.use("/api/campus-services", campusServicesRoutes);
 app.use("/api/iot", iotAssetRoutes);
+app.use("/api/integrations", integrationsRoutes);
+app.use("/api/v1", publicV1Routes);
 
 // SPA fallback for standalone client bundle
 if (CLIENT_DIR) {
@@ -301,6 +319,7 @@ export function createShutdownHandler({
     stopDigestScheduler();
     stopScheduledReportsCron();
     stopRetentionPurgeCron();
+    stopErpSyncScheduler();
   },
   closeQueue = closeNotificationQueue,
   closeSocket = closeSocketServer,
