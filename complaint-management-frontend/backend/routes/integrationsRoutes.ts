@@ -297,10 +297,11 @@ router.post(
 );
 
 router.delete("/calendar/connect/:provider", requireDatabase, requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-  const provider = String(req.params.provider || "");
-  if (!["google", "outlook"].includes(provider)) {
+  const rawProvider = String(req.params.provider || "");
+  if (rawProvider !== "google" && rawProvider !== "outlook") {
     throw new ValidationError("Provider must be 'google' or 'outlook'");
   }
+  const provider: "google" | "outlook" = rawProvider;
   await CalendarConnection.deleteOne({ userEmail: req.user!.email.toLowerCase(), provider });
   res.json({ disconnected: provider });
 });
