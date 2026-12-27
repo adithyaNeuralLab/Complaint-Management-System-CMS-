@@ -1180,6 +1180,33 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:5000"): OpenApiSpec
       "/api/v1/stats": {
         get: { summary: "Public Developer API v1: fetch campus complaint KPI counts (scope: analytics:read)", responses: { 200: { description: "Aggregate complaint stats" }, 403: standardErrors[403] } },
       },
+      "/api/mobile/config": {
+        get: { summary: "Fetch mobile/PWA geofence bounds, deep-link schemes, quick actions & push topics", responses: { 200: { description: "Mobile/PWA config" } } },
+      },
+      "/api/mobile/push/register": {
+        post: { summary: "Register Android FCM / iOS APNs push notification token with default department topics", security: [{ bearerAuth: [] }], responses: { 201: { description: "Registered device token" } } },
+      },
+      "/api/mobile/push/topics": {
+        put: { summary: "Update department/category push notification topic subscriptions for a registered device", security: [{ bearerAuth: [] }], responses: { 200: { description: "Updated device subscriptions" } } },
+      },
+      "/api/mobile/push/broadcast": {
+        post: { summary: "Broadcast FCM/APNs topic push notification with deep link to subscribed department devices", security: [{ bearerAuth: [] }], responses: { 200: { description: "Broadcast summary" } } },
+      },
+      "/api/mobile/geofence/validate": {
+        post: { summary: "Validate GPS coordinates against campus geofence perimeter and identify nearest zone", responses: { 200: { description: "Geofence result" } } },
+      },
+      "/api/mobile/sos/live-location/start": {
+        post: { summary: "Start explicit-consent live GPS SOS location sharing session with campus security", security: [{ bearerAuth: [] }], responses: { 201: { description: "Active live SOS session" }, 400: standardErrors[400] } },
+      },
+      "/api/mobile/sos/live-location/{sessionId}": {
+        patch: { summary: "Stream updated GPS coordinates and geofence status to active live SOS session", security: [{ bearerAuth: [] }], responses: { 200: { description: "Updated SOS session" } } },
+      },
+      "/api/mobile/sos/live-location/{sessionId}/stop": {
+        post: { summary: "Stop active live SOS location sharing session", security: [{ bearerAuth: [] }], responses: { 200: { description: "Stopped SOS session" } } },
+      },
+      "/api/mobile/sos/live-sessions": {
+        get: { summary: "List active live SOS location sessions (security/staff see all active; students see own)", security: [{ bearerAuth: [] }], responses: { 200: { description: "Live SOS sessions" } } },
+      },
     },
   };
 }

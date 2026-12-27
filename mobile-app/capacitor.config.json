@@ -5,11 +5,31 @@
   "bundledWebRuntime": false,
   "server": {
     "androidScheme": "https",
-    "allowNavigation": ["http://localhost:5000", "https://*"]
+    "iosScheme": "https",
+    "allowNavigation": ["http://localhost:5000", "https://cms.campus.edu", "https://*"]
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "ios": {
+    "contentInset": "automatic",
+    "limitsNavigationsToAppBoundDomains": true
   },
   "plugins": {
     "PushNotifications": {
       "presentationOptions": ["badge", "sound", "alert"]
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_cms",
+      "iconColor": "#1d4ed8",
+      "sound": "sos_alert.wav"
+    },
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "backgroundColor": "#0e1117",
+      "showSpinner": false
     }
   }
 }

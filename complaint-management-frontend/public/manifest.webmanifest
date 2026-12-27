@@ -1,11 +1,15 @@
 {
+  "id": "/",
   "name": "Smart Complaint Management System",
   "short_name": "Campus CMS",
-  "description": "Intelligent Campus Grievance Redressal, SLA Tracking, and AI Prediction Platform",
+  "description": "Offline-First AI Campus Governance, Safety SOS, IoT Facilities & Grievance Platform",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#0e1117",
   "theme_color": "#1d4ed8",
+  "categories": ["education", "productivity", "utilities"],
   "icons": [
     {
       "src": "/favicon.svg",
@@ -13,5 +17,30 @@
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
-  ]
+  ],
+  "shortcuts": [
+    {
+      "name": "Emergency SOS",
+      "short_name": "SOS",
+      "description": "Trigger immediate Campus Security Emergency SOS with live GPS",
+      "url": "/?action=sos",
+      "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "New Complaint",
+      "short_name": "Report",
+      "description": "File a new campus complaint or scan facility QR",
+      "url": "/?action=new-complaint",
+      "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    }
+  ],
+  "share_target": {
+    "action": "/?action=share",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
 }

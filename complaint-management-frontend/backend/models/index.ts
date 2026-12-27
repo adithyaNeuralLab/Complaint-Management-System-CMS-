@@ -32,10 +32,12 @@ import {
   OutboundWebhook,
   WebhookDeliveryLog,
 } from "./integrationsModels";
+import { MobileDeviceToken, SosLiveLocationSession } from "./mobileModels";
 
 export * from "./campusServicesModels";
 export * from "./iotAssetModels";
 export * from "./integrationsModels";
+export * from "./mobileModels";
 
 export const AUDIT_GENESIS_HASH = "0".repeat(64);
 
@@ -2055,6 +2057,8 @@ export interface BackendModels {
   DeveloperApiKey: typeof DeveloperApiKey;
   ApiKeyUsageLog: typeof ApiKeyUsageLog;
   InboundEmailMessage: typeof InboundEmailMessage;
+  MobileDeviceToken: typeof MobileDeviceToken;
+  SosLiveLocationSession: typeof SosLiveLocationSession;
 }
 
 export const models: BackendModels = {
@@ -2106,4 +2110,6 @@ export const models: BackendModels = {
   DeveloperApiKey,
   ApiKeyUsageLog,
   InboundEmailMessage,
+  MobileDeviceToken,
+  SosLiveLocationSession,
 };
