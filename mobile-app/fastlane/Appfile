@@ -1,0 +1,11 @@
+# Fastlane Appfile for Campus CMS (Android & iOS)
+
+# Android
+json_key_file(ENV["GOOGLE_PLAY_JSON_KEY_PATH"] || "play-service-account.json")
+package_name("edu.campus.cms")
+
+# iOS
+app_identifier("edu.campus.cms")
+apple_id(ENV["APPLE_ID"] || "mobile-release@campus.edu")
+itc_team_id(ENV["APP_STORE_CONNECT_TEAM_ID"] || "")
+team_id(ENV["APPLE_TEAM_ID"] || "")

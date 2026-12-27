@@ -31,6 +31,7 @@ import campusServicesRoutes from "./routes/campusServicesRoutes";
 import iotAssetRoutes from "./routes/iotAssetRoutes";
 import integrationsRoutes from "./routes/integrationsRoutes";
 import publicV1Routes from "./routes/publicV1Routes";
+import mobileRoutes from "./routes/mobileRoutes";
 import { startErpSyncScheduler, stopErpSyncScheduler } from "./services/integrations";
 import {
   renderPrometheusMetrics,
@@ -280,10 +281,43 @@ app.use("/api/feedback", feedbackRoutes);
 app.use("/api/analytics", analyticsRoutes);
 app.use("/api/security", securityRoutes);
 app.use("/api/privacy", privacyRoutes);
+// Android App Links & iOS Universal Links verification files
+app.get("/.well-known/assetlinks.json", (_req: Request, res: Response) => {
+  const sha256Cert =
+    process.env.ANDROID_SHA256_CERT_FINGERPRINT ||
+    "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99";
+  res.json([
+    {
+      relation: ["delegate_permission/common.handle_all_urls"],
+      target: {
+        namespace: "android_app",
+        package_name: "edu.campus.cms",
+        sha256_cert_fingerprints: [sha256Cert],
+      },
+    },
+  ]);
+});
+
+app.get("/.well-known/apple-app-site-association", (_req: Request, res: Response) => {
+  const teamId = process.env.APPLE_TEAM_ID || "TEAMID1234";
+  res.type("application/json").json({
+    applinks: {
+      apps: [],
+      details: [
+        {
+          appID: `${teamId}.edu.campus.cms`,
+          paths: ["/ticket/*", "/sos", "/share", "/facility/*"],
+        },
+      ],
+    },
+  });
+});
+
 app.use("/api/campus-services", campusServicesRoutes);
 app.use("/api/iot", iotAssetRoutes);
 app.use("/api/integrations", integrationsRoutes);
 app.use("/api/v1", publicV1Routes);
+app.use("/api/mobile", mobileRoutes);
 
 // SPA fallback for standalone client bundle
 if (CLIENT_DIR) {

@@ -18,6 +18,8 @@ import { FilterToolbar } from "./components/FilterToolbar.jsx";
 import { GovernanceHubView } from "./components/GovernanceHubView.jsx";
 import { IotFacilityHubView } from "./components/IotFacilityHubView.jsx";
 import { IntegrationsHubView } from "./components/IntegrationsHubView.jsx";
+import { MobilePwaHubView } from "./components/MobilePwaHubView.jsx";
+import { parseIncomingDeepLink } from "./services/nativeBridge.js";
 import { IconAlert } from "./components/Icons.jsx";
 import { KanbanBoard } from "./components/KanbanBoard.jsx";
 import { KnowledgeBaseView } from "./components/KnowledgeBaseView.jsx";
@@ -223,6 +225,50 @@ export default function App() {
     void init();
     return () => controller.abort();
   }, [loadAllLiveData]);
+
+  // Handle incoming Deep Links (/ticket/C001), Quick Actions (?action=sos|new-complaint) & Share-Sheet (?action=share)
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const applyDeepLink = (rawUrl) => {
+      const parsed = parseIncomingDeepLink(rawUrl);
+      if (!parsed) return;
+      if (parsed.type === "open_ticket") {
+        setDetailId(parsed.ticketId);
+      } else if (parsed.type === "quick_action_sos") {
+        setSosOpen(true);
+      } else if (parsed.type === "quick_action_new_complaint") {
+        setEditingComplaint(null);
+        setFormOpen(true);
+      } else if (parsed.type === "share_target" || parsed.type === "facility_qr") {
+        setEditingComplaint({
+          location: parsed.location || "",
+          category: parsed.category || "Other",
+          campus_zone: parsed.campus_zone || "",
+          description: parsed.description || "",
+        });
+        setFormOpen(true);
+      }
+    };
+
+    const timer = setTimeout(() => applyDeepLink(window.location.href), 0);
+    const capApp = window.Capacitor?.Plugins?.App;
+    let listenerHandle = null;
+    if (capApp?.addListener) {
+      Promise.resolve(
+        capApp.addListener("appUrlOpen", (event) => {
+          if (event?.url) applyDeepLink(event.url);
+        })
+      )
+        .then((handle) => {
+          listenerHandle = handle;
+        })
+        .catch(() => {});
+    }
+    return () => {
+      clearTimeout(timer);
+      if (listenerHandle?.remove) void listenerHandle.remove();
+    };
+  }, []);
 
   useEffect(() => {
     if (demoMode || error || typeof EventSource === "undefined") return undefined;
@@ -689,6 +735,7 @@ export default function App() {
               ["services", t("tabs.services", "Campus Services")],
               ["iot", t("tabs.iot", "IoT & Assets")],
               ["integrations", t("tabs.integrations", "Integrations & API")],
+              ["mobile", t("tabs.mobile", "Mobile & PWA")],
               ["security", t("tabs.security", "Security & Privacy")],
               ["governance", t("tabs.governance")],
               ...(canViewAdmin ? [["admin", t("tabs.admin")]] : []),
@@ -847,6 +894,26 @@ export default function App() {
             currentUser={currentUser}
             accessToken={auth.accessToken}
             demoMode={demoMode}
+            onToast={addToast}
+            t={t}
+          />
+        )}
+        {activeView === "mobile" && (
+          <MobilePwaHubView
+            currentUser={currentUser}
+            accessToken={auth.accessToken}
+            demoMode={demoMode}
+            onOpenTicket={(id) => setDetailId(id)}
+            onOpenSos={() => setSosOpen(true)}
+            onPrefillComplaint={(pt) => {
+              setEditingComplaint({
+                location: pt.location || "",
+                category: pt.category || "Other",
+                campus_zone: pt.campus_zone || "",
+                description: pt.description || "",
+              });
+              setFormOpen(true);
+            }}
             onToast={addToast}
             t={t}
           />
