@@ -97,6 +97,10 @@ describe("offlineQueue service & i18n translator", () => {
     expect(tKn("integrations.botsTab")).toBe(TRANSLATIONS.kn.integrations.botsTab);
     expect(tHi("integrations.webhooksTab")).toBe(TRANSLATIONS.hi.integrations.webhooksTab);
     expect(tTa("integrations.developerTab")).toBe(TRANSLATIONS.ta.integrations.developerTab);
+    expect(tEn("tabs.mobile")).toBe("Mobile & PWA");
+    expect(tKn("mobile.pushTab")).toBe(TRANSLATIONS.kn.mobile.pushTab);
+    expect(tHi("mobile.offlineTab")).toBe(TRANSLATIONS.hi.mobile.offlineTab);
+    expect(tTa("mobile.sosTab")).toBe(TRANSLATIONS.ta.mobile.sosTab);
     expect(tEn("nonexistent.key", "Fallback Text")).toBe("Fallback Text");
     expect(tEn("nonexistent.key")).toBe("nonexistent.key");
   });

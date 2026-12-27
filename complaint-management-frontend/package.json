@@ -1,7 +1,7 @@
 {
   "name": "complaint-management-frontend",
   "private": true,
-  "version": "4.13.0",
+  "version": "4.14.0",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -15,6 +15,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "dexie": "^4.0.11",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
     "qrcode": "^1.5.4",

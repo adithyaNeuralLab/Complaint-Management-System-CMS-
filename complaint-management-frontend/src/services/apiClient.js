@@ -1366,3 +1366,62 @@ export const integrationsApi = {
       body: JSON.stringify(payload),
     }),
 };
+
+export const mobileApi = {
+  getConfig: () => requestJson("/api/mobile/config"),
+  listDevices: (accessToken) =>
+    requestJson("/api/mobile/push/devices", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  registerPushToken: (accessToken, payload) =>
+    requestJson("/api/mobile/push/register", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  updatePushTopics: (accessToken, payload) =>
+    requestJson("/api/mobile/push/topics", {
+      method: "PUT",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  unregisterPushToken: (accessToken, pushToken) =>
+    requestJson("/api/mobile/push/unregister", {
+      method: "DELETE",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify({ pushToken }),
+    }),
+  broadcastTopicPush: (accessToken, payload) =>
+    requestJson("/api/mobile/push/broadcast", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  validateGeofence: (payload) =>
+    requestJson("/api/mobile/geofence/validate", {
+      method: "POST",
+      headers: buildHeaders("", true),
+      body: JSON.stringify(payload),
+    }),
+  startSosLiveLocation: (accessToken, payload) =>
+    requestJson("/api/mobile/sos/live-location/start", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  updateSosLiveLocation: (accessToken, sessionId, payload) =>
+    requestJson(`/api/mobile/sos/live-location/${encodeURIComponent(sessionId)}`, {
+      method: "PATCH",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  stopSosLiveLocation: (accessToken, sessionId) =>
+    requestJson(`/api/mobile/sos/live-location/${encodeURIComponent(sessionId)}/stop`, {
+      method: "POST",
+      headers: buildHeaders(accessToken, false),
+    }),
+  listLiveSosSessions: (accessToken) =>
+    requestJson("/api/mobile/sos/live-sessions", {
+      headers: buildHeaders(accessToken, false),
+    }),
+};

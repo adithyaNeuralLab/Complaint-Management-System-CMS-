@@ -1,0 +1,70 @@
+default_platform(:android)
+
+platform :android do
+  desc "Build signed Android App Bundle (.aab) for Google Play"
+  lane :build_aab do
+    sh("cd .. && npm run sync:android")
+    gradle(
+      project_dir: "android",
+      task: "bundle",
+      build_type: "Release",
+      properties: {
+        "android.injected.signing.store.file" => ENV["ANDROID_KEYSTORE_PATH"],
+        "android.injected.signing.store.password" => ENV["ANDROID_KEYSTORE_PASSWORD"],
+        "android.injected.signing.key.alias" => ENV["ANDROID_KEY_ALIAS"],
+        "android.injected.signing.key.password" => ENV["ANDROID_KEY_PASSWORD"]
+      }
+    )
+  end
+
+  desc "Deploy signed AAB to Google Play Internal Testing track"
+  lane :beta do
+    build_aab
+    upload_to_play_store(
+      track: "internal",
+      aab: "android/app/build/outputs/bundle/release/app-release.aab",
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+
+  desc "Promote signed AAB to Google Play Production"
+  lane :release do
+    build_aab
+    upload_to_play_store(
+      track: "production",
+      aab: "android/app/build/outputs/bundle/release/app-release.aab",
+      rollout: "0.2"
+    )
+  end
+end
+
+platform :ios do
+  desc "Build signed iOS IPA archive for TestFlight / App Store"
+  lane :build_ipa do
+    sh("cd .. && npm run sync:ios")
+    setup_ci if ENV["CI"]
+    match(type: "appstore", readonly: true)
+    build_app(
+      workspace: "ios/App/App.xcworkspace",
+      scheme: "App",
+      export_method: "app-store",
+      output_directory: "build/ios",
+      output_name: "Campus-CMS.ipa",
+      clean: true
+    )
+  end
+
+  desc "Upload signed IPA to Apple TestFlight"
+  lane :beta do
+    build_ipa
+    upload_to_testflight(skip_waiting_for_build_processing: true)
+  end
+
+  desc "Submit signed IPA to Apple App Store Review"
+  lane :release do
+    build_ipa
+    deliver(submit_for_review: false, automatic_release: false)
+  end
+end

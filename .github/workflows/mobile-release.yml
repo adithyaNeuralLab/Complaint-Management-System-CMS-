@@ -1,0 +1,125 @@
+name: Mobile Signed Release (Android AAB & iOS IPA)
+
+on:
+  workflow_dispatch:
+    inputs:
+      track:
+        description: "Release track (internal | beta | production)"
+        required: true
+        default: "internal"
+        type: choice
+        options:
+          - internal
+          - beta
+          - production
+      api_url:
+        description: "Production HTTPS Campus CMS API URL"
+        required: true
+        default: "https://cms.campus.edu"
+  push:
+    tags:
+      - "mobile-v*"
+
+jobs:
+  build-android-aab:
+    name: Build Signed Android App Bundle (.aab)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Build Campus CMS PWA bundle
+        env:
+          VITE_API_URL: ${{ inputs.api_url || 'https://cms.campus.edu' }}
+        run: |
+          npm --prefix complaint-management-frontend install --no-audit
+          npm --prefix complaint-management-frontend run build
+
+      - name: Sync Capacitor Android project
+        run: |
+          npm --prefix mobile-app install --no-audit
+          if [ ! -d "mobile-app/android" ]; then
+            npm --prefix mobile-app exec -- cap add android
+          fi
+          npm --prefix mobile-app exec -- cap sync android
+
+      - name: Decode Android Release Keystore (when secrets configured)
+        id: keystore
+        run: |
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > "$RUNNER_TEMP/campus-release.jks"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Android App Bundle (Signed or Unsigned CI Verification)
+        working-directory: mobile-app/android
+        run: |
+          if [ "${{ steps.keystore.outputs.signed }}" = "true" ]; then
+            ./gradlew bundleRelease \
+              -Pandroid.injected.signing.store.file="$RUNNER_TEMP/campus-release.jks" \
+              -Pandroid.injected.signing.store.password="${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" \
+              -Pandroid.injected.signing.key.alias="${{ secrets.ANDROID_KEY_ALIAS }}" \
+              -Pandroid.injected.signing.key.password="${{ secrets.ANDROID_KEY_PASSWORD }}"
+          else
+            ./gradlew bundleRelease
+          fi
+
+      - name: Upload Android AAB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: campus-cms-android-aab
+          path: mobile-app/android/app/build/outputs/bundle/release/*.aab
+
+  build-ios-ipa:
+    name: Build Signed iOS Archive (.ipa)
+    runs-on: macos-15
+    if: ${{ secrets.APPLE_TEAM_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+
+      - name: Build PWA & sync Capacitor iOS
+        env:
+          VITE_API_URL: ${{ inputs.api_url || 'https://cms.campus.edu' }}
+        run: |
+          npm --prefix complaint-management-frontend install --no-audit
+          npm --prefix complaint-management-frontend run build
+          npm --prefix mobile-app install --no-audit
+          if [ ! -d "mobile-app/ios" ]; then
+            npm --prefix mobile-app exec -- cap add ios
+          fi
+          npm --prefix mobile-app exec -- cap sync ios
+
+      - name: Build Signed IPA via Fastlane
+        working-directory: mobile-app
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APP_STORE_CONNECT_TEAM_ID: ${{ secrets.APP_STORE_CONNECT_TEAM_ID }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+        run: |
+          gem install fastlane
+          fastlane ios build_ipa
+
+      - name: Upload iOS IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: campus-cms-ios-ipa
+          path: mobile-app/build/ios/*.ipa
