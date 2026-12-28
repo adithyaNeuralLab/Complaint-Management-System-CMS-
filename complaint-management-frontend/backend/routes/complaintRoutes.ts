@@ -64,6 +64,7 @@ import {
   sanitizeCommentMarkdown,
 } from "../services/collab";
 import { resolveNextEscalationTier } from "../services/feedback";
+import { invalidateCacheScope, resolveEffectiveTenantId } from "../services/scale";
 
 const router = express.Router();
 
@@ -180,7 +181,8 @@ router.get(
       mine,
     } = req.query as ListComplaintsQueryDto;
 
-    const query: Record<string, unknown> = {};
+    const tenantId = resolveEffectiveTenantId(req);
+    const query: Record<string, unknown> = { tenantId };
     if (includeArchived !== "true") {
       query.is_archived = { $ne: true };
     }
@@ -309,6 +311,7 @@ router.post(
       is_emergency: Boolean(body.is_emergency),
       sos_type: String(body.sos_type || ""),
       is_confidential: Boolean(body.is_confidential),
+      tenantId: resolveEffectiveTenantId(req),
       campusId: String(body.campusId || "MAIN-BLR"),
       parent_consent_enabled: parentConsentEnabled,
       parent_access_code: parentAccessCode,
@@ -380,6 +383,7 @@ router.post(
     });
 
     const complaint = await Complaint.create(complaintPayload);
+    await invalidateCacheScope("analytics", complaint.tenantId || "default");
 
     await dispatchMultiChannelNotification({
       NotificationLog,

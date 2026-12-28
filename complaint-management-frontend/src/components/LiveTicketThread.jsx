@@ -704,6 +704,8 @@ export function LiveTicketThread({
                               src={href}
                               alt={att.originalName}
                               className="comment-inline-thumb"
+                              loading="lazy"
+                              decoding="async"
                             />
                           )}
                           <span>{att.originalName}</span>
@@ -928,6 +930,8 @@ export function LiveTicketThread({
                       src={getSafeAttachmentUrl(att.url, demoMode)}
                       alt={att.originalName}
                       className="comment-inline-thumb"
+                      loading="lazy"
+                      decoding="async"
                     />
                   )}
                   <span>{att.originalName}</span>

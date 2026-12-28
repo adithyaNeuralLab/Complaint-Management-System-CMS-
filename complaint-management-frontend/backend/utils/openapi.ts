@@ -1207,6 +1207,45 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:5000"): OpenApiSpec
       "/api/mobile/sos/live-sessions": {
         get: { summary: "List active live SOS location sessions (security/staff see all active; students see own)", security: [{ bearerAuth: [] }], responses: { 200: { description: "Live SOS sessions" } } },
       },
+      "/api/scale/cache/stats": {
+        get: { summary: "Inspect Redis / LRU cache hit rate, entries & invalidation metrics", security: [{ bearerAuth: [] }], responses: { 200: { description: "Cache metrics" } } },
+      },
+      "/api/scale/cache/invalidate": {
+        post: { summary: "Invalidate Redis/LRU cache by scope (all, config, kb, analytics, tenant)", security: [{ bearerAuth: [] }], responses: { 200: { description: "Invalidation count" } } },
+      },
+      "/api/scale/complaints/cursor": {
+        get: { summary: "Cursor-paginated, tenant-scoped complaints feed with server-side filters (replaces offset pagination)", responses: { 200: { description: "Cursor page with items & nextCursor" } } },
+      },
+      "/api/scale/search": {
+        get: { summary: "Global typo-tolerant full-text search (Atlas Search / MiniSearch fuzzy fallback) across complaints, KB, assets & rooms", responses: { 200: { description: "Ranked fuzzy search results" } } },
+      },
+      "/api/scale/indexes/explain": {
+        get: { summary: "Inspect MongoDB compound & text indexes with live explain(executionStats) IXSCAN plans", security: [{ bearerAuth: [] }], responses: { 200: { description: "MongoDB index & explain plans" } } },
+      },
+      "/api/scale/storage/status": {
+        get: { summary: "Inspect active Object Storage provider (local/S3/MinIO/Azure), objects & lifecycle rules", security: [{ bearerAuth: [] }], responses: { 200: { description: "Object storage status" } } },
+      },
+      "/api/scale/storage/presign-upload": {
+        post: { summary: "Generate pre-signed PUT upload URL (Local HMAC, S3/MinIO SigV4, or Azure SAS)", security: [{ bearerAuth: [] }], responses: { 200: { description: "Pre-signed URL & expiry" } } },
+      },
+      "/api/scale/storage/upload": {
+        post: { summary: "Upload object with ClamAV virus scanning, image thumbnail/compression & pre-signed download URL", security: [{ bearerAuth: [] }], responses: { 201: { description: "Stored object metadata" }, 400: standardErrors[400] } },
+      },
+      "/api/scale/storage/lifecycle/run": {
+        post: { summary: "Run storage lifecycle tier transitions (standard -> infrequent -> archive -> expired)", security: [{ bearerAuth: [] }], responses: { 200: { description: "Lifecycle transition report" } } },
+      },
+      "/api/scale/tenants/branding": {
+        get: { summary: "Resolve per-tenant branding (logo, colors, portal title) & SLA/holiday config by domain or tenantId", responses: { 200: { description: "Tenant branding & SLA" } } },
+      },
+      "/api/scale/tenants": {
+        get: { summary: "List all provisioned tenants (Super Administrator)", security: [{ bearerAuth: [] }], responses: { 200: { description: "Tenants list" }, 403: standardErrors[403] } },
+      },
+      "/api/scale/tenants/onboard": {
+        post: { summary: "Super-Admin tenant onboarding wizard (tenant branding, SLA/holidays, Tenant Admin user, starter KB & lifecycle rule)", security: [{ bearerAuth: [] }], responses: { 201: { description: "Provisioned tenant & admin" }, 403: standardErrors[403] } },
+      },
+      "/api/scale/tenants/{tenantId}": {
+        patch: { summary: "Update per-tenant branding, custom domains, SLA hours, holidays or status (Super Administrator)", security: [{ bearerAuth: [] }], responses: { 200: { description: "Updated tenant" }, 403: standardErrors[403] } },
+      },
     },
   };
 }

@@ -101,6 +101,10 @@ describe("offlineQueue service & i18n translator", () => {
     expect(tKn("mobile.pushTab")).toBe(TRANSLATIONS.kn.mobile.pushTab);
     expect(tHi("mobile.offlineTab")).toBe(TRANSLATIONS.hi.mobile.offlineTab);
     expect(tTa("mobile.sosTab")).toBe(TRANSLATIONS.ta.mobile.sosTab);
+    expect(tEn("tabs.scale")).toBe("Scale & Tenants");
+    expect(tKn("scale.cacheTab")).toBe(TRANSLATIONS.kn.scale.cacheTab);
+    expect(tHi("scale.tenantsTab")).toBe(TRANSLATIONS.hi.scale.tenantsTab);
+    expect(tTa("scale.perfTab")).toBe(TRANSLATIONS.ta.scale.perfTab);
     expect(tEn("nonexistent.key", "Fallback Text")).toBe("Fallback Text");
     expect(tEn("nonexistent.key")).toBe("nonexistent.key");
   });

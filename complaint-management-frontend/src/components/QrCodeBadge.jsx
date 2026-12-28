@@ -34,6 +34,8 @@ export function QrCodeBadge({ value, size = 112, label = "Ticket QR code" }) {
       height={size}
       alt={label}
       className="qr-code-img"
+      loading="lazy"
+      decoding="async"
     />
   );
 }

@@ -1,12 +1,13 @@
 {
   "name": "complaint-management-frontend",
   "private": true,
-  "version": "4.14.0",
+  "version": "4.15.0",
   "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "analyze:bundle": "vite build && node scripts/analyzeBundle.mjs",
     "lint": "oxlint --ignore-pattern dist --ignore-pattern coverage --ignore-pattern backend",
     "test:utils": "node --test tests/frontend-utils.test.js",
     "test:components": "vitest run",

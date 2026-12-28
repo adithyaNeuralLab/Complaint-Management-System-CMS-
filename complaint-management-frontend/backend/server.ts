@@ -8,7 +8,7 @@ import { connectDatabase, disconnectDatabase, getDbStatus } from "./config/db";
 import { runSlaSweep, startSlaScheduler, stopSlaScheduler } from "./services/slaService";
 import { opsMetricsMiddleware } from "./services/opsAndBackupService";
 import { buildOpenApiSpec, renderSwaggerHtml } from "./utils/openapi";
-import { sanitizeMiddleware, createRateLimiter } from "./utils/security";
+import { sanitizeMiddleware } from "./utils/security";
 import { logger } from "./utils/logger";
 import { closeAllSseClients, getActiveSseClientCount } from "./utils/notifications";
 import { requestLoggerMiddleware } from "./middleware/requestLogger";
@@ -32,6 +32,12 @@ import iotAssetRoutes from "./routes/iotAssetRoutes";
 import integrationsRoutes from "./routes/integrationsRoutes";
 import publicV1Routes from "./routes/publicV1Routes";
 import mobileRoutes from "./routes/mobileRoutes";
+import scaleRoutes from "./routes/scaleRoutes";
+import {
+  closeScaleRedis,
+  createDistributedRateLimiter,
+  initScaleRedis,
+} from "./services/scale";
 import { startErpSyncScheduler, stopErpSyncScheduler } from "./services/integrations";
 import {
   renderPrometheusMetrics,
@@ -124,7 +130,8 @@ app.use(opsMetricsMiddleware);
 app.use(ipAccessControlMiddleware);
 app.use(sanitizeMiddleware);
 app.use(
-  createRateLimiter({
+  createDistributedRateLimiter({
+    namespace: "global",
     windowMs: 60_000,
     max: Math.max(1, Number(process.env.RATE_LIMIT_MAX || 300)),
   })
@@ -153,6 +160,7 @@ if (process.env.SKIP_AUTO_DB_CONNECT !== "true") {
   startScheduledReportsCron();
   startRetentionPurgeCron();
   startErpSyncScheduler();
+  initScaleRedis();
 }
 
 // ===============================
@@ -318,6 +326,7 @@ app.use("/api/iot", iotAssetRoutes);
 app.use("/api/integrations", integrationsRoutes);
 app.use("/api/v1", publicV1Routes);
 app.use("/api/mobile", mobileRoutes);
+app.use("/api/scale", scaleRoutes);
 
 // SPA fallback for standalone client bundle
 if (CLIENT_DIR) {
@@ -382,6 +391,7 @@ export function createShutdownHandler({
         stopScheduler();
         await closeSocket();
         await closeQueue();
+        await closeScaleRedis();
         const closedSse = closeSse();
         logger.info({ closedSse }, "Closed active SSE clients");
 
