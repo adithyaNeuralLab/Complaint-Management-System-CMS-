@@ -181,7 +181,9 @@ export async function onboardNewTenant(input: {
       key: `tenant:${tenantId}`,
       tenantId,
       slaHoursByPriority: sla,
-      workingDays: input.config?.workingDays || [1, 2, 3, 4, 5, 6],
+      workingDays: (input.config?.workingDays || [1, 2, 3, 4, 5, 6]).map(
+        (d) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d] || "Mon"
+      ),
       holidays: input.config?.holidays || [],
       aiSettings: {
         allowExternalAi: Boolean(input.config?.allowExternalAi),
