@@ -96,8 +96,8 @@ export async function queryComplaintsWithCursor(input: CursorComplaintsInput) {
 
   const hasMore = rows.length > limit;
   const items = hasMore ? rows.slice(0, limit) : rows;
-  const last = items[items.length - 1] as
-    | (Record<string, unknown> & { _id?: mongoose.Types.ObjectId; createdAt?: Date | string })
+  const last = items[items.length - 1] as unknown as
+    | { _id?: mongoose.Types.ObjectId; createdAt?: Date | string }
     | undefined;
 
   const nextCursor =
@@ -308,14 +308,14 @@ export async function runGlobalTypoTolerantSearch(input: {
   if (allowedTypes.has("hostel_room") && tenantId === "default") {
     const rooms = await HostelRoom.find({}).limit(100).lean();
     for (const r of rooms) {
-      const hay = `${r.roomCode} ${r.block} ${r.roomType} ${r.wardenName}`;
+      const hay = `${r.roomCode} ${r.block} floor ${r.floor} ${r.wardenName}`;
       const m = scoreTypoTolerantMatch(queryTokens, hay);
       if (m.score > 0) {
         results.push({
           entityType: "hostel_room",
           id: r.roomCode,
           title: `Hostel ${r.block} Room ${r.roomCode}`,
-          snippet: `${r.roomType} · Occupancy ${r.occupiedBeds}/${r.capacity} · Warden ${r.wardenName}`,
+          snippet: `Floor ${r.floor} · Occupancy ${r.occupiedCount}/${r.capacity} · Warden ${r.wardenName}`,
           category: "Hostel",
           status: r.status,
           score: m.score,

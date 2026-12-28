@@ -824,6 +824,7 @@ export interface IVectorDocument {
 }
 
 export interface IAppointment {
+  tenantId?: string;
   ticketId: string;
   studentName: string;
   studentEmail: string;
@@ -864,6 +865,7 @@ export interface ICampusAsset {
 }
 
 export interface IBudgetEntry {
+  tenantId?: string;
   department: string;
   campusId: string;
   fiscalYear: string;
@@ -881,6 +883,7 @@ export interface IPollOption {
 }
 
 export interface IPollSuggestion {
+  tenantId?: string;
   type: "poll" | "suggestion";
   title: string;
   description: string;
