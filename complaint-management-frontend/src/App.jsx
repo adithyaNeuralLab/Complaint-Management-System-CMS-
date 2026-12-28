@@ -1,35 +1,74 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { AdminConsole } from "./components/AdminConsole.jsx";
-import { AiPredictionPanel } from "./components/AiPredictionPanel.jsx";
-import { AnalyticsSuiteView } from "./components/AnalyticsSuiteView.jsx";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { AppHeader } from "./components/AppHeader.jsx";
 import { AuthDialog } from "./components/AuthDialog.jsx";
 import { CalendarView } from "./components/CalendarView.jsx";
-import { CampusMapView } from "./components/CampusMapView.jsx";
-import { CampusServicesHubView } from "./components/CampusServicesHubView.jsx";
 import { ChatbotWidget } from "./components/ChatbotWidget.jsx";
 import { ComplaintFormDialog } from "./components/ComplaintFormDialog.jsx";
 import { ComplaintTable } from "./components/ComplaintTable.jsx";
 import { ConfirmDialog } from "./components/ConfirmDialog.jsx";
 import { DetailDialog } from "./components/DetailDialog.jsx";
 import { EmergencySosDialog } from "./components/EmergencySosDialog.jsx";
-import { FeedbackImpactView } from "./components/FeedbackImpactView.jsx";
 import { FilterToolbar } from "./components/FilterToolbar.jsx";
-import { GovernanceHubView } from "./components/GovernanceHubView.jsx";
-import { IotFacilityHubView } from "./components/IotFacilityHubView.jsx";
-import { IntegrationsHubView } from "./components/IntegrationsHubView.jsx";
-import { MobilePwaHubView } from "./components/MobilePwaHubView.jsx";
-import { parseIncomingDeepLink } from "./services/nativeBridge.js";
 import { IconAlert } from "./components/Icons.jsx";
 import { KanbanBoard } from "./components/KanbanBoard.jsx";
 import { KnowledgeBaseView } from "./components/KnowledgeBaseView.jsx";
-import { NotificationCenterView } from "./components/NotificationCenterView.jsx";
 import { ResolveDialog } from "./components/ResolveDialog.jsx";
-import { SecurityPrivacyHubView } from "./components/SecurityPrivacyHubView.jsx";
 import { StatsGrid } from "./components/StatsGrid.jsx";
 import { TicketTrackerDialog } from "./components/TicketTrackerDialog.jsx";
 import { ToastContainer } from "./components/ToastContainer.jsx";
-import { TriageHubView } from "./components/TriageHubView.jsx";
+import { parseIncomingDeepLink } from "./services/nativeBridge.js";
+
+// Route/tab-based code splitting for secondary heavy workspaces (v4.15.0)
+const AdminConsole = lazy(() =>
+  import("./components/AdminConsole.jsx").then((m) => ({ default: m.AdminConsole }))
+);
+const AiPredictionPanel = lazy(() =>
+  import("./components/AiPredictionPanel.jsx").then((m) => ({ default: m.AiPredictionPanel }))
+);
+const AnalyticsSuiteView = lazy(() =>
+  import("./components/AnalyticsSuiteView.jsx").then((m) => ({ default: m.AnalyticsSuiteView }))
+);
+const CampusMapView = lazy(() =>
+  import("./components/CampusMapView.jsx").then((m) => ({ default: m.CampusMapView }))
+);
+const CampusServicesHubView = lazy(() =>
+  import("./components/CampusServicesHubView.jsx").then((m) => ({
+    default: m.CampusServicesHubView,
+  }))
+);
+const FeedbackImpactView = lazy(() =>
+  import("./components/FeedbackImpactView.jsx").then((m) => ({ default: m.FeedbackImpactView }))
+);
+const GovernanceHubView = lazy(() =>
+  import("./components/GovernanceHubView.jsx").then((m) => ({ default: m.GovernanceHubView }))
+);
+const IntegrationsHubView = lazy(() =>
+  import("./components/IntegrationsHubView.jsx").then((m) => ({ default: m.IntegrationsHubView }))
+);
+const IotFacilityHubView = lazy(() =>
+  import("./components/IotFacilityHubView.jsx").then((m) => ({ default: m.IotFacilityHubView }))
+);
+const MobilePwaHubView = lazy(() =>
+  import("./components/MobilePwaHubView.jsx").then((m) => ({ default: m.MobilePwaHubView }))
+);
+const NotificationCenterView = lazy(() =>
+  import("./components/NotificationCenterView.jsx").then((m) => ({
+    default: m.NotificationCenterView,
+  }))
+);
+const ScaleMultiTenantHubView = lazy(() =>
+  import("./components/ScaleMultiTenantHubView.jsx").then((m) => ({
+    default: m.ScaleMultiTenantHubView,
+  }))
+);
+const SecurityPrivacyHubView = lazy(() =>
+  import("./components/SecurityPrivacyHubView.jsx").then((m) => ({
+    default: m.SecurityPrivacyHubView,
+  }))
+);
+const TriageHubView = lazy(() =>
+  import("./components/TriageHubView.jsx").then((m) => ({ default: m.TriageHubView }))
+);
 import {
   API_BASE_URL,
   DEMO_APPOINTMENTS,
@@ -736,6 +775,7 @@ export default function App() {
               ["iot", t("tabs.iot", "IoT & Assets")],
               ["integrations", t("tabs.integrations", "Integrations & API")],
               ["mobile", t("tabs.mobile", "Mobile & PWA")],
+              ["scale", t("tabs.scale", "Scale & Tenants")],
               ["security", t("tabs.security", "Security & Privacy")],
               ["governance", t("tabs.governance")],
               ...(canViewAdmin ? [["admin", t("tabs.admin")]] : []),
@@ -840,93 +880,106 @@ export default function App() {
 
         {activeView === "calendar" && <CalendarView complaints={scopedComplaints} onViewDetails={(c) => setDetailId(c.complaint_id)} />}
         {activeView === "map" && (
-          <CampusMapView
-            complaints={scopedComplaints}
-            currentUser={currentUser}
-            accessToken={auth.accessToken}
-            demoMode={demoMode}
-            onViewDetails={(c) => setDetailId(c.complaint_id)}
-            onReportAtRoom={(pt) => {
-              setEditingComplaint({
-                location: pt.location,
-                category: pt.category,
-                campus_zone: pt.campus_zone,
-              });
-              setFormOpen(true);
-            }}
-            onToast={addToast}
-          />
+          <Suspense fallback={<div className="panel-card">Loading Campus Map…</div>}>
+            <CampusMapView
+              complaints={scopedComplaints}
+              currentUser={currentUser}
+              accessToken={auth.accessToken}
+              demoMode={demoMode}
+              onViewDetails={(c) => setDetailId(c.complaint_id)}
+              onReportAtRoom={(pt) => {
+                setEditingComplaint({
+                  location: pt.location,
+                  category: pt.category,
+                  campus_zone: pt.campus_zone,
+                });
+                setFormOpen(true);
+              }}
+              onToast={addToast}
+            />
+          </Suspense>
         )}
-        {activeView === "analytics" && (
-          <AnalyticsSuiteView
-            complaints={scopedComplaints}
-            assets={assets}
-            budgets={budgets}
-            appointments={appointments}
-            currentUser={currentUser}
-            accessToken={auth.accessToken}
-            demoMode={demoMode}
-            onOpenTicket={(id) => setDetailId(id)}
-            onToast={addToast}
-            t={t}
-          />
-        )}
-        {activeView === "services" && (
-          <CampusServicesHubView
-            currentUser={currentUser}
-            accessToken={auth.accessToken}
-            demoMode={demoMode}
-            onToast={addToast}
-            t={t}
-          />
-        )}
-        {activeView === "iot" && (
-          <IotFacilityHubView
-            currentUser={currentUser}
-            accessToken={auth.accessToken}
-            demoMode={demoMode}
-            onToast={addToast}
-            t={t}
-          />
-        )}
-        {activeView === "integrations" && (
-          <IntegrationsHubView
-            currentUser={currentUser}
-            accessToken={auth.accessToken}
-            demoMode={demoMode}
-            onToast={addToast}
-            t={t}
-          />
-        )}
-        {activeView === "mobile" && (
-          <MobilePwaHubView
-            currentUser={currentUser}
-            accessToken={auth.accessToken}
-            demoMode={demoMode}
-            onOpenTicket={(id) => setDetailId(id)}
-            onOpenSos={() => setSosOpen(true)}
-            onPrefillComplaint={(pt) => {
-              setEditingComplaint({
-                location: pt.location || "",
-                category: pt.category || "Other",
-                campus_zone: pt.campus_zone || "",
-                description: pt.description || "",
-              });
-              setFormOpen(true);
-            }}
-            onToast={addToast}
-            t={t}
-          />
-        )}
-        {activeView === "security" && (
-          <SecurityPrivacyHubView
-            currentUser={currentUser}
-            accessToken={auth.accessToken}
-            demoMode={demoMode}
-            onToast={addToast}
-            t={t}
-          />
-        )}
+        <Suspense fallback={<div className="panel-card">Loading module…</div>}>
+          {activeView === "analytics" && (
+            <AnalyticsSuiteView
+              complaints={scopedComplaints}
+              assets={assets}
+              budgets={budgets}
+              appointments={appointments}
+              currentUser={currentUser}
+              accessToken={auth.accessToken}
+              demoMode={demoMode}
+              onOpenTicket={(id) => setDetailId(id)}
+              onToast={addToast}
+              t={t}
+            />
+          )}
+          {activeView === "services" && (
+            <CampusServicesHubView
+              currentUser={currentUser}
+              accessToken={auth.accessToken}
+              demoMode={demoMode}
+              onToast={addToast}
+              t={t}
+            />
+          )}
+          {activeView === "iot" && (
+            <IotFacilityHubView
+              currentUser={currentUser}
+              accessToken={auth.accessToken}
+              demoMode={demoMode}
+              onToast={addToast}
+              t={t}
+            />
+          )}
+          {activeView === "integrations" && (
+            <IntegrationsHubView
+              currentUser={currentUser}
+              accessToken={auth.accessToken}
+              demoMode={demoMode}
+              onToast={addToast}
+              t={t}
+            />
+          )}
+          {activeView === "mobile" && (
+            <MobilePwaHubView
+              currentUser={currentUser}
+              accessToken={auth.accessToken}
+              demoMode={demoMode}
+              onOpenTicket={(id) => setDetailId(id)}
+              onOpenSos={() => setSosOpen(true)}
+              onPrefillComplaint={(pt) => {
+                setEditingComplaint({
+                  location: pt.location || "",
+                  category: pt.category || "Other",
+                  campus_zone: pt.campus_zone || "",
+                  description: pt.description || "",
+                });
+                setFormOpen(true);
+              }}
+              onToast={addToast}
+              t={t}
+            />
+          )}
+          {activeView === "scale" && (
+            <ScaleMultiTenantHubView
+              currentUser={currentUser}
+              accessToken={auth.accessToken}
+              demoMode={demoMode}
+              onOpenTicket={(id) => setDetailId(id)}
+              onToast={addToast}
+              t={t}
+            />
+          )}
+          {activeView === "security" && (
+            <SecurityPrivacyHubView
+              currentUser={currentUser}
+              accessToken={auth.accessToken}
+              demoMode={demoMode}
+              onToast={addToast}
+              t={t}
+            />
+          )}
         {activeView === "governance" && (
           <GovernanceHubView
             complaints={complaints}
@@ -1068,6 +1121,7 @@ export default function App() {
             }}
           />
         )}
+        </Suspense>
       </main>
 
       <AuthDialog

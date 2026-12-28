@@ -22,6 +22,10 @@ import {
   getDefaultErpConnectors,
   getDefaultOutboundWebhooks,
 } from "./services/integrations/integrationsSeed";
+import {
+  DEFAULT_LIFECYCLE_RULES,
+  DEFAULT_TENANT_SEED,
+} from "./services/scale";
 
 function addHoursIso(dateStr: string, hours: number): string {
   const base = Date.parse(dateStr) || Date.now();
@@ -1092,5 +1096,13 @@ export async function ensureSeedData(
 
   if (models.OutboundWebhook && (await models.OutboundWebhook.countDocuments()) === 0) {
     await models.OutboundWebhook.create(getDefaultOutboundWebhooks());
+  }
+
+  if (models.Tenant && (await models.Tenant.countDocuments()) === 0) {
+    await models.Tenant.create(DEFAULT_TENANT_SEED);
+  }
+
+  if (models.StorageLifecycleRule && (await models.StorageLifecycleRule.countDocuments()) === 0) {
+    await models.StorageLifecycleRule.create(DEFAULT_LIFECYCLE_RULES);
   }
 }
