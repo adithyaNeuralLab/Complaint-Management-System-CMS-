@@ -937,7 +937,6 @@ const userSchema = new mongoose.Schema<IUser>(
     role: { type: String, default: "Student", trim: true },
     department: { type: String, default: "General" },
     campusId: { type: String, default: "MAIN-BLR" },
-    tenantId: { type: String, default: "default", lowercase: true, trim: true, index: true },
     studentOrStaffId: { type: String, default: "" },
     phone: { type: String, default: "" },
     whatsapp: { type: String, default: "" },
