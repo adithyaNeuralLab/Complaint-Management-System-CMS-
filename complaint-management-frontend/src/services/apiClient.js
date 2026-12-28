@@ -1425,3 +1425,81 @@ export const mobileApi = {
       headers: buildHeaders(accessToken, false),
     }),
 };
+
+export const scaleApi = {
+  getCacheStats: (accessToken) =>
+    requestJson("/api/scale/cache/stats", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  invalidateCache: (accessToken, payload) =>
+    requestJson("/api/scale/cache/invalidate", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  listComplaintsCursor: (accessToken, params = {}) => {
+    const sp = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== "" && v !== "All") sp.set(k, String(v));
+    });
+    const qs = sp.toString();
+    return requestJson(`/api/scale/complaints/cursor${qs ? `?${qs}` : ""}`, {
+      headers: buildHeaders(accessToken, false),
+    });
+  },
+  globalSearch: (accessToken, params = {}) => {
+    const sp = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== "" && v !== "All") sp.set(k, String(v));
+    });
+    return requestJson(`/api/scale/search?${sp.toString()}`, {
+      headers: buildHeaders(accessToken, false),
+    });
+  },
+  getIndexExplain: (accessToken) =>
+    requestJson("/api/scale/indexes/explain", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  getStorageStatus: (accessToken) =>
+    requestJson("/api/scale/storage/status", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  presignUpload: (accessToken, payload) =>
+    requestJson("/api/scale/storage/presign-upload", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  uploadScannedObject: (accessToken, payload) =>
+    requestJson("/api/scale/storage/upload", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  runStorageLifecycle: (accessToken, payload) =>
+    requestJson("/api/scale/storage/lifecycle/run", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  getTenantBranding: (tenantId = "") =>
+    requestJson(
+      `/api/scale/tenants/branding${tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : ""}`
+    ),
+  listTenants: (accessToken) =>
+    requestJson("/api/scale/tenants", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  onboardTenant: (accessToken, payload) =>
+    requestJson("/api/scale/tenants/onboard", {
+      method: "POST",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  updateTenant: (accessToken, tenantId, payload) =>
+    requestJson(`/api/scale/tenants/${encodeURIComponent(tenantId)}`, {
+      method: "PATCH",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+};

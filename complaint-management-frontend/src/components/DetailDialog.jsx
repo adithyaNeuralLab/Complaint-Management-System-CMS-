@@ -608,7 +608,7 @@ function DetailBody({
                   rel="noopener noreferrer"
                   className="attachment-card"
                 >
-                  {isImage && <img src={fullUrl} alt={att.originalName} className="attachment-thumb" />}
+                  {isImage && <img src={fullUrl} alt={att.originalName} className="attachment-thumb" loading="lazy" decoding="async" />}
                   <span>{att.originalName}</span>
                   {(att.version || att.sha256) && (
                     <span className="cell-sub">

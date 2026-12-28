@@ -17,6 +17,7 @@ export interface UserTokenSubject {
   name: string;
   role: string;
   department?: string;
+  tenantId?: string;
 }
 
 export interface AccessTokenClaims extends JwtPayload {
@@ -25,6 +26,7 @@ export interface AccessTokenClaims extends JwtPayload {
   name: string;
   role: string;
   department: string;
+  tenantId?: string;
 }
 
 export interface RefreshTokenClaims extends JwtPayload {
@@ -120,6 +122,7 @@ export function signAccessToken(user: UserTokenSubject): string {
       name: user.name,
       role: user.role,
       department: user.department || "",
+      tenantId: user.tenantId || "default",
     },
     JWT_SECRET,
     { expiresIn: ACCESS_EXPIRY }

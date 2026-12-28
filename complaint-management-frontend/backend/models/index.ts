@@ -33,11 +33,17 @@ import {
   WebhookDeliveryLog,
 } from "./integrationsModels";
 import { MobileDeviceToken, SosLiveLocationSession } from "./mobileModels";
+import {
+  StorageLifecycleRule,
+  StorageObjectRecord,
+  Tenant,
+} from "./scaleTenantModels";
 
 export * from "./campusServicesModels";
 export * from "./iotAssetModels";
 export * from "./integrationsModels";
 export * from "./mobileModels";
+export * from "./scaleTenantModels";
 
 export const AUDIT_GENESIS_HASH = "0".repeat(64);
 
@@ -227,6 +233,7 @@ export interface ILoginGeo {
 }
 
 export interface IUser {
+  tenantId?: string;
   name: string;
   email: string;
   passwordHash: string;
@@ -512,6 +519,7 @@ export interface IReopenHistoryEntry {
 }
 
 export interface IComplaint {
+  tenantId?: string;
   complaint_id: string;
   tracking_token: string;
   reporter_user_id: string;
@@ -623,6 +631,7 @@ export interface IComplaint {
 }
 
 export interface IKnowledgeArticle {
+  tenantId?: string;
   title: string;
   title_kn: string;
   category: string;
@@ -730,6 +739,7 @@ export interface ICampusEntry {
 
 export interface ISystemConfig {
   key: string;
+  tenantId?: string;
   categories: string[];
   priorities: string[];
   workflowStages: string[];
@@ -814,6 +824,7 @@ export interface IVectorDocument {
 }
 
 export interface IAppointment {
+  tenantId?: string;
   ticketId: string;
   studentName: string;
   studentEmail: string;
@@ -831,6 +842,7 @@ export interface IAppointment {
 }
 
 export interface ICampusAsset {
+  tenantId?: string;
   assetCode: string;
   name: string;
   category: string;
@@ -853,6 +865,7 @@ export interface ICampusAsset {
 }
 
 export interface IBudgetEntry {
+  tenantId?: string;
   department: string;
   campusId: string;
   fiscalYear: string;
@@ -870,6 +883,7 @@ export interface IPollOption {
 }
 
 export interface IPollSuggestion {
+  tenantId?: string;
   type: "poll" | "suggestion";
   title: string;
   description: string;
@@ -919,6 +933,7 @@ const sessionEntrySchema = new mongoose.Schema<ISessionEntry>(
 
 const userSchema = new mongoose.Schema<IUser>(
   {
+    tenantId: { type: String, default: "default", lowercase: true, trim: true, index: true },
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true },
@@ -1123,6 +1138,7 @@ const complaintSchema = new mongoose.Schema<IComplaint>(
     encrypted_fields: { type: [String], default: [] },
     encryption_key_id: { type: String, default: "" },
     campusId: { type: String, default: "MAIN-BLR" },
+    tenantId: { type: String, default: "default", lowercase: true, trim: true, index: true },
     parent_consent_enabled: { type: Boolean, default: false },
     parent_access_code: { type: String, default: "" },
     asset_id: { type: String, default: "" },
@@ -1306,9 +1322,20 @@ complaintSchema.index({ is_archived: 1, category: 1, campus_zone: 1 });
 complaintSchema.index({ is_archived: 1, department: 1, status: 1 });
 complaintSchema.index({ is_archived: 1, is_overdue: 1, priority: 1 });
 complaintSchema.index({ is_archived: 1, escalation_tier: 1, createdAt: -1 });
+// Multi-tenant cursor pagination & full-text search indexes (v4.15.0)
+complaintSchema.index({ tenantId: 1, is_archived: 1, status: 1, createdAt: -1, _id: -1 });
+complaintSchema.index({ tenantId: 1, category: 1, priority: 1, createdAt: -1 });
+complaintSchema.index({ tenantId: 1, department: 1, sla_due_at: 1 });
+complaintSchema.index({
+  description: "text",
+  location: "text",
+  category: "text",
+  student_name: "text",
+});
 
 const knowledgeArticleSchema = new mongoose.Schema<IKnowledgeArticle>(
   {
+    tenantId: { type: String, default: "default", lowercase: true, trim: true, index: true },
     title: { type: String, required: true, trim: true },
     title_kn: { type: String, default: "" },
     category: { type: String, required: true },
@@ -1451,6 +1478,7 @@ const erasureRequestSchema = new mongoose.Schema<IErasureRequest>(
 const systemConfigSchema = new mongoose.Schema<ISystemConfig>(
   {
     key: { type: String, unique: true, default: "default" },
+    tenantId: { type: String, default: "default", lowercase: true, trim: true, index: true },
     categories: { type: [String], default: [] },
     priorities: { type: [String], default: ["High", "Medium", "Low"] },
     workflowStages: {
@@ -1615,6 +1643,7 @@ const appointmentSchema = new mongoose.Schema<IAppointment>(
     minutes: { type: String, default: "" },
     actionItems: { type: [String], default: [] },
     campusId: { type: String, default: "MAIN-BLR" },
+    tenantId: { type: String, default: "default", lowercase: true, trim: true, index: true },
   },
   { timestamps: true }
 );
@@ -1628,6 +1657,7 @@ const campusAssetSchema = new mongoose.Schema<ICampusAsset>(
     location: { type: String, required: true },
     zone: { type: String, default: "Academic Block A" },
     campusId: { type: String, default: "MAIN-BLR" },
+    tenantId: { type: String, default: "default", lowercase: true, trim: true, index: true },
     warrantyUntil: { type: String, default: "" },
     status: {
       type: String,
@@ -1656,6 +1686,7 @@ const budgetEntrySchema = new mongoose.Schema<IBudgetEntry>(
   {
     department: { type: String, required: true },
     campusId: { type: String, default: "MAIN-BLR" },
+    tenantId: { type: String, default: "default", lowercase: true, trim: true, index: true },
     fiscalYear: { type: String, default: "2026-27" },
     allocatedAmount: { type: Number, default: 0 },
     spentAmount: { type: Number, default: 0 },
@@ -1674,6 +1705,7 @@ const pollSuggestionSchema = new mongoose.Schema<IPollSuggestion>(
     description: { type: String, default: "" },
     category: { type: String, default: "Other" },
     campusId: { type: String, default: "MAIN-BLR" },
+    tenantId: { type: String, default: "default", lowercase: true, trim: true, index: true },
     options: {
       type: [
         {
@@ -2059,6 +2091,9 @@ export interface BackendModels {
   InboundEmailMessage: typeof InboundEmailMessage;
   MobileDeviceToken: typeof MobileDeviceToken;
   SosLiveLocationSession: typeof SosLiveLocationSession;
+  Tenant: typeof Tenant;
+  StorageObjectRecord: typeof StorageObjectRecord;
+  StorageLifecycleRule: typeof StorageLifecycleRule;
 }
 
 export const models: BackendModels = {
@@ -2112,4 +2147,7 @@ export const models: BackendModels = {
   InboundEmailMessage,
   MobileDeviceToken,
   SosLiveLocationSession,
+  Tenant,
+  StorageObjectRecord,
+  StorageLifecycleRule,
 };
