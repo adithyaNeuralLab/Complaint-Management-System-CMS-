@@ -1,5 +1,5 @@
 # Stage 1: Build Frontend Production Bundle
-FROM node:22-alpine AS frontend-builder
+FROM node:26-alpine AS frontend-builder
 WORKDIR /app/frontend
 COPY complaint-management-frontend/package*.json ./
 RUN npm install --no-audit --no-fund
@@ -7,7 +7,7 @@ COPY complaint-management-frontend/ ./
 RUN npm run build
 
 # Stage 2: Compile Strict TypeScript Backend (allowJs: false)
-FROM node:22-alpine AS backend-builder
+FROM node:26-alpine AS backend-builder
 WORKDIR /app/backend
 COPY complaint-management-frontend/backend/package*.json ./
 RUN npm install --no-audit --no-fund
@@ -15,7 +15,7 @@ COPY complaint-management-frontend/backend/ ./
 RUN npm run build
 
 # Stage 3: Production Runtime Image
-FROM node:22-alpine
+FROM node:26-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=5000
