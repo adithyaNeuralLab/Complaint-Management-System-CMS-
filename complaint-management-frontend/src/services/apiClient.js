@@ -1503,3 +1503,21 @@ export const scaleApi = {
       body: JSON.stringify(payload),
     }),
 };
+
+export const releaseApi = {
+  getWhatsNew: () => requestJson("/api/release/whats-new"),
+  getFlags: (accessToken = "") =>
+    requestJson("/api/release/flags", {
+      headers: buildHeaders(accessToken, false),
+    }),
+  updateFlag: (accessToken, key, payload) =>
+    requestJson(`/api/release/flags/${encodeURIComponent(key)}`, {
+      method: "PUT",
+      headers: buildHeaders(accessToken, true),
+      body: JSON.stringify(payload),
+    }),
+  getObservabilityStatus: (accessToken) =>
+    requestJson("/api/release/observability/status", {
+      headers: buildHeaders(accessToken, false),
+    }),
+};

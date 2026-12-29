@@ -38,12 +38,14 @@ import {
   StorageObjectRecord,
   Tenant,
 } from "./scaleTenantModels";
+import { FeatureFlag } from "./releaseFlagsModel";
 
 export * from "./campusServicesModels";
 export * from "./iotAssetModels";
 export * from "./integrationsModels";
 export * from "./mobileModels";
 export * from "./scaleTenantModels";
+export * from "./releaseFlagsModel";
 
 export const AUDIT_GENESIS_HASH = "0".repeat(64);
 
@@ -2094,6 +2096,7 @@ export interface BackendModels {
   Tenant: typeof Tenant;
   StorageObjectRecord: typeof StorageObjectRecord;
   StorageLifecycleRule: typeof StorageLifecycleRule;
+  FeatureFlag: typeof FeatureFlag;
 }
 
 export const models: BackendModels = {
@@ -2150,4 +2153,5 @@ export const models: BackendModels = {
   Tenant,
   StorageObjectRecord,
   StorageLifecycleRule,
+  FeatureFlag,
 };

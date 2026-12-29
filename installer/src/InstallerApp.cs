@@ -30,7 +30,7 @@ namespace CampusCMS
 
         private void InitializeUi()
         {
-            Text = "Smart Complaint Management System v4.0.0 — Setup";
+            Text = "Smart Complaint Management System v5.0.0 — Setup";
             Size = new Size(560, 440);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -283,7 +283,7 @@ namespace CampusCMS
                     if (key != null)
                     {
                         key.SetValue("DisplayName", "Smart Complaint Management System (Campus CMS)");
-                        key.SetValue("DisplayVersion", "3.0.1");
+                        key.SetValue("DisplayVersion", "5.0.0");
                         key.SetValue("Publisher", "Adithya M / Campus CMS");
                         key.SetValue("InstallLocation", targetDir);
                         key.SetValue("UninstallString", "\"" + uninstallExe + "\"");

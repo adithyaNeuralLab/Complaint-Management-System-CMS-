@@ -1,0 +1,17 @@
+filebeat.inputs:
+  - type: container
+    paths:
+      - /var/log/containers/campus-cms-*.log
+    json.keys_under_root: true
+    json.add_error_key: true
+    fields:
+      service: campus-cms-backend
+      version: "5.0.0"
+
+processors:
+  - add_kubernetes_metadata:
+      host: ${NODE_NAME}
+
+output.elasticsearch:
+  hosts: ["${ELASTICSEARCH_HOSTS:http://elasticsearch:9200}"]
+  index: "campus-cms-logs-%{+yyyy.MM.dd}"

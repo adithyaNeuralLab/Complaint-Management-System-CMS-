@@ -3,6 +3,7 @@ import { AppHeader } from "./components/AppHeader.jsx";
 import { AuthDialog } from "./components/AuthDialog.jsx";
 import { CalendarView } from "./components/CalendarView.jsx";
 import { ChatbotWidget } from "./components/ChatbotWidget.jsx";
+import { CommandPalette } from "./components/CommandPalette.jsx";
 import { ComplaintFormDialog } from "./components/ComplaintFormDialog.jsx";
 import { ComplaintTable } from "./components/ComplaintTable.jsx";
 import { ConfirmDialog } from "./components/ConfirmDialog.jsx";
@@ -11,12 +12,16 @@ import { EmergencySosDialog } from "./components/EmergencySosDialog.jsx";
 import { FilterToolbar } from "./components/FilterToolbar.jsx";
 import { IconAlert } from "./components/Icons.jsx";
 import { KanbanBoard } from "./components/KanbanBoard.jsx";
+import { KeyboardShortcutsModal } from "./components/KeyboardShortcutsModal.jsx";
 import { KnowledgeBaseView } from "./components/KnowledgeBaseView.jsx";
+import { OnboardingTourModal } from "./components/OnboardingTourModal.jsx";
 import { ResolveDialog } from "./components/ResolveDialog.jsx";
 import { StatsGrid } from "./components/StatsGrid.jsx";
 import { TicketTrackerDialog } from "./components/TicketTrackerDialog.jsx";
 import { ToastContainer } from "./components/ToastContainer.jsx";
+import { WhatsNewModal } from "./components/WhatsNewModal.jsx";
 import { parseIncomingDeepLink } from "./services/nativeBridge.js";
+import { initFrontendSentry } from "./services/sentryClient.js";
 
 // Route/tab-based code splitting for secondary heavy workspaces (v4.15.0)
 const AdminConsole = lazy(() =>
@@ -88,7 +93,11 @@ import {
   sortComplaintList,
 } from "./constants/complaints.js";
 import { useToasts } from "./hooks/useToasts.js";
-import { createTranslator } from "./i18n/translations.js";
+import {
+  SUPPORTED_LANGUAGES,
+  createTranslator,
+  isRtlLanguage,
+} from "./i18n/translations.js";
 import {
   adminApi,
   authApi,
@@ -97,6 +106,7 @@ import {
   governanceApi,
   kbApi,
   notificationsApi,
+  releaseApi,
 } from "./services/apiClient.js";
 import {
   enqueueOfflineDraft,
@@ -113,10 +123,12 @@ function readStoredAuth() {
   }
 }
 
+const VALID_LANG_CODES = SUPPORTED_LANGUAGES.map((entry) => entry.code);
+
 function readStoredLang() {
   try {
     const val = localStorage.getItem("cms_lang");
-    return ["en", "kn", "hi", "ta"].includes(val) ? val : "en";
+    return VALID_LANG_CODES.includes(val) ? val : "en";
   } catch {
     return "en";
   }
@@ -131,6 +143,12 @@ export default function App() {
   const [authOpen, setAuthOpen] = useState(false);
   const [trackerOpen, setTrackerOpen] = useState(false);
   const [sosOpen, setSosOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [whatsNewData, setWhatsNewData] = useState(null);
+  const [featureFlags, setFeatureFlags] = useState([]);
 
   const [complaints, setComplaints] = useState([]);
   const [kbArticles, setKbArticles] = useState([]);
@@ -207,7 +225,7 @@ export default function App() {
   };
 
   const changeLanguage = (next) => {
-    const clean = ["en", "kn", "hi", "ta"].includes(next) ? next : "en";
+    const clean = VALID_LANG_CODES.includes(next) ? next : "en";
     setLang(clean);
     try {
       localStorage.setItem("cms_lang", clean);
@@ -215,6 +233,73 @@ export default function App() {
       // ignore
     }
   };
+
+  // Sync HTML dir/lang attributes for 9-language i18n including RTL Urdu (v5.0.0)
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.documentElement.lang = lang;
+    document.documentElement.dir = isRtlLanguage(lang) ? "rtl" : "ltr";
+  }, [lang]);
+
+  // Initialize Sentry frontend error reporting & fetch What's New / Feature Flags
+  useEffect(() => {
+    initFrontendSentry();
+    let cancelled = false;
+    (async () => {
+      const [wn, fl] = await Promise.all([
+        releaseApi.getWhatsNew().catch(() => null),
+        releaseApi.getFlags(auth.accessToken).catch(() => null),
+      ]);
+      if (cancelled) return;
+      if (wn) setWhatsNewData(wn);
+      if (fl?.flags) setFeatureFlags(fl.flags);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [auth.accessToken]);
+
+  // Global UX keyboard shortcuts: Ctrl+K, ?, N, T, W, G, Esc (v5.0.0)
+  useEffect(() => {
+    const onKeyDown = (ev) => {
+      const key = ev.key;
+      if ((ev.ctrlKey || ev.metaKey) && key.toLowerCase() === "k") {
+        ev.preventDefault();
+        setCommandPaletteOpen((prev) => !prev);
+        return;
+      }
+      if (key === "Escape") {
+        setCommandPaletteOpen(false);
+        setShortcutsOpen(false);
+        setWhatsNewOpen(false);
+        setTourOpen(false);
+        return;
+      }
+      const tag = (ev.target?.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || ev.target?.isContentEditable) {
+        return;
+      }
+      if (key === "?") {
+        ev.preventDefault();
+        setShortcutsOpen((prev) => !prev);
+      } else if (key.toLowerCase() === "n") {
+        ev.preventDefault();
+        setEditingComplaint(null);
+        setFormOpen(true);
+      } else if (key.toLowerCase() === "t") {
+        ev.preventDefault();
+        setTrackerOpen(true);
+      } else if (key.toLowerCase() === "w") {
+        ev.preventDefault();
+        setWhatsNewOpen(true);
+      } else if (key.toLowerCase() === "g") {
+        ev.preventDefault();
+        setTourOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const loadAllLiveData = useCallback(
     async (signal) => {
@@ -709,6 +794,10 @@ export default function App() {
         onOpenAuth={() => setAuthOpen(true)}
         onLogout={handleLogout}
         onOpenNewComplaint={() => { setEditingComplaint(null); setFormOpen(true); }}
+        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+        onOpenWhatsNew={() => setWhatsNewOpen(true)}
+        onOpenTour={() => setTourOpen(true)}
       />
 
       {error && !demoMode && (
@@ -880,7 +969,14 @@ export default function App() {
 
         {activeView === "calendar" && <CalendarView complaints={scopedComplaints} onViewDetails={(c) => setDetailId(c.complaint_id)} />}
         {activeView === "map" && (
-          <Suspense fallback={<div className="panel-card">Loading Campus Map…</div>}>
+          <Suspense
+            fallback={
+              <div className="panel-card skeleton-panel" aria-busy="true">
+                <div className="skeleton-block" style={{ height: "28px", width: "42%" }} />
+                <div className="skeleton-block" style={{ height: "240px", width: "100%" }} />
+              </div>
+            }
+          >
             <CampusMapView
               complaints={scopedComplaints}
               currentUser={currentUser}
@@ -899,7 +995,14 @@ export default function App() {
             />
           </Suspense>
         )}
-        <Suspense fallback={<div className="panel-card">Loading module…</div>}>
+        <Suspense
+          fallback={
+            <div className="panel-card skeleton-panel" aria-busy="true">
+              <div className="skeleton-block" style={{ height: "24px", width: "36%" }} />
+              <div className="skeleton-block" style={{ height: "160px", width: "100%" }} />
+            </div>
+          }
+        >
           {activeView === "analytics" && (
             <AnalyticsSuiteView
               complaints={scopedComplaints}
@@ -1273,6 +1376,60 @@ export default function App() {
         onOpenTicket={(tid) => setDetailId(tid)}
         onOpenSos={() => setSosOpen(true)}
         onOpenKb={() => setActiveView("kb")}
+      />
+      <CommandPalette
+        open={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+        commands={[
+          { id: "new-complaint", group: "Quick Action", label: "Submit New Complaint", keywords: "create file grievance", shortcut: "N", action: () => { setEditingComplaint(null); setFormOpen(true); } },
+          { id: "open-sos", group: "Safety", label: "Trigger Emergency SOS Alert", keywords: "emergency security panic", action: () => setSosOpen(true) },
+          { id: "open-tracker", group: "Quick Action", label: "Track Ticket / QR Lookup", keywords: "token status track", shortcut: "T", action: () => setTrackerOpen(true) },
+          { id: "view-records", group: "Navigate", label: "Go to Records Table", keywords: "complaints list", action: () => setActiveView("records") },
+          { id: "view-board", group: "Navigate", label: "Go to Kanban Board", keywords: "workflow columns", action: () => setActiveView("board") },
+          { id: "view-analytics", group: "Navigate", label: "Go to Analytics Suite", keywords: "charts forecast metrics", action: () => setActiveView("analytics") },
+          { id: "view-services", group: "Navigate", label: "Go to Campus Services Hub", keywords: "hostel mess transport lost found", action: () => setActiveView("services") },
+          { id: "view-iot", group: "Navigate", label: "Go to IoT & Facility Hub", keywords: "sensors maintenance spare parts", action: () => setActiveView("iot") },
+          { id: "view-integrations", group: "Navigate", label: "Go to Integrations & API Hub", keywords: "bots webhooks erp calendar", action: () => setActiveView("integrations") },
+          { id: "view-mobile", group: "Navigate", label: "Go to Mobile & Offline PWA Hub", keywords: "capacitor dexie push biometrics", action: () => setActiveView("mobile") },
+          { id: "view-scale", group: "Navigate", label: "Go to Scale & Multi-Tenant Hub", keywords: "redis cache storage tenants", action: () => setActiveView("scale") },
+          { id: "view-security", group: "Navigate", label: "Go to Security & Privacy Hub", keywords: "passkeys rbac audit dpdp gdpr", action: () => setActiveView("security") },
+          { id: "open-whats-new", group: "Release v5.0", label: "Open What's New & Feature Flags", keywords: "changelog flags release", shortcut: "W", action: () => setWhatsNewOpen(true) },
+          { id: "open-tour", group: "Help", label: "Start Guided Role Onboarding Tour", keywords: "walkthrough onboarding help", shortcut: "G", action: () => setTourOpen(true) },
+          { id: "open-shortcuts", group: "Help", label: "View Keyboard Shortcuts (?)", keywords: "hotkeys keyboard", shortcut: "?", action: () => setShortcutsOpen(true) },
+        ]}
+      />
+      <KeyboardShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      <OnboardingTourModal
+        open={tourOpen}
+        role={currentUser?.role || "Student"}
+        onClose={() => setTourOpen(false)}
+      />
+      <WhatsNewModal
+        open={whatsNewOpen}
+        onClose={() => setWhatsNewOpen(false)}
+        whatsNew={whatsNewData}
+        featureFlags={featureFlags}
+        isAdmin={["Administrator", "Super Administrator"].includes(currentUser?.role)}
+        onToggleFlag={async (flagKey, nextEnabled) => {
+          if (demoMode || !auth.accessToken) {
+            setFeatureFlags((prev) =>
+              prev.map((f) => (f.key === flagKey ? { ...f, enabled: nextEnabled } : f))
+            );
+            return addToast(`Feature flag ${flagKey} → ${nextEnabled ? "ON" : "OFF"} (Demo).`, "info");
+          }
+          try {
+            const res = await releaseApi.updateFlag(auth.accessToken, flagKey, {
+              enabled: nextEnabled,
+            });
+            const updatedFlag = res?.flag || res;
+            setFeatureFlags((prev) =>
+              prev.map((f) => (f.key === flagKey ? { ...f, enabled: updatedFlag.enabled } : f))
+            );
+            addToast(`Feature flag ${flagKey} → ${updatedFlag.enabled ? "ON" : "OFF"}.`, "info");
+          } catch (err) {
+            addToast(err.message, "error");
+          }
+        }}
       />
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </div>

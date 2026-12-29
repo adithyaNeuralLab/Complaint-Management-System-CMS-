@@ -1,0 +1,17 @@
+replicaCount: 4
+rollout:
+  strategy: canary
+  canaryWeightPercent: 10
+ingress:
+  host: cms.campus.edu
+  tlsSecretName: campus-cms-prod-tls
+  clusterIssuer: letsencrypt-prod
+hpa:
+  minReplicas: 4
+  maxReplicas: 16
+env:
+  NODE_ENV: production
+  LOG_LEVEL: info
+  CSP_REPORT_ONLY: "false"
+backups:
+  bucket: "s3://campus-cms-backups-prod"

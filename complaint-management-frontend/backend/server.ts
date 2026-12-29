@@ -33,6 +33,8 @@ import integrationsRoutes from "./routes/integrationsRoutes";
 import publicV1Routes from "./routes/publicV1Routes";
 import mobileRoutes from "./routes/mobileRoutes";
 import scaleRoutes from "./routes/scaleRoutes";
+import releaseRoutes from "./routes/releaseRoutes";
+import { openTelemetryTraceMiddleware } from "./utils/observability";
 import {
   closeScaleRedis,
   createDistributedRateLimiter,
@@ -89,6 +91,7 @@ app.disable("x-powered-by");
 
 app.use(securityHeadersAndCspMiddleware);
 
+app.use(openTelemetryTraceMiddleware);
 app.use(requestLoggerMiddleware);
 
 const allowedCorsOrigins = new Set(
@@ -111,6 +114,8 @@ app.use(
     },
     exposedHeaders: [
       "X-Request-Id",
+      "X-Trace-Id",
+      "traceparent",
       "X-RateLimit-Limit",
       "X-RateLimit-Remaining",
       "X-RateLimit-Reset",
@@ -190,7 +195,7 @@ app.get("/api/info", (_req: Request, res: Response) => {
   const { connected } = getDbStatus();
   res.json({
     service: "Smart Complaint Management System & Grievance Platform",
-    version: "4.2.0",
+    version: "5.0.0",
     status: isShuttingDown ? "draining" : "running",
     database: connected ? "connected" : "disconnected",
   });
@@ -204,7 +209,7 @@ app.get("/", (req: Request, res: Response) => {
   const { connected } = getDbStatus();
   res.json({
     service: "Smart Complaint Management System & Grievance Platform",
-    version: "4.2.0",
+    version: "5.0.0",
     status: isShuttingDown ? "draining" : "running",
     database: connected ? "connected" : "disconnected",
   });
@@ -216,7 +221,7 @@ app.get("/api/health/live", (_req: Request, res: Response) => {
   res.status(200).json({
     status: "alive",
     service: "campus-cms-backend",
-    version: "4.2.0",
+    version: "5.0.0",
     uptimeSeconds: Math.round(process.uptime()),
     timestamp: new Date().toISOString(),
     memoryMb: {
@@ -327,6 +332,7 @@ app.use("/api/integrations", integrationsRoutes);
 app.use("/api/v1", publicV1Routes);
 app.use("/api/mobile", mobileRoutes);
 app.use("/api/scale", scaleRoutes);
+app.use("/api/release", releaseRoutes);
 
 // SPA fallback for standalone client bundle
 if (CLIENT_DIR) {

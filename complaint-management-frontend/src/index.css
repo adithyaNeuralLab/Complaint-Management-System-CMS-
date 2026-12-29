@@ -182,3 +182,52 @@ body {
   outline: 2.5px solid var(--brand);
   outline-offset: 2px;
 }
+
+/* v5.0.0 Skeleton Loaders */
+@keyframes cms-skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-block {
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--text-primary) 8%, transparent) 25%,
+    color-mix(in srgb, var(--text-primary) 16%, transparent) 50%,
+    color-mix(in srgb, var(--text-primary) 8%, transparent) 75%
+  );
+  background-size: 200% 100%;
+  animation: cms-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.skeleton-panel {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem;
+}
+
+/* v5.0.0 RTL Support (Urdu `ur` & other RTL locales) */
+[dir="rtl"] .app-header,
+[dir="rtl"] .header-actions,
+[dir="rtl"] .scope-bar,
+[dir="rtl"] .modal-header {
+  direction: rtl;
+}
+
+[dir="rtl"] .data-table th,
+[dir="rtl"] .data-table td {
+  text-align: right;
+}
+
+/* v5.0.0 Dark-mode surface contrast refinement */
+@media (prefers-color-scheme: dark) {
+  .modal-card {
+    border: 1px solid color-mix(in srgb, var(--text-primary) 14%, transparent);
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55);
+  }
+}

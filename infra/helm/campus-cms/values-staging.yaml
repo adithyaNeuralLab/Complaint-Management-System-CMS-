@@ -1,0 +1,14 @@
+replicaCount: 2
+ingress:
+  host: staging.cms.campus.edu
+  tlsSecretName: campus-cms-staging-tls
+  clusterIssuer: letsencrypt-staging
+hpa:
+  minReplicas: 1
+  maxReplicas: 4
+env:
+  NODE_ENV: staging
+  LOG_LEVEL: debug
+  CSP_REPORT_ONLY: "true"
+backups:
+  bucket: "s3://campus-cms-backups-staging"
