@@ -1,0 +1,48 @@
+{
+  "title": "Campus CMS v5.0 — SRE Observability, Traces & Queue Health",
+  "uid": "campus-cms-sre-v5",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "tags": ["campus-cms", "sre", "opentelemetry", "v5"],
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "API 5xx Error Rate (%)",
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+      "targets": [{ "expr": "100 * sum(rate(cms_http_requests_total{status=~\"5..\"}[5m])) / clamp_min(sum(rate(cms_http_requests_total[5m])), 1)" }]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "HTTP Requests / sec by Status",
+      "gridPos": { "x": 6, "y": 0, "w": 10, "h": 8 },
+      "targets": [{ "expr": "sum by (status) (rate(cms_http_requests_total[5m]))" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "SLA Compliance (%)",
+      "gridPos": { "x": 16, "y": 0, "w": 8, "h": 4 },
+      "targets": [{ "expr": "cms_sla_compliance_percent" }]
+    },
+    {
+      "id": 4,
+      "type": "gauge",
+      "title": "Active SSE & Realtime Clients",
+      "gridPos": { "x": 0, "y": 4, "w": 6, "h": 4 },
+      "targets": [{ "expr": "cms_sse_active_clients" }]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Node.js Resident & Heap Memory (MB)",
+      "gridPos": { "x": 16, "y": 4, "w": 8, "h": 4 },
+      "targets": [
+        { "expr": "cms_process_memory_rss_bytes / 1048576", "legendFormat": "RSS MB" },
+        { "expr": "cms_process_memory_heap_used_bytes / 1048576", "legendFormat": "Heap MB" }
+      ]
+    }
+  ]
+}

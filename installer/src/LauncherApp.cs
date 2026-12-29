@@ -66,7 +66,7 @@ namespace CampusCMS
 
         private void InitializeUi()
         {
-            Text = "Smart Complaint Management System (Campus CMS v4.0.0)";
+            Text = "Smart Complaint Management System (Campus CMS v5.0.0)";
             Size = new Size(700, 480);
             MinimumSize = new Size(620, 420);
             StartPosition = FormStartPosition.CenterScreen;

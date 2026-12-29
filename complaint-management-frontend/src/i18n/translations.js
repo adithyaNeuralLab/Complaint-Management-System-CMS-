@@ -785,6 +785,284 @@ export const TRANSLATIONS = {
   },
 };
 
+function deepMergeLocale(base, overrides) {
+  const out = {};
+  for (const [k, v] of Object.entries(base)) {
+    const ov = overrides && Object.hasOwn(overrides, k) ? overrides[k] : undefined;
+    if (v && typeof v === "object" && !Array.isArray(v)) {
+      out[k] = deepMergeLocale(v, ov && typeof ov === "object" ? ov : {});
+    } else {
+      out[k] = ov !== undefined ? ov : v;
+    }
+  }
+  return out;
+}
+
+TRANSLATIONS.te = deepMergeLocale(TRANSLATIONS.en, {
+  appTitle: "స్మార్ట్ ఫిర్యాదు నిర్వహణ వ్యవస్థ",
+  appSubtitle: "AI ఆధారిత క్యాంపస్ పాలన, భద్రత & విద్యార్థి సహాయ వేదిక",
+  submitComplaint: "ఫిర్యాదు నమోదు",
+  trackTicket: "టికెట్ ట్రాక్",
+  signIn: "సైన్ ఇన్",
+  signOut: "సైన్ అవుట్",
+  theme: "థీమ్",
+  languageLabel: "తెలుగు",
+  scopeAll: "క్యాంపస్ అవలోకనం",
+  scopeMine: "నా డాష్‌బోర్డ్",
+  scopeDept: "విభాగ క్యూ",
+  tabs: {
+    records: "రికార్డుల పట్టిక",
+    board: "కాన్బన్ బోర్డ్",
+    calendar: "క్యాలెండర్",
+    map: "క్యాంపస్ మ్యాప్",
+    analytics: "విశ్లేషణలు & నివేదికలు",
+    kb: "నాలెడ్జ్ బేస్",
+    ai: "AI అంచనాలు",
+    triage: "స్మార్ట్ ట్రయాజ్",
+    notifications: "నోటిఫికేషన్లు",
+    impact: "ప్రభావం & ఫీడ్‌బ్యాక్",
+    services: "క్యాంపస్ సేవలు",
+    iot: "IoT & ఆస్తులు",
+    integrations: "ఇంటిగ్రేషన్లు & API",
+    mobile: "మొబైల్ & PWA",
+    scale: "స్కేల్ & టెనెంట్లు",
+    security: "భద్రత & గోప్యత",
+    governance: "పాలన & ఆప్స్",
+    admin: "అడ్మిన్ కన్సోల్",
+  },
+  stats: {
+    total: "మొత్తం ఫిర్యాదులు",
+    pending: "పెండింగ్",
+    inProgress: "పురోగతిలో",
+    escalated: "ఎస్కలేట్ అయింది",
+    resolved: "పరిష్కరించబడింది",
+    overdue: "SLA గడువు దాటింది",
+  },
+});
+
+TRANSLATIONS.ml = deepMergeLocale(TRANSLATIONS.en, {
+  appTitle: "സ്മാർട്ട് പരാതി പരിഹാര സംവിധാനം",
+  appSubtitle: "AI അധിഷ്ഠിത ക്യാമ്പസ് ഭരണവും വിദ്യാർത്ഥി സഹായ പ്ലാറ്റ്‌ഫോമും",
+  submitComplaint: "പരാതി നൽകുക",
+  trackTicket: "ടിക്കറ്റ് ട്രാക്ക്",
+  signIn: "സൈൻ ഇൻ",
+  signOut: "സൈൻ ഔട്ട്",
+  theme: "തീം",
+  languageLabel: "മലയാളം",
+  scopeAll: "ക്യാമ്പസ് അവലോകനം",
+  scopeMine: "എന്റെ ഡാഷ്‌ബോർഡ്",
+  scopeDept: "വകുപ്പ് ക്യൂ",
+  tabs: {
+    records: "രേഖകൾ",
+    board: "കാൻബൻ ബോർഡ്",
+    calendar: "കലണ്ടർ",
+    map: "ക്യാമ്പസ് മാപ്പ്",
+    analytics: "വിശകലനം & റിപ്പോർട്ടുകൾ",
+    kb: "അറിവ് കേന്ദ്രം",
+    ai: "AI പ്രവചനം",
+    triage: "സ്മാർട്ട് ട്രയാജ്",
+    notifications: "അറിയിപ്പുകൾ",
+    impact: "പ്രഭാവം & ഫീഡ്‌ബാക്ക്",
+    services: "ക്യാമ്പസ് സേവനങ്ങൾ",
+    iot: "IoT & ആസ്തികൾ",
+    integrations: "ഇന്റഗ്രേഷൻ & API",
+    mobile: "മൊബൈൽ & PWA",
+    scale: "സ്കെയിൽ & ടെനന്റുകൾ",
+    security: "സുരക്ഷ & സ്വകാര്യത",
+    governance: "ഭരണം & ഓപ്സ്",
+    admin: "അഡ്മിൻ കൺസോൾ",
+  },
+  stats: {
+    total: "ആകെ പരാതികൾ",
+    pending: "തീർപ്പാക്കാനുള്ളവ",
+    inProgress: "പുരോഗതിയിൽ",
+    escalated: "ഉയർത്തിയത്",
+    resolved: "പരിഹരിച്ചു",
+    overdue: "SLA കാലാവധി കഴിഞ്ഞു",
+  },
+});
+
+TRANSLATIONS.mr = deepMergeLocale(TRANSLATIONS.en, {
+  appTitle: "स्मार्ट तक्रार निवारण प्रणाली",
+  appSubtitle: "AI-आधारित कॅम्पस प्रशासन, सुरक्षा आणि विद्यार्थी सहाय्य मंच",
+  submitComplaint: "तक्रार नोंदवा",
+  trackTicket: "तिकीट ट्रॅक करा",
+  signIn: "साइन इन",
+  signOut: "साइन आउट",
+  theme: "थीम",
+  languageLabel: "मराठी",
+  scopeAll: "कॅम्पस आढावा",
+  scopeMine: "माझा डॅशबोर्ड",
+  scopeDept: "विभाग रांग",
+  tabs: {
+    records: "नोंदी तक्ता",
+    board: "कॅनबन बोर्ड",
+    calendar: "दिनदर्शिका",
+    map: "कॅम्पस नकाशा",
+    analytics: "विश्लेषण आणि अहवाल",
+    kb: "ज्ञान भांडार",
+    ai: "AI अंदाज",
+    triage: "स्मार्ट ट्रायज",
+    notifications: "सूचना",
+    impact: "प्रभाव आणि अभिप्राय",
+    services: "कॅम्पस सेवा",
+    iot: "IoT आणि मालमत्ता",
+    integrations: "एकीकरण आणि API",
+    mobile: "मोबाइल आणि PWA",
+    scale: "स्केल आणि टेनंट्स",
+    security: "सुरक्षा आणि गोपनीयता",
+    governance: "प्रशासन आणि कार्य",
+    admin: "अ‍ॅडमिन कन्सोल",
+  },
+  stats: {
+    total: "एकूण तक्रारी",
+    pending: "प्रलंबित",
+    inProgress: "प्रगतीपथावर",
+    escalated: "उच्च स्तरावर",
+    resolved: "निवारण झाले",
+    overdue: "SLA मुदत संपली",
+  },
+});
+
+TRANSLATIONS.bn = deepMergeLocale(TRANSLATIONS.en, {
+  appTitle: "স্মার্ট অভিযোগ ব্যবস্থাপনা সিস্টেম",
+  appSubtitle: "AI-চালিত ক্যাম্পাস শাসন, নিরাপত্তা ও শিক্ষার্থী সহায়তা প্ল্যাটফর্ম",
+  submitComplaint: "অভিযোগ জমা দিন",
+  trackTicket: "টিকিট ট্র্যাক করুন",
+  signIn: "সাইন ইন",
+  signOut: "সাইন আউট",
+  theme: "থিম",
+  languageLabel: "বাংলা",
+  scopeAll: "ক্যাম্পাস সারসংক্ষেপ",
+  scopeMine: "আমার ড্যাশবোর্ড",
+  scopeDept: "বিভাগীয় সারি",
+  tabs: {
+    records: "রেকর্ড তালিকা",
+    board: "কানবান বোর্ড",
+    calendar: "ক্যালেন্ডার",
+    map: "ক্যাম্পাস মানচিত্র",
+    analytics: "বিশ্লেষণ ও প্রতিবেদন",
+    kb: "জ্ঞান ভাণ্ডার",
+    ai: "AI পূর্বাভাস",
+    triage: "স্মার্ট ট্রায়াজ",
+    notifications: "বিজ্ঞপ্তি",
+    impact: "প্রভাব ও মতামত",
+    services: "ক্যাম্পাস সেবা",
+    iot: "IoT ও সম্পদ",
+    integrations: "ইন্টিগ্রেশন ও API",
+    mobile: "মোবাইল ও PWA",
+    scale: "স্কেল ও টেন্যান্ট",
+    security: "নিরাপত্তা ও গোপনীয়তা",
+    governance: "প্রশাসন ও অপারেশন",
+    admin: "অ্যাডমিন কনসোল",
+  },
+  stats: {
+    total: "মোট অভিযোগ",
+    pending: "অপেক্ষমাণ",
+    inProgress: "চলমান",
+    escalated: "উর্ধ্বতন স্তরে",
+    resolved: "সমাধান হয়েছে",
+    overdue: "SLA অতিক্রান্ত",
+  },
+});
+
+TRANSLATIONS.ur = deepMergeLocale(TRANSLATIONS.en, {
+  appTitle: "اسمارٹ شکایات مینجمنٹ سسٹم",
+  appSubtitle: "AI پر مبنی کیمپس گورننس، سیکیورٹی اور طلباء سپورٹ پلیٹ فارم",
+  submitComplaint: "شکایت درج کریں",
+  trackTicket: "ٹکٹ ٹریک کریں",
+  signIn: "سائن ان",
+  signOut: "سائن آؤٹ",
+  theme: "تھیم",
+  languageLabel: "اردو (RTL)",
+  scopeAll: "کیمپس کا جائزہ",
+  scopeMine: "میرا ڈیش بورڈ",
+  scopeDept: "شعبہ کی قطار",
+  tabs: {
+    records: "ریکارڈ جدول",
+    board: "کانبان بورڈ",
+    calendar: "کیلنڈر",
+    map: "کیمپس نقشہ",
+    analytics: "تجزیات اور رپورٹس",
+    kb: "معلوماتی مرکز",
+    ai: "AI پیشگوئیاں",
+    triage: "اسمارٹ ٹرائیج",
+    notifications: "اطلاعات",
+    impact: "اثرات اور تاثرات",
+    services: "کیمپس سروسز",
+    iot: "IoT اور اثاثے",
+    integrations: "انضمام اور API",
+    mobile: "موبائل اور PWA",
+    scale: "اسکیل اور ٹیننٹس",
+    security: "سیکیورٹی اور پرائیویسی",
+    governance: "گورننس اور آپریشنز",
+    admin: "ایڈمن کنسول",
+  },
+  stats: {
+    total: "کل شکایات",
+    pending: "زیر التواء",
+    inProgress: "جاری ہے",
+    escalated: "اعلیٰ سطح پر",
+    resolved: "حل شدہ",
+    overdue: "SLA میعاد ختم",
+  },
+});
+
+export const SUPPORTED_LANGUAGES = [
+  { code: "en", label: "English", dir: "ltr" },
+  { code: "kn", label: "ಕನ್ನಡ", dir: "ltr" },
+  { code: "hi", label: "हिन्दी", dir: "ltr" },
+  { code: "ta", label: "தமிழ்", dir: "ltr" },
+  { code: "te", label: "తెలుగు", dir: "ltr" },
+  { code: "ml", label: "മലയാളം", dir: "ltr" },
+  { code: "mr", label: "मराठी", dir: "ltr" },
+  { code: "bn", label: "বাংলা", dir: "ltr" },
+  { code: "ur", label: "اردو (RTL)", dir: "rtl" },
+];
+
+export const RTL_LANGUAGES = new Set(["ur"]);
+
+export function isRtlLanguage(lang) {
+  return RTL_LANGUAGES.has(String(lang || "en").toLowerCase());
+}
+
+function collectLeafKeys(obj, prefix = "") {
+  const keys = [];
+  for (const [k, v] of Object.entries(obj || {})) {
+    const next = prefix ? `${prefix}.${k}` : k;
+    if (v && typeof v === "object" && !Array.isArray(v)) {
+      keys.push(...collectLeafKeys(v, next));
+    } else {
+      keys.push(next);
+    }
+  }
+  return keys;
+}
+
+export function getTranslationCoverageReport() {
+  const baseKeys = collectLeafKeys(TRANSLATIONS.en);
+  const locales = SUPPORTED_LANGUAGES.map((item) => {
+    const dict = TRANSLATIONS[item.code] || {};
+    const keys = new Set(collectLeafKeys(dict));
+    const missing = baseKeys.filter((k) => !keys.has(k));
+    const coveragePct = Number((((baseKeys.length - missing.length) / baseKeys.length) * 100).toFixed(1));
+    return {
+      code: item.code,
+      label: item.label,
+      dir: item.dir,
+      totalKeys: baseKeys.length,
+      presentKeys: baseKeys.length - missing.length,
+      missingCount: missing.length,
+      coveragePct,
+    };
+  });
+  return {
+    totalBaseKeys: baseKeys.length,
+    supportedLanguageCount: SUPPORTED_LANGUAGES.length,
+    locales,
+  };
+}
+
 export function createTranslator(lang) {
   const dict = TRANSLATIONS[lang] || TRANSLATIONS.en;
   return (path, fallback = "") => {

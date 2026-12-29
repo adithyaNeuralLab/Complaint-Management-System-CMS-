@@ -6,6 +6,7 @@ import {
   IconShieldCheck,
   IconUser,
 } from "./Icons.jsx";
+import { SUPPORTED_LANGUAGES } from "../i18n/translations.js";
 import { NotificationCenter } from "./NotificationCenter.jsx";
 import { ThemeControl } from "./ThemeControl.jsx";
 
@@ -28,6 +29,10 @@ export function AppHeader({
   onOpenAuth,
   onLogout,
   onOpenNewComplaint,
+  onOpenCommandPalette,
+  onOpenShortcuts,
+  onOpenWhatsNew,
+  onOpenTour,
 }) {
   return (
     <header className="app-header">
@@ -74,12 +79,57 @@ export function AppHeader({
             value={lang || "en"}
             onChange={(e) => onChangeLanguage(e.target.value)}
           >
-            <option value="en">English</option>
-            <option value="kn">ಕನ್ನಡ</option>
-            <option value="hi">हिन्दी</option>
-            <option value="ta">தமிழ்</option>
+            {SUPPORTED_LANGUAGES.map((item) => (
+              <option key={item.code} value={item.code}>
+                {item.label}
+              </option>
+            ))}
           </select>
         </label>
+
+        {onOpenCommandPalette && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={onOpenCommandPalette}
+            title="Command Palette (Ctrl+K)"
+          >
+            Ctrl+K
+          </button>
+        )}
+
+        {onOpenWhatsNew && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={onOpenWhatsNew}
+            title="What's New in v5.0.0 & Feature Flags"
+          >
+            v5.0 New
+          </button>
+        )}
+
+        {onOpenTour && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={onOpenTour}
+            title="Start Guided Onboarding Tour"
+          >
+            Tour
+          </button>
+        )}
+
+        {onOpenShortcuts && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={onOpenShortcuts}
+            title="Keyboard Shortcuts (?)"
+          >
+            ?
+          </button>
+        )}
 
         {offlineCount > 0 && (
           <button

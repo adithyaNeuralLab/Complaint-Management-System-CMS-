@@ -1,0 +1,50 @@
+groups:
+  - name: campus-cms-sre-alerts
+    interval: 30s
+    rules:
+      - alert: HighApiErrorRate
+        expr: |
+          (sum(rate(cms_http_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(cms_http_requests_total[5m])), 1)) > 0.01
+        for: 5m
+        labels:
+          severity: critical
+          service: campus-cms
+        annotations:
+          summary: "Campus CMS 5xx error rate > 1% for 5 minutes"
+          runbook: "https://docs.cms.campus.edu/runbooks/#high-api-error-rate"
+
+      - alert: HighApiLatencyP95
+        expr: cms_http_request_duration_ms_p95 > 500
+        for: 5m
+        labels:
+          severity: warning
+          service: campus-cms
+        annotations:
+          summary: "Campus CMS API p95 latency exceeded 500ms"
+
+      - alert: SlaSweepFailures
+        expr: increase(cms_sla_sweep_failures_total[15m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+          service: campus-cms
+        annotations:
+          summary: "SLA escalation sweep failed in the last 15 minutes"
+
+      - alert: NotificationQueueDepthHigh
+        expr: cms_notification_queue_depth > 100
+        for: 10m
+        labels:
+          severity: warning
+          service: campus-cms
+        annotations:
+          summary: "Outbound notification queue depth exceeded 100 jobs"
+
+      - alert: NotificationDeadLetterGrowing
+        expr: increase(cms_notification_dlq_total[30m]) > 5
+        for: 5m
+        labels:
+          severity: warning
+          service: campus-cms
+        annotations:
+          summary: "Notification Dead-Letter Queue received > 5 failed jobs in 30m"

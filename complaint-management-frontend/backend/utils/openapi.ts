@@ -47,7 +47,7 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:5000"): OpenApiSpec
     openapi: "3.0.3",
     info: {
       title: "Smart Campus CMS & Governance Platform API",
-      version: "4.2.0",
+      version: "5.0.0",
       description:
         "Comprehensive TypeScript REST & SSE API for AI-driven Grievance Redressal, SOS Emergency Dispatch, SLA Working-Day Escalation, 2FA/SSO Security, Asset/Budget Governance, NBA/NAAC/IQAC Compliance, and Cloud Disaster Recovery. Every response includes an X-Request-Id correlation header and consistent structured errors.",
     },
@@ -1245,6 +1245,20 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:5000"): OpenApiSpec
       },
       "/api/scale/tenants/{tenantId}": {
         patch: { summary: "Update per-tenant branding, custom domains, SLA hours, holidays or status (Super Administrator)", security: [{ bearerAuth: [] }], responses: { 200: { description: "Updated tenant" }, 403: standardErrors[403] } },
+      },
+      "/api/release/flags": {
+        get: { summary: "List and evaluate DB-backed feature flags for current user/role/tenant", responses: { 200: { description: "Feature flags & evaluated boolean map" } } },
+        post: { summary: "Create or upsert a feature flag with percentage rollout & role/tenant targeting (Admin)", security: [{ bearerAuth: [] }], responses: { 201: { description: "Saved feature flag" } } },
+      },
+      "/api/release/flags/{key}": {
+        put: { summary: "Toggle or update rollout settings for a feature flag (Admin)", security: [{ bearerAuth: [] }], responses: { 200: { description: "Updated feature flag" } } },
+        delete: { summary: "Delete a feature flag (Admin)", security: [{ bearerAuth: [] }], responses: { 200: { description: "Deleted flag key" } } },
+      },
+      "/api/release/whats-new": {
+        get: { summary: "Fetch v5.0.0 in-app 'What's New' changelog highlights", responses: { 200: { description: "Release highlights" } } },
+      },
+      "/api/release/observability/status": {
+        get: { summary: "Inspect OpenTelemetry W3C tracing, Sentry DSN & Loki/ELK log-shipping status", security: [{ bearerAuth: [] }], responses: { 200: { description: "Observability status" } } },
       },
     },
   };

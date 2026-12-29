@@ -26,6 +26,7 @@ import {
   DEFAULT_LIFECYCLE_RULES,
   DEFAULT_TENANT_SEED,
 } from "./services/scale";
+import { DEFAULT_FEATURE_FLAGS } from "./services/release";
 
 function addHoursIso(dateStr: string, hours: number): string {
   const base = Date.parse(dateStr) || Date.now();
@@ -1104,5 +1105,9 @@ export async function ensureSeedData(
 
   if (models.StorageLifecycleRule && (await models.StorageLifecycleRule.countDocuments()) === 0) {
     await models.StorageLifecycleRule.create(DEFAULT_LIFECYCLE_RULES);
+  }
+
+  if (models.FeatureFlag && (await models.FeatureFlag.countDocuments()) === 0) {
+    await models.FeatureFlag.create(DEFAULT_FEATURE_FLAGS);
   }
 }
