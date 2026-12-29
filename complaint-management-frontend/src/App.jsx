@@ -1381,21 +1381,21 @@ export default function App() {
         open={commandPaletteOpen}
         onClose={() => setCommandPaletteOpen(false)}
         commands={[
-          { id: "new-complaint", group: "Quick Action", label: "Submit New Complaint", keywords: "create file grievance", run: () => { setEditingComplaint(null); setFormOpen(true); } },
-          { id: "open-sos", group: "Safety", label: "Trigger Emergency SOS Alert", keywords: "emergency security panic", run: () => setSosOpen(true) },
-          { id: "open-tracker", group: "Quick Action", label: "Track Ticket / QR Lookup", keywords: "token status track", run: () => setTrackerOpen(true) },
-          { id: "view-records", group: "Navigate", label: "Go to Records Table", keywords: "complaints list", run: () => setActiveView("records") },
-          { id: "view-board", group: "Navigate", label: "Go to Kanban Board", keywords: "workflow columns", run: () => setActiveView("board") },
-          { id: "view-analytics", group: "Navigate", label: "Go to Analytics Suite", keywords: "charts forecast metrics", run: () => setActiveView("analytics") },
-          { id: "view-services", group: "Navigate", label: "Go to Campus Services Hub", keywords: "hostel mess transport lost found", run: () => setActiveView("services") },
-          { id: "view-iot", group: "Navigate", label: "Go to IoT & Facility Hub", keywords: "sensors maintenance spare parts", run: () => setActiveView("iot") },
-          { id: "view-integrations", group: "Navigate", label: "Go to Integrations & API Hub", keywords: "bots webhooks erp calendar", run: () => setActiveView("integrations") },
-          { id: "view-mobile", group: "Navigate", label: "Go to Mobile & Offline PWA Hub", keywords: "capacitor dexie push biometrics", run: () => setActiveView("mobile") },
-          { id: "view-scale", group: "Navigate", label: "Go to Scale & Multi-Tenant Hub", keywords: "redis cache storage tenants", run: () => setActiveView("scale") },
-          { id: "view-security", group: "Navigate", label: "Go to Security & Privacy Hub", keywords: "passkeys rbac audit dpdp gdpr", run: () => setActiveView("security") },
-          { id: "open-whats-new", group: "Release v5.0", label: "Open What's New & Feature Flags", keywords: "changelog flags release", run: () => setWhatsNewOpen(true) },
-          { id: "open-tour", group: "Help", label: "Start Guided Role Onboarding Tour", keywords: "walkthrough onboarding help", run: () => setTourOpen(true) },
-          { id: "open-shortcuts", group: "Help", label: "View Keyboard Shortcuts (?)", keywords: "hotkeys keyboard", run: () => setShortcutsOpen(true) },
+          { id: "new-complaint", group: "Quick Action", label: "Submit New Complaint", keywords: "create file grievance", shortcut: "N", action: () => { setEditingComplaint(null); setFormOpen(true); } },
+          { id: "open-sos", group: "Safety", label: "Trigger Emergency SOS Alert", keywords: "emergency security panic", action: () => setSosOpen(true) },
+          { id: "open-tracker", group: "Quick Action", label: "Track Ticket / QR Lookup", keywords: "token status track", shortcut: "T", action: () => setTrackerOpen(true) },
+          { id: "view-records", group: "Navigate", label: "Go to Records Table", keywords: "complaints list", action: () => setActiveView("records") },
+          { id: "view-board", group: "Navigate", label: "Go to Kanban Board", keywords: "workflow columns", action: () => setActiveView("board") },
+          { id: "view-analytics", group: "Navigate", label: "Go to Analytics Suite", keywords: "charts forecast metrics", action: () => setActiveView("analytics") },
+          { id: "view-services", group: "Navigate", label: "Go to Campus Services Hub", keywords: "hostel mess transport lost found", action: () => setActiveView("services") },
+          { id: "view-iot", group: "Navigate", label: "Go to IoT & Facility Hub", keywords: "sensors maintenance spare parts", action: () => setActiveView("iot") },
+          { id: "view-integrations", group: "Navigate", label: "Go to Integrations & API Hub", keywords: "bots webhooks erp calendar", action: () => setActiveView("integrations") },
+          { id: "view-mobile", group: "Navigate", label: "Go to Mobile & Offline PWA Hub", keywords: "capacitor dexie push biometrics", action: () => setActiveView("mobile") },
+          { id: "view-scale", group: "Navigate", label: "Go to Scale & Multi-Tenant Hub", keywords: "redis cache storage tenants", action: () => setActiveView("scale") },
+          { id: "view-security", group: "Navigate", label: "Go to Security & Privacy Hub", keywords: "passkeys rbac audit dpdp gdpr", action: () => setActiveView("security") },
+          { id: "open-whats-new", group: "Release v5.0", label: "Open What's New & Feature Flags", keywords: "changelog flags release", shortcut: "W", action: () => setWhatsNewOpen(true) },
+          { id: "open-tour", group: "Help", label: "Start Guided Role Onboarding Tour", keywords: "walkthrough onboarding help", shortcut: "G", action: () => setTourOpen(true) },
+          { id: "open-shortcuts", group: "Help", label: "View Keyboard Shortcuts (?)", keywords: "hotkeys keyboard", shortcut: "?", action: () => setShortcutsOpen(true) },
         ]}
       />
       <KeyboardShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
@@ -1410,22 +1410,22 @@ export default function App() {
         whatsNew={whatsNewData}
         featureFlags={featureFlags}
         isAdmin={["Administrator", "Super Administrator"].includes(currentUser?.role)}
-        onToggleFlag={async (flag) => {
-          const nextEnabled = !flag.enabled;
+        onToggleFlag={async (flagKey, nextEnabled) => {
           if (demoMode || !auth.accessToken) {
             setFeatureFlags((prev) =>
-              prev.map((f) => (f.key === flag.key ? { ...f, enabled: nextEnabled } : f))
+              prev.map((f) => (f.key === flagKey ? { ...f, enabled: nextEnabled } : f))
             );
-            return addToast(`Feature flag ${flag.key} → ${nextEnabled ? "ON" : "OFF"} (Demo).`, "info");
+            return addToast(`Feature flag ${flagKey} → ${nextEnabled ? "ON" : "OFF"} (Demo).`, "info");
           }
           try {
-            const updated = await releaseApi.updateFlag(auth.accessToken, flag.key, {
+            const res = await releaseApi.updateFlag(auth.accessToken, flagKey, {
               enabled: nextEnabled,
             });
+            const updatedFlag = res?.flag || res;
             setFeatureFlags((prev) =>
-              prev.map((f) => (f.key === flag.key ? { ...f, enabled: updated.enabled } : f))
+              prev.map((f) => (f.key === flagKey ? { ...f, enabled: updatedFlag.enabled } : f))
             );
-            addToast(`Feature flag ${flag.key} → ${updated.enabled ? "ON" : "OFF"}.`, "info");
+            addToast(`Feature flag ${flagKey} → ${updatedFlag.enabled ? "ON" : "OFF"}.`, "info");
           } catch (err) {
             addToast(err.message, "error");
           }

@@ -64,7 +64,8 @@ export function CommandPalette({ open, onClose, commands = [] }) {
                       display: "flex",
                     }}
                     onClick={() => {
-                      cmd.action();
+                      const handler = cmd.action || cmd.run;
+                      if (typeof handler === "function") handler();
                       setQuery("");
                       onClose();
                     }}

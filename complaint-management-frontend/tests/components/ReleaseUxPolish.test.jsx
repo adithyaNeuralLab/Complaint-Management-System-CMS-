@@ -61,8 +61,8 @@ describe("v5.0.0 UX Polish, 9-Language (+ RTL Urdu) i18n & Frontend Sentry", () 
         open
         onClose={onClose}
         commands={[
-          { id: "analytics", group: "Navigate", label: "Go to Analytics Suite", keywords: "charts", run: runAnalytics },
-          { id: "sos", group: "Safety", label: "Trigger SOS", keywords: "panic", run: vi.fn() },
+          { id: "analytics", group: "Navigate", label: "Go to Analytics Suite", keywords: "charts", action: runAnalytics },
+          { id: "sos", group: "Safety", label: "Trigger SOS", keywords: "panic", action: vi.fn() },
         ]}
       />
     );
@@ -87,11 +87,11 @@ describe("v5.0.0 UX Polish, 9-Language (+ RTL Urdu) i18n & Frontend Sentry", () 
 
     const closeTour = vi.fn();
     render(<OnboardingTourModal open role="Administrator" onClose={closeTour} />);
-    expect(screen.getByText(/Step 1 of 3/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Next/i }));
-    expect(screen.getByText(/Step 2 of 3/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Next/i }));
-    fireEvent.click(screen.getByRole("button", { name: /Finish/i }));
+    expect(screen.getByText(/Guided Tour · Administrator \(1\/3\)/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Next Step/i }));
+    expect(screen.getByText(/Guided Tour · Administrator \(2\/3\)/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Next Step/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Finish Tour/i }));
     expect(closeTour).toHaveBeenCalledTimes(1);
     cleanup();
 
@@ -108,10 +108,8 @@ describe("v5.0.0 UX Polish, 9-Language (+ RTL Urdu) i18n & Frontend Sentry", () 
       />
     );
     expect(screen.getByText(/What's New · v5.0.0/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /ON/i }));
-    expect(onToggleFlag).toHaveBeenCalledWith(
-      expect.objectContaining({ key: "command_palette" })
-    );
+    fireEvent.click(screen.getByRole("button", { name: /Enabled/i }));
+    expect(onToggleFlag).toHaveBeenCalledWith("command_palette", false);
     cleanup();
 
     const onAction = vi.fn();
