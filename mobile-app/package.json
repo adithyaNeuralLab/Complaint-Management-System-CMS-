@@ -15,7 +15,7 @@
     "ios:ipa": "bundle exec fastlane ios build_ipa"
   },
   "dependencies": {
-    "@capacitor/app": "^6.0.2",
+    "@capacitor/app": "^9.0.3",
     "@capacitor/camera": "^6.0.3",
     "@capacitor/core": "^6.2.0",
     "@capacitor/geolocation": "^6.0.1",
