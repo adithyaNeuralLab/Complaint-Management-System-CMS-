@@ -1,0 +1,50 @@
+replicaCount: 2
+image:
+  repository: ghcr.io/adithyaneurallab/campus-cms
+  tag: "5.0.0"
+  pullPolicy: IfNotPresent
+
+rollout:
+  strategy: rolling # rolling | blue-green | canary
+  canaryWeightPercent: 10
+  activeTrack: stable
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 5000
+
+ingress:
+  enabled: true
+  className: nginx
+  host: cms.campus.edu
+  tlsSecretName: campus-cms-tls
+  clusterIssuer: letsencrypt-prod
+
+hpa:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 12
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 384Mi
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+
+env:
+  NODE_ENV: production
+  LOG_LEVEL: info
+  OBJECT_STORAGE_PROVIDER: s3
+  CSP_REPORT_ONLY: "false"
+  OTEL_SERVICE_NAME: campus-cms-backend
+
+backups:
+  enabled: true
+  schedule: "0 2 * * *"
+  restoreDrillSchedule: "0 4 1 * *"
+  bucket: "s3://campus-cms-backups-prod"

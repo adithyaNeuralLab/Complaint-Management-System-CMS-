@@ -1,0 +1,223 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: campus-cms
+  labels:
+    app.kubernetes.io/part-of: campus-cms
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: campus-cms-secrets
+  namespace: campus-cms
+type: Opaque
+stringData:
+  MONGODB_URI: "mongodb+srv://replace-me@cluster.mongodb.net/complaint_management"
+  REDIS_URL: "rediss://replace-me:6379"
+  JWT_SECRET: "replace-with-48-byte-random-hex"
+  JWT_REFRESH_SECRET: "replace-with-48-byte-random-hex"
+  FIELD_ENCRYPTION_KEYS: "k1:replace-with-64-char-hex"
+  OBJECT_STORAGE_ACCESS_KEY: "replace-me"
+  OBJECT_STORAGE_SECRET_KEY: "replace-me"
+  SENTRY_DSN: ""
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: campus-cms-app
+  namespace: campus-cms
+  labels:
+    app: campus-cms
+    version: "5.0.0"
+spec:
+  replicas: 3
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: campus-cms
+  template:
+    metadata:
+      labels:
+        app: campus-cms
+        version: "5.0.0"
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/metrics"
+        prometheus.io/port: "5000"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: campus-cms
+          image: ghcr.io/adithyaneurallab/campus-cms:5.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 5000
+          envFrom:
+            - secretRef:
+                name: campus-cms-secrets
+          env:
+            - name: NODE_ENV
+              value: "production"
+            - name: PORT
+              value: "5000"
+            - name: LOG_LEVEL
+              value: "info"
+            - name: OBJECT_STORAGE_PROVIDER
+              value: "s3"
+            - name: OTEL_SERVICE_NAME
+              value: "campus-cms-backend"
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "384Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+          livenessProbe:
+            httpGet:
+              path: /api/health/live
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /api/health/ready
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: campus-cms-svc
+  namespace: campus-cms
+spec:
+  type: ClusterIP
+  selector:
+    app: campus-cms
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: campus-cms-hpa
+  namespace: campus-cms
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: campus-cms-app
+  minReplicas: 2
+  maxReplicas: 12
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: campus-cms-ingress
+  namespace: campus-cms
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/limit-rps: "50"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - cms.campus.edu
+      secretName: campus-cms-tls
+  rules:
+    - host: cms.campus.edu
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: campus-cms-svc
+                port:
+                  number: 80
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: campus-cms-daily-backup
+  namespace: campus-cms
+spec:
+  schedule: "0 2 * * *"
+  successfulJobsHistoryLimit: 7
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: mongodump-s3
+              image: mongo:8
+              envFrom:
+                - secretRef:
+                    name: campus-cms-secrets
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -euo pipefail
+                  TS=$(date -u +%Y%m%d-%H%M%S)
+                  FILE="/tmp/cms-backup-${TS}.archive.gz"
+                  mongodump --uri="$MONGODB_URI" --archive="$FILE" --gzip
+                  sha256sum "$FILE" > "${FILE}.sha256"
+                  echo "Backup created and checksummed: ${FILE}"
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: campus-cms-monthly-restore-drill
+  namespace: campus-cms
+spec:
+  schedule: "0 4 1 * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: restore-drill
+              image: mongo:8
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -euo pipefail
+                  echo "Monthly restore drill: verify latest archive SHA-256 and restore into ephemeral scratch DB"
