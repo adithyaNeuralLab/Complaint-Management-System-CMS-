@@ -75,7 +75,7 @@ jobs:
           fi
 
       - name: Upload Android AAB Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: campus-cms-android-aab
           path: mobile-app/android/app/build/outputs/bundle/release/*.aab
@@ -119,7 +119,7 @@ jobs:
           fastlane ios build_ipa
 
       - name: Upload iOS IPA Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: campus-cms-ios-ipa
           path: mobile-app/build/ios/*.ipa
