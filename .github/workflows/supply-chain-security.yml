@@ -34,23 +34,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Compute lowercase OCI image reference
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          echo "IMAGE_REPO=ghcr.io/${OWNER}/campus-cms" >> "$GITHUB_ENV"
+          echo "IMAGE_REF=ghcr.io/${OWNER}/campus-cms:${{ github.sha }}" >> "$GITHUB_ENV"
+
       - name: Build Docker image
-        run: docker build -t ghcr.io/${{ github.repository_owner }}/campus-cms:${{ github.sha }} .
+        run: docker build -t "${{ env.IMAGE_REF }}" .
 
       - name: Run Trivy container vulnerability scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: ghcr.io/${{ github.repository_owner }}/campus-cms:${{ github.sha }}
+          scan-type: image
+          image-ref: ${{ env.IMAGE_REF }}
           format: table
           exit-code: "0"
           severity: CRITICAL,HIGH
 
       - name: Generate CycloneDX SBOM (sbom.cdx.json)
-        uses: anchore/sbom-action@v0
+        uses: anchore/sbom-action@v0.24.4
         with:
-          image: ghcr.io/${{ github.repository_owner }}/campus-cms:${{ github.sha }}
+          image: ${{ env.IMAGE_REF }}
           format: cyclonedx-json
           output-file: sbom.cdx.json
+          upload-artifact: "false"
 
       - name: Upload CycloneDX SBOM artifact
         uses: actions/upload-artifact@v4
@@ -58,16 +66,18 @@ jobs:
           name: campus-cms-sbom-cyclonedx
           path: sbom.cdx.json
 
-      - name: Publish & Keyless-Sign Docker Image with Cosign (on tags)
+      - name: Install Cosign for keyless image signing (on tags)
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: sigstore/cosign-installer@v3
-      - name: Push and sign tagged image
+        uses: sigstore/cosign-installer@v4.1.4
+
+      - name: Push and keyless-sign tagged image
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           TAG: ${{ github.ref_name }}
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          IMAGE="ghcr.io/${{ github.repository_owner }}/campus-cms:${TAG}"
-          docker tag "ghcr.io/${{ github.repository_owner }}/campus-cms:${{ github.sha }}" "$IMAGE"
-          docker push "$IMAGE"
-          cosign sign --yes "$IMAGE"
+          IMAGE="${IMAGE_REPO}:${TAG}"
+          docker tag "${IMAGE_REF}" "${IMAGE}"
+          docker push "${IMAGE}"
+          DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' "${IMAGE}")
+          cosign sign --yes "${DIGEST}"
