@@ -26,7 +26,7 @@
     "react-is": "^19.0.0",
     "recharts": "^3.11.3",
     "socket.io-client": "^4.8.4",
-    "write-excel-file": "^4.1.1"
+    "write-excel-file": "^4.1.23"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.0",
