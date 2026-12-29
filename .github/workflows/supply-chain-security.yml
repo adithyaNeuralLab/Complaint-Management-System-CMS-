@@ -21,7 +21,7 @@ jobs:
     name: CodeQL SAST (JavaScript / TypeScript)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: github/codeql-action/init@v3
         with:
           languages: javascript-typescript
@@ -32,7 +32,7 @@ jobs:
     name: Trivy Scan, CycloneDX SBOM & Cosign Signed Image
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Compute lowercase OCI image reference
         run: |

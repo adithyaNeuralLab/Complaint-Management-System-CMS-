@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: staging
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Render & verify Helm chart (Staging)
         run: |
           echo "helm upgrade --install campus-cms-staging infra/helm/campus-cms -f infra/helm/campus-cms/values-staging.yaml --set image.tag=${{ inputs.image_tag }}"
@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Progressive rollout with automated readiness gate & rollback
         run: |
           set -euo pipefail
@@ -61,7 +61,7 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Verify backup CronJob manifest & checksum restore steps
         run: |
           grep -q "campus-cms-daily-backup" infra/k8s/manifests.yaml
